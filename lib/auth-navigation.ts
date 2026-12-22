@@ -10,3 +10,11 @@ export function getDashboardPath(role?: string | null): string {
       return '/patient/dashboard';
   }
 }
+
+export function getPostLoginPath(role?: string | null, redirectTo?: string | null): string {
+  const dashboardPath = getDashboardPath(role);
+  if (dashboardPath !== '/patient/dashboard') return dashboardPath;
+  if (redirectTo === '/patient/dashboard') return dashboardPath;
+  if (redirectTo === '/landing/dat-lich') return '/landing/dat-lich';
+  return '/landing';
+}

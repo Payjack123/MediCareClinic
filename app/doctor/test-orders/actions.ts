@@ -2,6 +2,7 @@
 
 import prisma from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { getPatientClinicalWorkflowStatus } from "@/lib/billing";
 
 export async function getTestOrders() {
   try {
@@ -129,6 +130,15 @@ export async function createTestOrder(data: {
   status: string;
 }) {
   try {
+    // Yêu cầu lễ tân xác nhận bệnh nhân đã đến trước khi chỉ định xét nghiệm
+    const workflow = await getPatientClinicalWorkflowStatus(data.patientId);
+    if (!workflow.hasCheckedIn) {
+      return {
+        success: false,
+        message: "Bệnh nhân chưa được lễ tân xác nhận đã đến (Check-in). Vui lòng xác nhận Check-in trước khi chỉ định xét nghiệm.",
+      };
+    }
+
     const testNamesLower = data.testNames.join(", ").toLowerCase();
     let indicesToCreate: any[] = [];
     

@@ -1,6 +1,7 @@
 'use server';
 import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
+import { ARRIVED_APPOINTMENT_STATUSES, syncPatientInvoices } from '@/lib/billing';
 
 export async function getPaymentHistoryData() {
   try {
@@ -30,9 +31,19 @@ export async function getPaymentHistoryData() {
       avatar: patient.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(patient.fullName)}&background=2563EB&color=fff`,
     };
 
-    // Fetch real invoices from the database
+    // Đồng bộ lại hóa đơn (chỉ hiển thị hóa đơn của lịch lễ tân đã xác nhận đến)
+    await syncPatientInvoices(patientId);
+
+    // Lấy danh sách hóa đơn hợp lệ từ cơ sở dữ liệu
     const invoices = await prisma.invoice.findMany({
-      where: { patientId },
+      where: {
+        patientId,
+        OR: [
+          { status: 'Đã thanh toán' },
+          { appointmentId: null },
+          { appointment: { status: { in: [...ARRIVED_APPOINTMENT_STATUSES] } } },
+        ],
+      },
       include: {
         appointment: true,
         doctor: {
@@ -67,9 +78,12 @@ export async function getPaymentHistoryData() {
         rawId: inv.id,
         date: inv.appointment?.bookingDate || inv.createdAt.toLocaleDateString('vi-VN'),
         content: `Khám bệnh - ${inv.appointment?.specialty || 'Nội tổng quát'}`,
-        clinic: 'Phòng khám đa khoa',
+        clinic: inv.appointment?.room || 'Phòng khám đa khoa',
+        totalAmount: `${inv.totalAmount.toLocaleString('vi-VN')} ₫`,
+        insuranceAmount: inv.insuranceAmount > 0 ? `-${inv.insuranceAmount.toLocaleString('vi-VN')} ₫` : '0 ₫',
+        hasInsuranceDeduction: inv.insuranceAmount > 0,
         amount: `${inv.finalAmount.toLocaleString('vi-VN')} ₫`,
-        status: inv.status,
+        status: inv.status === 'Chưa thanh toán' ? 'Chờ thanh toán' : inv.status,
         statusColor,
         method: methodInfo.method,
         methodIcon: methodInfo.icon

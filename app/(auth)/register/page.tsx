@@ -4,8 +4,8 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Suspense } from 'react';
-import { Mail, Lock, User, Activity, ArrowLeft, Loader2, Stethoscope, ShieldCheck, ClipboardList, Eye, EyeOff, Shield, HeartPulse } from 'lucide-react';
-import { registerUser, UserRole } from '@/app/(auth)/actions/auth';
+import { Mail, Lock, User, Activity, ArrowLeft, Loader2, Stethoscope, Eye, EyeOff, Shield, HeartPulse, Info } from 'lucide-react';
+import { registerUser } from '@/app/(auth)/actions/auth';
 
 function RegisterForm() {
   const router = useRouter();
@@ -15,8 +15,7 @@ function RegisterForm() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  
-  const [selectedRole, setSelectedRole] = useState<UserRole>('PATIENT');
+
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
@@ -37,7 +36,7 @@ function RegisterForm() {
     setIsLoading(true);
 
     try {
-      const res = await registerUser(fullName, email, password, selectedRole);
+      const res = await registerUser(fullName, email, password, 'PATIENT');
       if (res.success) {
         alert(res.message || 'Thành công! Vui lòng đăng nhập.');
         router.push('/login');
@@ -128,32 +127,19 @@ function RegisterForm() {
 
         <div className="w-full max-w-md bg-white rounded-2xl shadow-xl shadow-slate-200/50 p-8 border border-slate-100 my-auto">
           
-          <div className="mb-8">
+          <div className="mb-6">
             <h2 className="text-3xl font-bold text-slate-900 mb-2">Đăng ký tài khoản</h2>
             <p className="text-slate-500 text-sm">
-              Chọn vai trò và điền thông tin bên dưới để tiếp tục.
+              Tạo tài khoản Bệnh nhân để đặt lịch khám và theo dõi hồ sơ y tế.
             </p>
           </div>
 
-          {/* Role Toggle Tabs */}
-          <div className="flex flex-wrap bg-slate-100 p-1 rounded-xl mb-6 shadow-inner gap-1">
-            <button type="button" onClick={() => { setError(''); setSelectedRole('PATIENT'); }}
-              className={`flex-1 min-w-[65px] flex flex-col items-center justify-center gap-1.5 py-2 text-[10px] sm:text-xs font-semibold rounded-lg transition-all ${selectedRole === 'PATIENT' ? 'bg-white shadow text-blue-600' : 'text-slate-500 hover:text-slate-700 hover:bg-slate-200/50'}`}>
-              <User size={18} /> Bệnh nhân
-            </button>
-            <button type="button" onClick={() => { setError(''); setSelectedRole('DOCTOR'); }}
-              className={`flex-1 min-w-[65px] flex flex-col items-center justify-center gap-1.5 py-2 text-[10px] sm:text-xs font-semibold rounded-lg transition-all ${selectedRole === 'DOCTOR' ? 'bg-white shadow text-blue-600' : 'text-slate-500 hover:text-slate-700 hover:bg-slate-200/50'}`}>
-              <Stethoscope size={18} /> Bác sĩ
-            </button>
-            <button type="button" onClick={() => { setError(''); setSelectedRole('RECEPTIONIST'); }}
-              className={`flex-1 min-w-[65px] flex flex-col items-center justify-center gap-1.5 py-2 text-[10px] sm:text-xs font-semibold rounded-lg transition-all ${selectedRole === 'RECEPTIONIST' ? 'bg-white shadow text-blue-600' : 'text-slate-500 hover:text-slate-700 hover:bg-slate-200/50'}`}>
-              <ClipboardList size={18} /> Lễ tân
-            </button>
-
-            <button type="button" onClick={() => { setError(''); setSelectedRole('ADMIN'); }}
-              className={`flex-1 min-w-[65px] flex flex-col items-center justify-center gap-1.5 py-2 text-[10px] sm:text-xs font-semibold rounded-lg transition-all ${selectedRole === 'ADMIN' ? 'bg-white shadow text-blue-600' : 'text-slate-500 hover:text-slate-700 hover:bg-slate-200/50'}`}>
-              <ShieldCheck size={18} /> Admin
-            </button>
+          {/* Thông báo phân quyền bảo mật OWASP A01 */}
+          <div className="mb-6 flex items-start gap-3 text-blue-800 bg-blue-50/80 p-3.5 rounded-xl text-xs leading-relaxed border border-blue-100">
+            <Info className="h-4 w-4 shrink-0 text-blue-600 mt-0.5" />
+            <p>
+              Đăng ký công khai chỉ áp dụng cho vai trò <strong>Bệnh nhân</strong>. Tài khoản nhân sự (<em>Bác sĩ, Lễ tân, Quản trị viên</em>) do Quản trị viên cấp phát để đảm bảo bảo mật phân quyền.
+            </p>
           </div>
 
           {error && (

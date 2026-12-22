@@ -72,7 +72,7 @@ export default function TraCuuPage() {
             <div>
               <h4 className="text-white font-bold mb-6 uppercase tracking-wider text-sm">Hỗ trợ</h4>
               <ul className="space-y-3">
-                <li><Link href="#" className="hover:text-blue-500 transition">Tài khoản của tôi</Link></li>
+                <li><Link href="/landing/tai-khoan" className="hover:text-blue-500 transition">Bệnh nhân</Link></li>
                 <li><Link href="#" className="hover:text-blue-500 transition">Lịch khám đã đặt</Link></li>
                 <li><Link href="#" className="hover:text-blue-500 transition">Câu hỏi thường gặp (FAQ)</Link></li>
                 <li><Link href="#" className="hover:text-blue-500 transition">Điều khoản sử dụng</Link></li>

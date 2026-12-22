@@ -1,20 +1,21 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { CalendarDays, Users, Bell, Check, ArrowLeft, ArrowRight, Info, HeartPulse, Activity, ShieldCheck, Stethoscope, X, Phone, User, Loader2, Eye, Calendar, History, Smile, Bone, CheckCircle2, Landmark, ChevronDown } from 'lucide-react';
+import { CalendarDays, Users, Check, ArrowLeft, ArrowRight, Info, HeartPulse, Activity, Stethoscope, X, Phone, User, Loader2, Eye, Calendar, Smile, Bone, CheckCircle2, Landmark, ChevronDown } from 'lucide-react';
 import QRCode from 'react-qr-code';
 import PatientSidebar from '@/app/patient/Sidebar';
 import NotificationBell from '@/components/NotificationBell';
+import { notifyNotificationsUpdated } from '@/lib/notifications-client';
 import { toast } from 'react-hot-toast';
-import { performLogout } from '@/lib/auth-client';
 
-import { getPatientAppointmentData, getBookedTimes, getAvailableSchedules, createAppointments, checkPayment, searchAndLinkPatient, verifyPatientForFamily } from '@/app/patient/appointments/actions';
+import { getPatientAppointmentData, getBookedTimes, getAvailableSchedules, createAppointments, searchAndLinkPatient, verifyPatientForFamily } from '@/app/patient/appointments/actions';
+import { generateRequestId } from '@/lib/booking-utils';
 import Step1Patient from './components/Step1Patient';
 import Step2BookingMethod from './components/Step2BookingMethod';
 import Step3DateTime from './components/Step3DateTime';
 import Step4Confirm from './components/Step4Confirm';
+import PatientAccount from '@/components/PatientAccount';
 export default function PatientAppointmentsPage() {
   const router = useRouter();
   const [step, setStep] = useState(1);
@@ -22,8 +23,6 @@ export default function PatientAppointmentsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const bookingInFlight = useRef(false);
-  const [paymentMethod, setPaymentMethod] = useState<'BANK' | 'EWALLET' | 'COUNTER'>('BANK');
-  const [paymentCode, setPaymentCode] = useState('');
 
   const [userData, setUserData] = useState<any>(null);
   const [doctorsList, setDoctorsList] = useState<any[]>([]);
@@ -91,6 +90,8 @@ export default function PatientAppointmentsPage() {
     setIsLinkingPatient(false);
 
     if (res.success && res.patient) {
+      // Gửi sự kiện cập nhật để chuông thông báo hiển thị ngay thông báo liên kết người thân
+      notifyNotificationsUpdated();
       toast.success('Đã liên kết hồ sơ thành công!');
       const newP = {
         id: res.patient.id,
@@ -119,23 +120,6 @@ export default function PatientAppointmentsPage() {
     }
   };
 
-
-  const morningTimes: string[] = [];
-  for (let h = 6; h <= 11; h++) {
-    for (let m = 0; m < 60; m += 15) {
-      if (h === 6 && m < 15) continue; // Bắt đầu từ 6:15
-      morningTimes.push(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
-    }
-  }
-
-  const afternoonTimes: string[] = [];
-  for (let h = 13; h <= 16; h++) {
-    for (let m = 0; m < 60; m += 15) {
-      if (h === 13 && m < 30) continue; // Bắt đầu từ 13:30
-      if (h === 16 && m > 15) break; // Kết thúc ở 16:15
-      afternoonTimes.push(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
-    }
-  }
 
   useEffect(() => {
     const fetchData = async () => {
@@ -260,31 +244,13 @@ export default function PatientAppointmentsPage() {
     fetchTimes();
   }, [bookingData.doctorId, bookingData.date]);
 
-  // Polling check trạng thái thanh toán
-  useEffect(() => {
-    let interval: NodeJS.Timeout;
-    if (step === 6 && paymentCode) {
-      interval = setInterval(async () => {
-        try {
-          const data = await checkPayment(paymentCode);
-          if (data.paid) {
-            clearInterval(interval);
-            setStep(7); // Thành công
-          }
-        } catch (e) { }
-      }, 3000);
-    }
-    return () => clearInterval(interval);
-  }, [step, paymentCode]);
-
-  const handleConfirmBooking = async (overrideCode?: string | null, overrideStatus?: string) => {
+  const handleConfirmBooking = async () => {
     if (bookingInFlight.current) return;
     bookingInFlight.current = true;
     setIsSubmitting(true);
     const fullDate = bookingData.date.split('-').reverse().join('/');
 
-    const pCode = overrideCode || '';
-    const bookingPatients = patients.filter(p => p.time).map(patient => ({ ...patient, requestId: patient.requestId || crypto.randomUUID() }));
+    const bookingPatients = patients.filter(p => p.time).map(patient => ({ ...patient, requestId: patient.requestId || generateRequestId() }));
     setPatients(prev => prev.map(patient => bookingPatients.find(p => p.id === patient.id) || patient));
     try {
       const res = await createAppointments(bookingPatients.map(patient => ({
@@ -295,13 +261,13 @@ export default function PatientAppointmentsPage() {
         specialty: patient.specialty,
         date: fullDate,
         time: patient.time,
-        reason: (pCode ? `Mã thanh toán: ${pCode} - ` : '') + (patient.reason || 'Đặt lịch khám trực tuyến'),
-        status: overrideStatus || 'CHỜ XÁC NHẬN',
-        paymentMethod: paymentMethod === 'BANK' ? 'CHUYỂN KHOẢN' : 'TẠI QUẦY'
+        reason: patient.reason || 'Đặt lịch khám trực tuyến',
       })));
       if (res.success && res.appointments) {
         setBookingData(prev => ({ ...prev, finalCodes: res.appointments.map(appointment => appointment.appointmentCode) }));
-        setStep(overrideStatus === 'CHỜ THANH TOÁN' ? 6 : 7);
+        // Gửi sự kiện cập nhật để chuông thông báo hiển thị ngay thông báo đặt lịch mới
+        notifyNotificationsUpdated();
+        setStep(5);
       } else {
         toast.error(res.message || 'Không thể đặt lịch. Vui lòng chọn lại giờ khám.');
         const schedules = await getAvailableSchedules(bookingData);
@@ -314,22 +280,6 @@ export default function PatientAppointmentsPage() {
       setIsSubmitting(false);
       bookingInFlight.current = false;
     }
-  };
-
-  const handleLogout = async () => {
-    await performLogout('/login');
-  };
-
-  // FIX LỖI Ở ĐÂY: Lọc không phân biệt hoa thường và bỏ khoảng trắng thừa
-  const filteredDoctors = doctorsList.filter(doc =>
-    doc.specialty?.trim().toLowerCase() === bookingData.specialty?.trim().toLowerCase()
-  );
-
-  // Hàm tính số lượng bác sĩ của 1 khoa
-  const getDoctorCount = (specialtyName: string) => {
-    return doctorsList.filter(doc =>
-      doc.specialty?.trim().toLowerCase() === specialtyName.trim().toLowerCase()
-    ).length;
   };
 
   if (isLoading) {
@@ -350,7 +300,7 @@ export default function PatientAppointmentsPage() {
       <main className="flex-1 flex flex-col h-screen overflow-hidden">
 
         {/* TOP HEADER */}
-        <header className="h-20 bg-white/80 backdrop-blur-md border-b border-gray-200 flex items-center justify-between px-8 shrink-0 z-10">
+        <header className="h-20 bg-white/80 backdrop-blur-md border-b border-gray-200 flex items-center justify-between px-8 shrink-0 z-30">
           <div className="flex items-center gap-4">
             <div className="bg-blue-50 p-2 rounded-lg"><CalendarDays className="text-[#2563EB]" size={24} /></div>
             <div>
@@ -359,13 +309,7 @@ export default function PatientAppointmentsPage() {
           </div>
           <div className="flex items-center gap-6 ml-auto">
             <NotificationBell />
-            <div className="flex items-center gap-3 pl-6 border-l border-gray-200 cursor-pointer group">
-              <div className="text-right hidden sm:block">
-                <p className="text-sm font-bold text-gray-900 group-hover:text-[#2563EB] transition">{userData?.fullName}</p>
-
-              </div>
-              <img src={`https://ui-avatars.com/api/?name=${userData?.fullName}&background=2563EB&color=fff`} alt="Avatar" className="w-11 h-11 rounded-full border-2 border-white shadow-sm group-hover:shadow-md transition" />
-            </div>
+            <PatientAccount fullName={userData?.fullName} />
           </div>
         </header>
 
@@ -375,32 +319,31 @@ export default function PatientAppointmentsPage() {
           {/* =======================================
               TAB 1: WIZARD ĐẶT LỊCH
           ======================================= */}
-          <div className={`mx-auto transition-all duration-500 ${step === 7 ? 'max-w-7xl' : 'max-w-4xl'}`}>
+          <div className={`mx-auto transition-all duration-500 ${step === 5 ? 'max-w-7xl' : 'max-w-4xl'}`}>
 
             {/* STEPPER */}
-            {step <= 4 && (
-              <div className="flex justify-between items-center mb-8 px-4 sm:px-12 relative">
-                <div className="absolute left-10 right-10 top-1/2 -translate-y-1/2 h-1 bg-gray-200 rounded-full z-0"></div>
+            <div className="max-w-4xl mx-auto flex justify-between items-center mb-8 px-4 sm:px-12 relative">
+              <div className="absolute left-10 right-10 top-1/2 -translate-y-1/2 h-1 bg-gray-200 rounded-full z-0 overflow-hidden">
                 <div
-                  className="absolute left-10 top-1/2 -translate-y-1/2 h-1 bg-[#2563EB] rounded-full z-0 transition-all duration-500"
-                  style={{ width: `${(step - 1) * 33.33}%` }}
+                  className="h-full bg-[#2563EB] rounded-full transition-all duration-500"
+                  style={{ width: `${Math.min(step - 1, 3) * 33.3333}%` }}
                 ></div>
-
-                {[
-                  { id: 1, label: 'Thành viên' },
-                  { id: 2, label: 'Phương thức' },
-                  { id: 3, label: 'Lịch khám' },
-                  { id: 4, label: 'Xác nhận' }
-                ].map((s) => (
-                  <div key={s.id} className="relative z-10 flex flex-col items-center gap-2">
-                    <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm transition-all shadow-sm ${step >= s.id ? 'bg-[#2563EB] text-white ring-4 ring-blue-50' : 'bg-white text-gray-400 border-2 border-gray-200'}`}>
-                      {step > s.id ? <Check size={18} strokeWidth={3} /> : s.id}
-                    </div>
-                    <span className={`text-xs font-bold ${step >= s.id ? 'text-[#2563EB]' : 'text-gray-400'}`}>{s.label}</span>
-                  </div>
-                ))}
               </div>
-            )}
+
+              {[
+                { id: 1, label: 'Thành viên' },
+                { id: 2, label: 'Phương thức' },
+                { id: 3, label: 'Lịch khám' },
+                { id: 4, label: 'Xác nhận' }
+              ].map((s) => (
+                <div key={s.id} className="relative z-10 flex flex-col items-center gap-2">
+                  <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm transition-all shadow-sm ${step >= s.id ? 'bg-[#2563EB] text-white ring-4 ring-blue-50' : 'bg-white text-gray-400 border-2 border-gray-200'}`}>
+                    {step > s.id ? <Check size={18} strokeWidth={3} /> : s.id}
+                  </div>
+                  <span className={`text-xs font-bold ${step >= s.id ? 'text-[#2563EB]' : 'text-gray-400'}`}>{s.label}</span>
+                </div>
+              ))}
+            </div>
 
             <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden min-h-[500px] flex flex-col relative animate-in fade-in slide-in-from-bottom-4">
 
@@ -477,157 +420,12 @@ export default function PatientAppointmentsPage() {
                   bookingData={bookingData}
                   bookingMethod={bookingMethod}
                   isSubmitting={isSubmitting}
+                  onConfirmBooking={handleConfirmBooking}
                 />
               )}
-              {/* STEP 5: THANH TOÁN */}
+
+              {/* STEP 5: THÀNH CÔNG */}
               {step === 5 && (
-                <div className="p-8 flex-1 flex flex-col animate-in slide-in-from-right-8 bg-gray-50/50">
-                  <div className="flex items-center gap-4 mb-6 pb-6 border-b border-gray-200">
-                    <button onClick={() => setStep(4)} className="p-2 bg-white border border-gray-200 hover:bg-gray-50 rounded-full text-gray-600 transition"><ArrowLeft size={20} /></button>
-                    <div>
-                      <h2 className="text-2xl font-black text-gray-900">Thanh toán hóa đơn</h2>
-                      <p className="text-gray-500 text-sm mt-1">Vui lòng chọn phương thức thanh toán để hoàn tất đặt lịch.</p>
-                    </div>
-                  </div>
-
-                  <div className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-gray-100">
-                    <div className="text-center mb-8 pb-8 border-b border-gray-100">
-                      <h2 className="font-bold text-gray-500 mb-2">Số tiền cần thanh toán</h2>
-                      <p className="font-black text-4xl xl:text-5xl text-[#2563EB]">
-                        {patients.filter(p => p.time).reduce((sum, p) => sum + p.doctorPrice, 0).toLocaleString('vi-VN')} <span className="text-3xl">₫</span>
-                      </p>
-                    </div>
-
-                    <h3 className="font-bold text-gray-900 mb-4 text-lg">Chọn phương thức thanh toán</h3>
-
-                    <div className="space-y-4 mb-8">
-                      {/* Chuyển khoản ngân hàng */}
-                      <label className={`flex gap-4 p-5 rounded-xl border-2 cursor-pointer transition-all ${paymentMethod === 'BANK' ? 'border-[#2563EB] bg-blue-50/50 shadow-sm ring-2 ring-blue-500/20 transform scale-[1.01]' : 'border-gray-100 hover:border-blue-300'}`}>
-                        <div className="pt-0.5">
-                          <input type="radio" name="paymentMethod" className="w-4 h-4 text-[#2563EB] mt-1" checked={paymentMethod === 'BANK'} onChange={() => setPaymentMethod('BANK')} />
-                        </div>
-                        <div className="flex-1">
-                          <p className="font-bold text-gray-900 text-base">Chuyển khoản ngân hàng</p>
-                          <p className="text-sm text-gray-500 mt-1">Chuyển khoản qua số tài khoản của phòng khám</p>
-                        </div>
-                        <div className="flex items-center text-[#2563EB]">
-                          <Landmark size={32} />
-                        </div>
-                      </label>
-
-                      {/* Thanh toán tại quầy */}
-                      {userData?.patientProfile?.noShowCount >= 3 ? (
-                        <div className="p-5 rounded-xl border-2 border-red-200 bg-red-50 opacity-80">
-                          <div className="flex gap-4">
-                            <div className="pt-0.5">
-                              <input type="radio" disabled className="w-4 h-4 text-gray-400 mt-1 cursor-not-allowed" />
-                            </div>
-                            <div className="flex-1">
-                              <p className="font-bold text-gray-900 text-base">Thanh toán tại quầy</p>
-                              <p className="text-sm text-red-600 mt-1 font-medium">Tài khoản của bạn đã vi phạm quy định hủy lịch quá 3 lần. Bạn chỉ có thể chọn Thanh toán chuyển khoản.</p>
-                            </div>
-                            <div className="flex items-center text-gray-400">
-                              <Users size={32} />
-                            </div>
-                          </div>
-                        </div>
-                      ) : (
-                        <label className={`flex gap-4 p-5 rounded-xl border-2 cursor-pointer transition-all ${paymentMethod === 'COUNTER' ? 'border-[#2563EB] bg-blue-50/50 shadow-sm ring-2 ring-blue-500/20 transform scale-[1.01]' : 'border-gray-100 hover:border-blue-300'}`}>
-                          <div className="pt-0.5">
-                            <input type="radio" name="paymentMethod" className="w-4 h-4 text-[#2563EB] mt-1" checked={paymentMethod === 'COUNTER'} onChange={() => setPaymentMethod('COUNTER')} />
-                          </div>
-                          <div className="flex-1">
-                            <p className="font-bold text-gray-900 text-base">Thanh toán tại quầy</p>
-                            <p className="text-sm text-gray-500 mt-1">Giao dịch trực tiếp bằng tiền mặt hoặc quẹt thẻ tại lễ tân</p>
-                          </div>
-                          <div className="flex items-center text-gray-400">
-                            <Users size={32} />
-                          </div>
-                        </label>
-                      )}
-                    </div>
-
-                    <button
-                      disabled={isSubmitting}
-                      onClick={async () => {
-                        if (paymentMethod === 'BANK') {
-                          const newCode = `DK${Math.floor(10000 + Math.random() * 90000)}`;
-                          setPaymentCode(newCode);
-                          await handleConfirmBooking(newCode, 'CHỜ THANH TOÁN');
-                        } else {
-                          await handleConfirmBooking(null, 'CHỜ XÁC NHẬN');
-                        }
-                      }}
-                      className="w-full bg-[#2563EB] hover:bg-blue-700 text-white py-4 rounded-xl font-bold text-lg shadow-lg shadow-blue-200 transition-all flex justify-center items-center gap-2 disabled:opacity-50"
-                    >
-                      {isSubmitting ? <Loader2 size={20} className="animate-spin" /> : <CheckCircle2 size={20} />}
-                      Tiếp tục thanh toán
-                    </button>
-
-                    <div className="mt-5 flex items-center justify-center gap-2 text-xs text-gray-500 text-center">
-                      <ShieldCheck size={16} className="text-green-600" /> Toàn bộ giao dịch và thông tin thẻ được mã hóa bảo mật tuyệt đối.
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* STEP 6: MÃ QR CHUYỂN KHOẢN */}
-              {step === 6 && (
-                <div className="p-8 flex-1 flex flex-col animate-in slide-in-from-right-8 bg-gray-50/50">
-                  <div className="flex items-center gap-4 mb-6 pb-6 border-b border-gray-200">
-                    <button onClick={() => setStep(5)} className="p-2 bg-white border border-gray-200 hover:bg-gray-50 rounded-full text-gray-600 transition"><ArrowLeft size={20} /></button>
-                    <div>
-                      <h2 className="text-2xl font-black text-gray-900">Quét mã QR thanh toán</h2>
-                      <p className="text-gray-500 text-sm mt-1">Mở ứng dụng ngân hàng của bạn và quét mã QR bên dưới.</p>
-                    </div>
-                  </div>
-
-                  <div className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-gray-100 flex flex-col items-center max-w-lg mx-auto w-full">
-                    <div className="bg-[#2563EB] text-white w-full py-4 rounded-t-xl text-center font-bold text-lg mb-6 shadow-md">
-                      MB Bank (Mock)
-                    </div>
-
-                    <div className="p-4 bg-white border-2 border-dashed border-[#2563EB] rounded-2xl shadow-sm mb-8 flex justify-center">
-                      <QRCode
-                        value={`${typeof window !== 'undefined' ? window.location.origin : ''}/mock-payment?code=${paymentCode}&amount=${patients.filter(p => p.time).reduce((sum, p) => sum + p.doctorPrice, 0)}`}
-                        size={200}
-                        level="M"
-                      />
-                    </div>
-
-                    <div className="w-full space-y-4 text-sm mb-8 bg-gray-50 p-6 rounded-xl border border-gray-200">
-                      <div className="flex justify-between items-center pb-3 border-b border-gray-200">
-                        <span className="text-gray-500 font-medium">Số tiền:</span>
-                        <strong className="text-[#2563EB] text-xl">{patients.filter(p => p.time).reduce((sum, p) => sum + p.doctorPrice, 0).toLocaleString('vi-VN')} ₫</strong>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-gray-500 font-medium">Số tài khoản:</span>
-                        <strong className="text-gray-900 text-base tracking-wider">0968973608</strong>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-gray-500 font-medium">Ngân hàng:</span>
-                        <strong className="text-gray-900">MB Bank</strong>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-gray-500 font-medium">Nội dung bắt buộc:</span>
-                        <strong className="text-gray-900 bg-yellow-100 px-2 py-1 rounded">{paymentCode}</strong>
-                      </div>
-                    </div>
-
-                    <button
-                      disabled={true}
-                      className="w-full bg-blue-50 text-[#2563EB] border border-blue-200 py-4 rounded-xl font-bold text-lg shadow-sm transition-all flex justify-center items-center gap-2"
-                    >
-                      <Loader2 size={24} className="animate-spin" />
-                      Hệ thống đang tự động xác nhận...
-                    </button>
-                    <p className="text-xs text-gray-400 mt-4 text-center">Hãy quét mã QR bằng điện thoại (Camera, Zalo) để mở giao diện thanh toán giả lập. Màn hình này sẽ tự động chuyển tiếp.</p>
-                  </div>
-                </div>
-              )}
-
-              {/* STEP 7: THÀNH CÔNG */}
-              {step === 7 && (
                 <div className="p-8 flex-1 flex flex-col items-center justify-center text-center animate-in zoom-in-95 duration-500">
                   <div className="w-24 h-24 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center mb-6">
                     <Check size={48} strokeWidth={3} />

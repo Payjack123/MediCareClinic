@@ -296,7 +296,26 @@ export default function CheckInPage() {
                   )}
 
                   <div className="flex flex-col w-full max-w-sm gap-3 mt-4">
-                    {appointment.paymentMethod === 'TẠI QUẦY' && appointment.paymentStatus !== 'ĐÃ THANH TOÁN' && appointment.status === 'CHỜ XÁC NHẬN' && (
+                    <button 
+                      onClick={handleCheckIn}
+                      disabled={isCheckingIn || appointment.status !== 'CHỜ XÁC NHẬN'}
+                      className={`flex items-center justify-center gap-2 px-6 py-4 text-white font-bold rounded-xl text-lg transition-all shadow-lg w-full ${
+                        appointment.status !== 'CHỜ XÁC NHẬN'
+                          ? 'bg-gray-400 cursor-not-allowed shadow-none' 
+                          : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-blue-200'
+                      }`}
+                    >
+                      {isCheckingIn ? <Loader2 size={24} className="animate-spin" /> : <Check size={24} />}
+                      {appointment.status !== 'CHỜ XÁC NHẬN' ? 'ĐÃ CHECK-IN' : 'XÁC NHẬN ĐÃ ĐẾN (CHECK-IN)'}
+                    </button>
+
+                    {appointment.status === 'CHỜ XÁC NHẬN' && (
+                      <p className="text-xs text-center text-gray-500">
+                        Xác nhận bệnh nhân đã đến sẽ ghi nhận phí khám (150.000đ) vào hóa đơn và tự động cộng gộp xét nghiệm, đơn thuốc, BHYT sau khi bác sĩ khám xong.
+                      </p>
+                    )}
+
+                    {appointment.paymentMethod === 'TẠI QUẦY' && appointment.paymentStatus !== 'ĐÃ THANH TOÁN' && appointment.status === 'ĐÃ XÁC NHẬN' && (
                       <button 
                         onClick={handlePayment}
                         disabled={isPaying}
@@ -306,19 +325,6 @@ export default function CheckInPage() {
                         THU TIỀN TẠI QUẦY
                       </button>
                     )}
-
-                    <button 
-                      onClick={handleCheckIn}
-                      disabled={isCheckingIn || appointment.status !== 'CHỜ XÁC NHẬN' || (appointment.paymentMethod === 'TẠI QUẦY' && appointment.paymentStatus !== 'ĐÃ THANH TOÁN')}
-                      className={`flex items-center justify-center gap-2 px-6 py-4 text-white font-bold rounded-xl text-lg transition-all shadow-lg w-full ${
-                        appointment.status !== 'CHỜ XÁC NHẬN' || (appointment.paymentMethod === 'TẠI QUẦY' && appointment.paymentStatus !== 'ĐÃ THANH TOÁN')
-                          ? 'bg-gray-400 cursor-not-allowed shadow-none' 
-                          : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-blue-200'
-                      }`}
-                    >
-                      {isCheckingIn ? <Loader2 size={24} className="animate-spin" /> : <Check size={24} />}
-                      {appointment.status !== 'CHỜ XÁC NHẬN' ? 'ĐÃ CHECK-IN' : 'XÁC NHẬN CHECK-IN'}
-                    </button>
 
                     {appointment.status === 'CHỜ XÁC NHẬN' && (
                       <button 

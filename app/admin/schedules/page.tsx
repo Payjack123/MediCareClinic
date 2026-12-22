@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { getDoctors, getDoctorSchedules, assignSchedule, getClinics } from './actions';
 import { 
-  CalendarDays, User, Clock, ChevronLeft, ChevronRight, Check, Save, Loader2, Info
+  CalendarDays, User, Clock, ChevronLeft, ChevronRight, Check, Save, Loader2, Info, AlertCircle
 } from 'lucide-react';
 import Sidebar from '../Sidebar';
 
@@ -21,6 +21,7 @@ export default function AdminSchedulesPage() {
   const [selectedClinicId, setSelectedClinicId] = useState<number | null>(null);
   const [clinics, setClinics] = useState<any[]>([]);
   const [isSaving, setIsSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const availableTimeSlots = [
     '07:00', '07:30', '08:00', '08:30',
@@ -67,6 +68,7 @@ export default function AdminSchedulesPage() {
 
   const handleDayClick = (dateStr: string) => {
     setSelectedDayStr(dateStr);
+    setErrorMsg('');
     const existing = schedules.find(s => s.date === dateStr);
     setSelectedTimeSlots(existing ? existing.timeSlots : []);
     setSelectedClinicId(existing && existing.clinicId ? existing.clinicId : null);
@@ -84,6 +86,7 @@ export default function AdminSchedulesPage() {
   const isEveningSelected = eveningSlots.length > 0 && eveningSlots.every(slot => selectedTimeSlots.includes(slot));
 
   const toggleMorning = () => {
+    setErrorMsg('');
     if (isMorningSelected) {
       setSelectedTimeSlots(prev => prev.filter(slot => !morningSlots.includes(slot)));
     } else {
@@ -92,6 +95,7 @@ export default function AdminSchedulesPage() {
   };
 
   const toggleAfternoon = () => {
+    setErrorMsg('');
     if (isAfternoonSelected) {
       setSelectedTimeSlots(prev => prev.filter(slot => !afternoonSlots.includes(slot)));
     } else {
@@ -100,6 +104,7 @@ export default function AdminSchedulesPage() {
   };
 
   const toggleEvening = () => {
+    setErrorMsg('');
     if (isEveningSelected) {
       setSelectedTimeSlots(prev => prev.filter(slot => !eveningSlots.includes(slot)));
     } else {
@@ -109,13 +114,41 @@ export default function AdminSchedulesPage() {
 
   const handleSave = async () => {
     if (!selectedDoctor || !selectedDayStr) return;
+
+    const hasClinic = Boolean(selectedClinicId);
+    const hasSlots = selectedTimeSlots.length > 0;
+    const existing = schedules.find(s => s.date === selectedDayStr);
+
+    // Ràng buộc: chọn phòng khám thì bắt buộc chọn ca khám và ngược lại
+    if (hasClinic && !hasSlots) {
+      const msg = 'Vui lòng chọn ít nhất một ca khám khi đã chọn phòng khám!';
+      setErrorMsg(msg);
+      alert(msg);
+      return;
+    }
+    if (!hasClinic && hasSlots) {
+      const msg = 'Vui lòng chọn phòng khám trước khi lưu phân công ca khám!';
+      setErrorMsg(msg);
+      alert(msg);
+      return;
+    }
+    if (!hasClinic && !hasSlots && !existing) {
+      const msg = 'Vui lòng chọn phòng khám và ít nhất một ca khám trước khi lưu!';
+      setErrorMsg(msg);
+      alert(msg);
+      return;
+    }
+
+    setErrorMsg('');
     setIsSaving(true);
     const res = await assignSchedule(selectedDoctor, selectedDayStr, selectedTimeSlots, selectedClinicId);
     if (res.success) {
       await fetchSchedules();
-      alert('Đã lưu phân công ca khám thành công!');
+      alert(res.message || 'Đã lưu phân công ca khám thành công!');
     } else {
-      alert('Đã xảy ra lỗi khi lưu.');
+      const msg = res.message || 'Đã xảy ra lỗi khi lưu.';
+      setErrorMsg(msg);
+      alert(msg);
     }
     setIsSaving(false);
   };
@@ -208,7 +241,13 @@ export default function AdminSchedulesPage() {
               {doctors.map(doc => (
                 <div 
                   key={doc.id}
-                  onClick={() => setSelectedDoctor(doc.id)}
+                  onClick={() => {
+                    setSelectedDoctor(doc.id);
+                    setSelectedDayStr(null);
+                    setSelectedTimeSlots([]);
+                    setSelectedClinicId(null);
+                    setErrorMsg('');
+                  }}
                   className={`p-3 rounded-xl border cursor-pointer transition ${
                     selectedDoctor === doc.id ? 'border-blue-500 bg-blue-50 text-blue-900' : 'border-slate-100 hover:border-slate-300'
                   }`}
@@ -317,7 +356,10 @@ export default function AdminSchedulesPage() {
                     return (
                       <select 
                         value={selectedClinicId || ''} 
-                        onChange={e => setSelectedClinicId(e.target.value ? parseInt(e.target.value) : null)}
+                        onChange={e => {
+                          setErrorMsg('');
+                          setSelectedClinicId(e.target.value ? parseInt(e.target.value) : null);
+                        }}
                         className="w-full border border-slate-200 rounded-lg p-2 text-sm font-bold text-slate-700 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                       >
                         <option value="">-- Chọn phòng khám --</option>
@@ -390,7 +432,13 @@ export default function AdminSchedulesPage() {
                   </button>
                 </div>
 
-                <div className="absolute bottom-0 left-0 right-0 p-4 bg-white/90 backdrop-blur border-t border-slate-100">
+                <div className="absolute bottom-0 left-0 right-0 p-4 bg-white/95 backdrop-blur border-t border-slate-100 space-y-2.5">
+                  {errorMsg && (
+                    <div className="flex items-start gap-2 rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs font-semibold text-red-600">
+                      <AlertCircle size={15} className="shrink-0 mt-0.5" />
+                      <span>{errorMsg}</span>
+                    </div>
+                  )}
                   <button 
                     onClick={handleSave}
                     disabled={isSaving}

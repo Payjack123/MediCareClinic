@@ -10,6 +10,8 @@ import {
 
 import PatientSidebar from '@/app/patient/Sidebar';
 import { getMedicalRecordById } from '@/app/patient/medical-record/actions';
+import PatientAccount from '@/components/PatientAccount';
+import NotificationBell from '@/components/NotificationBell';
 
 export default function PatientMedicalRecordDetailPage() {
   const router = useRouter();
@@ -67,7 +69,7 @@ export default function PatientMedicalRecordDetailPage() {
 
       <main className="flex-1 flex flex-col h-screen overflow-hidden bg-[#F8FAFC]">
         {/* HEADER */}
-        <header className="h-20 bg-white border-b border-gray-100 px-8 flex items-center shrink-0 sticky top-0 z-10 shadow-sm gap-4">
+        <header className="h-20 bg-white border-b border-gray-100 px-8 flex items-center justify-between shrink-0 sticky top-0 z-30 shadow-sm gap-4">
           <button 
             onClick={() => router.push('/patient/medical-record')}
             className="w-10 h-10 bg-gray-50 text-gray-500 rounded-xl flex items-center justify-center hover:bg-gray-100 transition-colors"
@@ -85,6 +87,10 @@ export default function PatientMedicalRecordDetailPage() {
                 {record.status}
               </span>
             </div>
+          </div>
+          <div className="flex items-center gap-5 ml-auto">
+            <NotificationBell />
+            <PatientAccount />
           </div>
         </header>
 

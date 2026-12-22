@@ -9,7 +9,9 @@
     "start": "next start",
     "lint": "eslint",
     "test:booking": "node --test scripts/booking.test.mjs",
-    "test:auth": "node --test scripts/auth-navigation.test.mjs"
+    "test:auth": "node --test scripts/auth-navigation.test.mjs",
+    "test:insurance": "node --test scripts/insurance.test.mjs",
+    "test:security": "node --test scripts/security.test.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.19.2",

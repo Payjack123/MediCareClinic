@@ -166,7 +166,7 @@ export default async function BenhVienDetailPage({ params }: Props) {
   }
 
   const extra = FACILITY_EXTRA[facility.id] || FACILITY_EXTRA[1];
-  const bookingLink = '/login';
+  const bookingLink = '/landing/dat-lich';
 
   return (
     <div className="min-h-screen bg-[#f8fafc] text-gray-800 font-sans relative">

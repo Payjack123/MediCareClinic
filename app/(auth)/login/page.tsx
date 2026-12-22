@@ -6,18 +6,24 @@ import { Mail, Lock, Activity, ArrowLeft, Loader2, User, Stethoscope, ShieldChec
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { loginUser } from '@/app/(auth)/actions/auth';
-import { getDashboardPath } from '@/lib/auth-navigation';
+import { getPostLoginPath } from '@/lib/auth-navigation';
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const errorParam = searchParams.get('error');
+  const redirectTo = searchParams.get('redirect');
+  const roleParam = searchParams.get('role')?.toUpperCase();
+  const initialRole: 'PATIENT' | 'DOCTOR' | 'ADMIN' | 'RECEPTIONIST' =
+    roleParam === 'DOCTOR' || roleParam === 'ADMIN' || roleParam === 'RECEPTIONIST'
+      ? roleParam
+      : 'PATIENT';
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  const [selectedRole, setSelectedRole] = useState<'PATIENT' | 'DOCTOR' | 'ADMIN' | 'RECEPTIONIST'>('PATIENT');
+  const [selectedRole, setSelectedRole] = useState<'PATIENT' | 'DOCTOR' | 'ADMIN' | 'RECEPTIONIST'>(initialRole);
 
   const getInitialErrorMessage = () => {
     if (!errorParam) return '';
@@ -48,7 +54,7 @@ function LoginForm() {
       const res = await loginUser(email, password, selectedRole);
 
       if (res.success) {
-        router.replace(getDashboardPath(res.role));
+        router.replace(getPostLoginPath(res.role, redirectTo));
       } else {
         setError(res.message || 'Đăng nhập không thành công.');
       }
@@ -140,7 +146,7 @@ function LoginForm() {
           <div className="mb-8">
             <h2 className="text-3xl font-bold text-slate-900 mb-2">Đăng nhập</h2>
             <p className="text-slate-500 text-sm">
-              Đăng nhập để vào trang tổng quan và quản lý tài khoản của bạn.
+              Đăng nhập để sử dụng dịch vụ và quản lý tài khoản của bạn.
             </p>
           </div>
 
@@ -247,7 +253,7 @@ function LoginForm() {
           {/* Social Logins */}
           <div className="mt-6">
             <a
-              href="/api/auth/google"
+              href={redirectTo ? `/api/auth/google?redirect=${encodeURIComponent(redirectTo)}` : '/api/auth/google'}
               className="w-full flex justify-center items-center gap-2.5 py-3 border border-slate-200 rounded-xl hover:bg-slate-50 hover:border-slate-300 transition-all active:scale-95 cursor-pointer text-slate-700 font-semibold shadow-sm text-sm"
             >
               <svg className="h-5 w-5" viewBox="0 0 24 24">

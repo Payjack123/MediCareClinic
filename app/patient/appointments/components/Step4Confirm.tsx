@@ -10,10 +10,11 @@ interface Step4ConfirmProps {
   bookingData: any;
   bookingMethod: string | null;
   isSubmitting: boolean;
+  onConfirmBooking: () => Promise<void>;
 }
 
 export default function Step4Confirm({
-  setStep, patients, setPatients, activePatientId, bookingData, bookingMethod, isSubmitting
+  setStep, patients, setPatients, activePatientId, bookingData, bookingMethod, isSubmitting, onConfirmBooking
 }: Step4ConfirmProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -160,8 +161,18 @@ export default function Step4Confirm({
             </div>
             
             <div className="p-4 border-t border-gray-100 flex gap-3 bg-gray-50/50">
-              <button onClick={() => setIsModalOpen(false)} className="flex-1 py-3.5 bg-white border border-gray-200 text-gray-700 rounded-xl font-bold hover:bg-gray-50 transition">Hủy</button>
-              <button onClick={() => { setIsModalOpen(false); setStep(5); }} className="flex-1 py-3.5 bg-[#2563EB] text-white rounded-xl font-bold hover:bg-blue-700 transition shadow-md shadow-blue-500/20">Xác nhận đặt lịch</button>
+              <button disabled={isSubmitting} onClick={() => setIsModalOpen(false)} className="flex-1 py-3.5 bg-white border border-gray-200 text-gray-700 rounded-xl font-bold hover:bg-gray-50 transition disabled:opacity-50">Hủy</button>
+              <button
+                disabled={isSubmitting}
+                onClick={async () => {
+                  await onConfirmBooking();
+                  setIsModalOpen(false);
+                }}
+                className="flex-1 py-3.5 bg-[#2563EB] text-white rounded-xl font-bold hover:bg-blue-700 transition shadow-md shadow-blue-500/20 flex items-center justify-center gap-2 disabled:opacity-50"
+              >
+                {isSubmitting ? <Loader2 className="animate-spin" size={20} /> : null}
+                Xác nhận đặt lịch
+              </button>
             </div>
           </div>
         </div>

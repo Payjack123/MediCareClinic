@@ -3,18 +3,22 @@
 import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
 
+// Lấy tối đa 30 thông báo mới nhất của người dùng hiện tại
 export async function getMyNotifications() {
   try {
     const cookieStore = await cookies();
     const userIdStr = cookieStore.get('user_id')?.value;
     if (!userIdStr) return { success: false, data: [] };
 
-    const userId = parseInt(userIdStr);
+    const userId = parseInt(userIdStr, 10);
+    if (!Number.isSafeInteger(userId) || userId <= 0) {
+      return { success: false, data: [] };
+    }
 
     const notifications = await prisma.notification.findMany({
       where: { userId },
       orderBy: { createdAt: 'desc' },
-      take: 20
+      take: 30,
     });
 
     return { success: true, data: notifications };
@@ -24,27 +28,68 @@ export async function getMyNotifications() {
   }
 }
 
+// Đánh dấu đã đọc một thông báo (chỉ áp dụng cho chủ sở hữu)
 export async function markNotificationAsRead(id: number) {
   try {
-    await prisma.notification.update({
-      where: { id },
-      data: { isRead: true }
+    const cookieStore = await cookies();
+    const userIdStr = cookieStore.get('user_id')?.value;
+    if (!userIdStr) return { success: false };
+
+    const userId = parseInt(userIdStr, 10);
+    if (!Number.isSafeInteger(userId) || userId <= 0) return { success: false };
+
+    await prisma.notification.updateMany({
+      where: { id, userId },
+      data: { isRead: true },
     });
     return { success: true };
   } catch (error) {
+    console.error('Error marking notification as read:', error);
     return { success: false };
   }
 }
 
-export async function createNotification(userId: number, title: string, message: string, type: string = 'INFO') {
+// Đánh dấu đã đọc toàn bộ thông báo của người dùng hiện tại
+export async function markAllNotificationsAsRead() {
   try {
+    const cookieStore = await cookies();
+    const userIdStr = cookieStore.get('user_id')?.value;
+    if (!userIdStr) return { success: false };
+
+    const userId = parseInt(userIdStr, 10);
+    if (!Number.isSafeInteger(userId) || userId <= 0) return { success: false };
+
+    await prisma.notification.updateMany({
+      where: { userId, isRead: false },
+      data: { isRead: true },
+    });
+    return { success: true };
+  } catch (error) {
+    console.error('Error marking all notifications as read:', error);
+    return { success: false };
+  }
+}
+
+// Tạo mới một thông báo (tùy chọn đường dẫn điều hướng khi bấm vào)
+export async function createNotification(
+  userId: number,
+  title: string,
+  message: string,
+  type: string = 'INFO',
+  link?: string
+) {
+  try {
+    if (!Number.isSafeInteger(userId) || userId <= 0) {
+      return { success: false };
+    }
     await prisma.notification.create({
       data: {
         userId,
         title,
         message,
-        type
-      }
+        type,
+        link: link || null,
+      },
     });
     return { success: true };
   } catch (error) {

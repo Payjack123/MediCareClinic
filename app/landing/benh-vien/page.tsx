@@ -11,7 +11,7 @@ import LandingNavbar from '../components/LandingNavbar';
 export const dynamic = 'force-dynamic';
 
 export default async function BenhVienPage() {
-  const bookingLink = '/login';
+  const bookingLink = '/landing/dat-lich';
 
   // Lấy dữ liệu 2 bệnh viện từ DB
   let facilities: any[] = [];
@@ -113,7 +113,7 @@ export default async function BenhVienPage() {
             <div>
               <h4 className="text-white font-bold mb-6 uppercase tracking-wider text-sm">Hỗ trợ</h4>
               <ul className="space-y-3">
-                <li><Link href="#" className="hover:text-blue-500 transition">Tài khoản của tôi</Link></li>
+                <li><Link href="/landing/tai-khoan" className="hover:text-blue-500 transition">Bệnh nhân</Link></li>
                 <li><Link href="#" className="hover:text-blue-500 transition">Lịch khám đã đặt</Link></li>
                 <li><Link href="#" className="hover:text-blue-500 transition">Câu hỏi thường gặp (FAQ)</Link></li>
                 <li><Link href="#" className="hover:text-blue-500 transition">Điều khoản sử dụng</Link></li>

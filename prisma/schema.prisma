@@ -49,6 +49,7 @@ model PatientProfile {
   cccd        String? @db.VarChar(20)
   bhyt        String? @db.VarChar(30)
   insurance   String? @db.VarChar(100)
+  insuranceGroup String? @db.VarChar(50)
   noShowCount Int     @default(0)
   user        User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

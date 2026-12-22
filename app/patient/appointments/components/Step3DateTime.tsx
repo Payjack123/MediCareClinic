@@ -1,6 +1,6 @@
 import React from 'react';
 import { ArrowLeft, ArrowRight, CalendarDays, Clock, Check, MapPin, Edit3 } from 'lucide-react';
-import { bookingTimesOverlap, isFutureBooking, storedBookingDate, vietnamDateTime } from '@/lib/booking-utils';
+import { bookingTimesOverlap, generateRequestId, isFutureBooking, storedBookingDate, vietnamDateTime } from '@/lib/booking-utils';
 
 interface Step3DateTimeProps {
   setStep: (step: number) => void;
@@ -208,7 +208,7 @@ export default function Step3DateTime({
                                   disabled={isBooked}
                                   onClick={() => {
                                     setPatients(patients.map(p => p.id === activePatientId ? { 
-                                      ...p, time, scheduleId: schedule.id, requestId: crypto.randomUUID(),
+                                      ...p, time, scheduleId: schedule.id, requestId: generateRequestId(),
                                       specialty: schedule.doctor?.doctorProfile?.specialty?.name || bookingData.specialty,
                                       doctorPrice: schedule.doctor?.doctorProfile?.price || 0, room: schedule.clinic?.name || '',
                                       doctorId: schedule.doctorId, 
@@ -251,7 +251,7 @@ export default function Step3DateTime({
                                   disabled={isBooked}
                                   onClick={() => {
                                     setPatients(patients.map(p => p.id === activePatientId ? { 
-                                      ...p, time, scheduleId: schedule.id, requestId: crypto.randomUUID(),
+                                      ...p, time, scheduleId: schedule.id, requestId: generateRequestId(),
                                       specialty: schedule.doctor?.doctorProfile?.specialty?.name || bookingData.specialty,
                                       doctorPrice: schedule.doctor?.doctorProfile?.price || 0, room: schedule.clinic?.name || '',
                                       doctorId: schedule.doctorId, 
@@ -294,7 +294,7 @@ export default function Step3DateTime({
                                   disabled={isBooked}
                                   onClick={() => {
                                     setPatients(patients.map(p => p.id === activePatientId ? { 
-                                      ...p, time, scheduleId: schedule.id, requestId: crypto.randomUUID(),
+                                      ...p, time, scheduleId: schedule.id, requestId: generateRequestId(),
                                       specialty: schedule.doctor?.doctorProfile?.specialty?.name || bookingData.specialty,
                                       doctorPrice: schedule.doctor?.doctorProfile?.price || 0, room: schedule.clinic?.name || '',
                                       doctorId: schedule.doctorId, 

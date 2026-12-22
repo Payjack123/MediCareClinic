@@ -3,6 +3,7 @@
 
 import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
+import { ARRIVED_APPOINTMENT_STATUSES, syncPatientInvoices } from '@/lib/billing';
 
 export async function getPatientDashboardData() {
   try {
@@ -25,6 +26,9 @@ export async function getPatientDashboardData() {
         create: { userId: userId, patientCode: generatedCode }
       });
     }
+
+    // Đồng bộ lại hóa đơn hợp lệ trước khi tải dữ liệu Dashboard
+    await syncPatientInvoices(userId);
 
     const [metric, appointments, prescriptions, labTests, notifications, medicalRecords, invoices] = await Promise.all([
       prisma.healthMetric.findUnique({ where: { patientId: userId } }),
@@ -61,7 +65,14 @@ export async function getPatientDashboardData() {
       }),
 
       prisma.invoice.findMany({
-        where: { patientId: userId },
+        where: {
+          patientId: userId,
+          OR: [
+            { status: 'Đã thanh toán' },
+            { appointmentId: null },
+            { appointment: { status: { in: [...ARRIVED_APPOINTMENT_STATUSES] } } },
+          ],
+        },
         orderBy: { createdAt: 'desc' },
         take: 3
       })

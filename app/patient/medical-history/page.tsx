@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import PatientSidebar from '@/app/patient/Sidebar';
 import { getMedicalHistoryData } from './actions';
+import PatientAccount from '@/components/PatientAccount';
+import NotificationBell from '@/components/NotificationBell';
 
 export default function MedicalHistoryPage() {
   const router = useRouter();
@@ -112,15 +114,15 @@ export default function MedicalHistoryPage() {
 
   return (
     <div className="min-h-screen flex bg-[#F8FAFC] font-sans text-gray-800 overflow-hidden">
-      
+
       {/* SIDEBAR */}
       <PatientSidebar activePage="medical-history" />
 
       {/* MAIN CONTENT AREA */}
       <main className="flex-1 flex flex-col h-screen overflow-hidden">
-        
+
         {/* HEADER */}
-        <header className="h-20 bg-white/80 backdrop-blur-md border-b border-gray-200 flex items-center justify-between px-8 shrink-0 z-10">
+        <header className="h-20 bg-white/80 backdrop-blur-md border-b border-gray-200 flex items-center justify-between px-8 shrink-0 z-30">
           <div className="flex-1">
             <div className="flex items-center gap-3 w-full max-w-xl">
               <div className="bg-blue-50 p-2.5 rounded-xl text-[#2563EB]">
@@ -133,24 +135,15 @@ export default function MedicalHistoryPage() {
             </div>
           </div>
           <div className="flex items-center gap-6">
-            <div className="relative">
-              <button className="relative p-2.5 text-gray-500 hover:bg-gray-100 rounded-full transition">
-                <Bell size={20} />
-                <span className="absolute top-1.5 right-2 w-2 h-2 bg-red-500 rounded-full"></span>
-              </button>
-            </div>
-            <div className="flex items-center gap-3 pl-5 border-l border-gray-200 cursor-pointer group">
-              <div className="text-right hidden sm:block">
-                <p className="text-sm font-bold text-gray-900 group-hover:text-[#2563EB] transition">{userData?.fullName}</p>
-              </div>
-              <img src={`https://ui-avatars.com/api/?name=${userData?.fullName}&background=2563EB&color=fff`} alt="Avatar" className="w-10 h-10 rounded-full border-2 border-white shadow-sm group-hover:shadow-md transition" />
-            </div>
+            {/* Nút chuông thông báo và bảng danh sách thông báo */}
+            <NotificationBell />
+            <PatientAccount fullName={userData?.fullName} />
           </div>
         </header>
 
         {/* SCROLLABLE PAGE CONTENT */}
         <div className="flex-1 overflow-y-auto p-6 md:p-8 animate-in fade-in duration-500">
-          
+
           {/* TOP SECTION: (Removed for Header integration) */}
           <div className="mb-2"></div>
 
@@ -263,7 +256,7 @@ export default function MedicalHistoryPage() {
 
           {/* MAIN LAYOUT: LIST ONLY */}
           <div className="w-full">
-            
+
             <div className="flex flex-col">
               <h2 className="text-sm font-bold text-gray-700 mb-3 px-1">Danh sách lịch sử khám</h2>
               <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
@@ -273,7 +266,7 @@ export default function MedicalHistoryPage() {
                     onClick={() => router.push(`/patient/medical-history/${app.id}`)}
                     className="flex items-center p-4 border-b border-gray-50 cursor-pointer transition-all hover:bg-gray-50 hover:border-blue-100 group"
                   >
-                    
+
                     {/* Date Block */}
                     <div className="w-32 flex flex-col items-center justify-center shrink-0 pr-4">
                       <span className="text-3xl font-black text-gray-900">{app.day}</span>
@@ -309,31 +302,30 @@ export default function MedicalHistoryPage() {
                     <p className="font-medium text-gray-900 text-lg">Không có lịch sử khám</p>
                   </div>
                 )}
-                
+
                 {/* Pagination */}
                 {totalPages > 0 && (
                   <div className="p-4 border-t border-gray-100 flex justify-center gap-2">
-                    <button 
+                    <button
                       onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
                       disabled={currentPage === 1}
                       className="w-8 h-8 flex items-center justify-center rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 transition disabled:opacity-50"
                     >&laquo;</button>
-                    
+
                     {Array.from({ length: totalPages }).map((_, i) => (
-                      <button 
+                      <button
                         key={i}
                         onClick={() => setCurrentPage(i + 1)}
-                        className={`w-8 h-8 flex items-center justify-center rounded-lg border font-medium transition ${
-                          currentPage === i + 1 
-                            ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-sm' 
-                            : 'border-gray-200 text-gray-700 hover:bg-gray-50'
-                        }`}
+                        className={`w-8 h-8 flex items-center justify-center rounded-lg border font-medium transition ${currentPage === i + 1
+                          ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-sm'
+                          : 'border-gray-200 text-gray-700 hover:bg-gray-50'
+                          }`}
                       >
                         {i + 1}
                       </button>
                     ))}
 
-                    <button 
+                    <button
                       onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
                       disabled={currentPage === totalPages}
                       className="w-8 h-8 flex items-center justify-center rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 transition disabled:opacity-50"

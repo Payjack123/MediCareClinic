@@ -12,6 +12,11 @@ import {
 import { getPatientDashboardData } from '@/app/patient/dashboard/actions';
 import PatientSidebar from '@/app/patient/Sidebar';
 import { performLogout } from '@/lib/auth-client';
+import PatientAccount from '@/components/PatientAccount';
+import PatientAvatar from '@/components/PatientAvatar';
+import NotificationBell from '@/components/NotificationBell';
+import { markNotificationAsRead } from '@/app/actions/notifications';
+import { notifyNotificationsUpdated, openNotificationBell } from '@/lib/notifications-client';
 
 export default function PatientDashboard() {
   const router = useRouter();
@@ -95,28 +100,22 @@ export default function PatientDashboard() {
       <main className="flex-1 flex flex-col h-screen overflow-hidden">
 
         {/* TOP HEADER */}
-        <header className="h-20 bg-white/80 backdrop-blur-md border-b border-gray-200 flex items-center justify-between px-8 shrink-0 z-10">
+        <header className="h-20 bg-white/80 backdrop-blur-md border-b border-gray-200 flex items-center justify-between px-8 shrink-0 z-30">
           <div className="relative w-96 hidden md:block">
             <input type="text" placeholder="Tìm kiếm bác sĩ, dịch vụ, thuốc..." className="w-full pl-11 pr-4 py-2.5 bg-gray-100 border-none rounded-full text-sm focus:ring-2 focus:ring-[#2563EB] outline-none transition-all font-medium text-gray-700" />
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
           </div>
           <div className="flex items-center gap-5 ml-auto">
-            <button className="relative p-2.5 text-gray-500 hover:bg-blue-50 hover:text-[#2563EB] rounded-full transition bg-white border border-gray-200 shadow-sm">
-              <Bell size={20} />
+            {/* Nút chuông thông báo và bảng danh sách thông báo */}
+            <NotificationBell />
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="text-xs text-red-500 hover:text-red-700 font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
+            >
+              <LogOut size={12} /> Đăng xuất
             </button>
-            <div className="flex items-center gap-3 pl-5 border-l border-gray-200">
-              <div className="text-right hidden sm:block">
-                <p className="text-sm font-bold text-gray-900">{data.user.fullName}</p>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="text-xs text-red-500 hover:text-red-700 font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
-                >
-                  <LogOut size={12} /> Đăng xuất
-                </button>
-              </div>
-              <img src={`https://ui-avatars.com/api/?name=${encodeURIComponent(data.user.fullName)}&background=2563EB&color=fff`} alt="Avatar" className="w-11 h-11 rounded-full border-2 border-white shadow-sm" />
-            </div>
+            <PatientAccount fullName={data.user.fullName} href="/landing" />
           </div>
         </header>
 
@@ -129,7 +128,14 @@ export default function PatientDashboard() {
                <HeartPulse size={150} />
              </div>
              <div className="relative z-10 flex flex-col items-center">
-                <img src={`https://ui-avatars.com/api/?name=${encodeURIComponent(data.user.fullName)}&background=fff&color=2563EB`} alt="Avatar" className="w-20 h-20 rounded-full border-4 border-white/20 shadow-md mb-4" />
+                <Link
+                  href="/landing"
+                  title="Về trang chủ MediCare"
+                  aria-label="Về trang chủ MediCare"
+                  className="mb-4 rounded-full transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+                >
+                  <PatientAvatar fullName={data.user.fullName} size="md" />
+                </Link>
                 <h1 className="text-3xl font-bold mb-1">Dashboard Bệnh Nhân</h1>
                 <p className="text-blue-100 text-lg">{data.user.fullName}</p>
              </div>
@@ -182,7 +188,26 @@ export default function PatientDashboard() {
               </div>
               <div className="p-5 flex-1 flex flex-col gap-3">
                 {data.notifications && data.notifications.length > 0 ? data.notifications.map((notif: any) => (
-                  <div key={notif.id} className="flex gap-3 items-start border-b border-gray-50 pb-3 last:border-0 hover:bg-gray-50 p-2 rounded-lg transition-colors cursor-pointer">
+                  <div
+                    key={notif.id}
+                    onClick={async () => {
+                      // Đánh dấu đã đọc và chuyển trang nếu thông báo có link
+                      if (!notif.isRead) {
+                        setData((prev: any) => ({
+                          ...prev,
+                          notifications: prev.notifications.map((n: any) =>
+                            n.id === notif.id ? { ...n, isRead: true } : n
+                          ),
+                        }));
+                        await markNotificationAsRead(notif.id);
+                        notifyNotificationsUpdated();
+                      }
+                      if (notif.link) {
+                        router.push(notif.link);
+                      }
+                    }}
+                    className="flex gap-3 items-start border-b border-gray-50 pb-3 last:border-0 hover:bg-gray-50 p-2 rounded-lg transition-colors cursor-pointer"
+                  >
                      <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${notif.isRead ? 'bg-gray-300' : 'bg-amber-500'}`}></div>
                      <div>
                        <p className={`text-sm ${notif.isRead ? 'text-gray-600' : 'text-gray-900 font-bold'}`}>{notif.title}</p>
@@ -192,7 +217,14 @@ export default function PatientDashboard() {
                 )) : (
                   <p className="text-sm text-gray-500 text-center py-4">Không có thông báo mới</p>
                 )}
-                <button className="mt-auto block text-center py-3 w-full border border-gray-200 text-gray-600 rounded-xl font-bold text-sm hover:bg-gray-50 transition">Xem tất cả</button>
+                {/* Nút mở toàn bộ danh sách thông báo ở chuông trên thanh header */}
+                <button
+                  type="button"
+                  onClick={() => openNotificationBell()}
+                  className="mt-auto block text-center py-3 w-full border border-gray-200 text-gray-600 rounded-xl font-bold text-sm hover:bg-gray-50 transition"
+                >
+                  Xem tất cả
+                </button>
               </div>
             </div>
 

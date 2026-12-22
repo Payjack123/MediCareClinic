@@ -59,7 +59,7 @@ export default function BacSiScheduleSection({
   facilityName,
   facilityAddress,
   price,
-  bookingLink = '/login'
+  bookingLink = '/landing/dat-lich'
 }: Props) {
   // 6 ngày khám trong tuần
   const days: DayOption[] = [

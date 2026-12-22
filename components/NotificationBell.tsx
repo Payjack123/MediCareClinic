@@ -1,77 +1,176 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
-import { Bell, Check, Info, AlertTriangle, AlertCircle, X } from 'lucide-react';
-import { getMyNotifications, markNotificationAsRead } from '@/app/actions/notifications';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  Bell,
+  Check,
+  CheckCheck,
+  Info,
+  AlertTriangle,
+  AlertCircle,
+  CalendarCheck,
+  CreditCard,
+  X,
+} from 'lucide-react';
+import {
+  getMyNotifications,
+  markNotificationAsRead,
+  markAllNotificationsAsRead,
+} from '@/app/actions/notifications';
+import {
+  NOTIFICATIONS_REFRESH_EVENT,
+  NOTIFICATIONS_OPEN_EVENT,
+} from '@/lib/notifications-client';
+
+interface NotificationItem {
+  id: number;
+  title: string;
+  message: string;
+  isRead: boolean;
+  type: string;
+  link?: string | null;
+  createdAt: string | Date;
+}
 
 export default function NotificationBell() {
-  const [notifications, setNotifications] = useState<any[]>([]);
+  const router = useRouter();
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [isMarkingAll, setIsMarkingAll] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const unreadCount = notifications.filter(n => !n.isRead).length;
+  const unreadCount = notifications.filter((n) => !n.isRead).length;
 
+  // Tải danh sách thông báo từ server
+  const fetchNotifications = useCallback(async (showSpinner = false) => {
+    if (showSpinner) setIsLoading(true);
+    try {
+      const res = await getMyNotifications();
+      if (res.success) {
+        setNotifications(res.data as NotificationItem[]);
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  // Khởi tạo dữ liệu và lắng nghe sự kiện click ngoài, làm mới, mở bảng thông báo
   useEffect(() => {
-    fetchNotifications();
+    fetchNotifications(true);
 
-    // Close dropdown when clicking outside
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setIsOpen(false);
       }
     };
+
+    const handleRefresh = () => fetchNotifications(false);
+
+    const handleOpen = () => {
+      setIsOpen(true);
+      fetchNotifications(false);
+    };
+
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+    window.addEventListener(NOTIFICATIONS_REFRESH_EVENT, handleRefresh);
+    window.addEventListener(NOTIFICATIONS_OPEN_EVENT, handleOpen);
+    window.addEventListener('focus', handleRefresh);
 
-  const fetchNotifications = async () => {
-    setIsLoading(true);
-    const res = await getMyNotifications();
-    if (res.success) {
-      setNotifications(res.data);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener(NOTIFICATIONS_REFRESH_EVENT, handleRefresh);
+      window.removeEventListener(NOTIFICATIONS_OPEN_EVENT, handleOpen);
+      window.removeEventListener('focus', handleRefresh);
+    };
+  }, [fetchNotifications]);
+
+  // Đóng/mở dropdown và tự cập nhật lại thông báo khi mở
+  const handleToggle = () => {
+    const nextOpen = !isOpen;
+    setIsOpen(nextOpen);
+    if (nextOpen) {
+      fetchNotifications(false);
     }
-    setIsLoading(false);
   };
 
-  const handleMarkAsRead = async (id: number) => {
-    const res = await markNotificationAsRead(id);
-    if (res.success) {
-      setNotifications(notifications.map(n => n.id === id ? { ...n, isRead: true } : n));
+  // Đánh dấu đã đọc và điều hướng nếu thông báo có link
+  const handleNotificationClick = async (notif: NotificationItem) => {
+    if (!notif.isRead) {
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === notif.id ? { ...n, isRead: true } : n))
+      );
+      await markNotificationAsRead(notif.id);
+    }
+    if (notif.link) {
+      setIsOpen(false);
+      router.push(notif.link);
     }
   };
 
+  // Đánh dấu đã đọc toàn bộ thông báo chưa đọc
+  const handleMarkAllAsRead = async () => {
+    if (unreadCount === 0 || isMarkingAll) return;
+    setIsMarkingAll(true);
+    const res = await markAllNotificationsAsRead();
+    if (res.success) {
+      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    }
+    setIsMarkingAll(false);
+  };
+
+  // Chọn icon theo loại thông báo
   const getIcon = (type: string) => {
     switch (type) {
-      case 'WARNING': return <AlertTriangle size={18} className="text-orange-500" />;
-      case 'DANGER': return <AlertCircle size={18} className="text-red-500" />;
-      case 'SUCCESS': return <Check size={18} className="text-green-500" />;
-      default: return <Info size={18} className="text-blue-500" />;
+      case 'APPOINTMENT':
+        return <CalendarCheck size={18} className="text-blue-600" />;
+      case 'PAYMENT':
+        return <CreditCard size={18} className="text-emerald-600" />;
+      case 'WARNING':
+        return <AlertTriangle size={18} className="text-orange-500" />;
+      case 'DANGER':
+        return <AlertCircle size={18} className="text-red-500" />;
+      case 'SUCCESS':
+        return <Check size={18} className="text-green-600" />;
+      default:
+        return <Info size={18} className="text-blue-500" />;
     }
   };
 
   return (
     <div className="relative" ref={dropdownRef}>
-      {/* Bell Button */}
-      <button 
-        onClick={() => setIsOpen(!isOpen)}
+      {/* Nút chuông thông báo */}
+      <button
+        type="button"
+        aria-label="Thông báo"
+        onClick={handleToggle}
         className="relative p-2.5 bg-gray-50 border border-gray-200 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600 rounded-full text-gray-600 transition-all focus:outline-none focus:ring-2 focus:ring-blue-100"
       >
         <Bell size={20} />
         {unreadCount > 0 && (
-          <span className="absolute top-0 right-0 -mt-1 -mr-1 flex items-center justify-center w-5 h-5 bg-red-500 text-white text-[10px] font-black rounded-full border-2 border-white animate-bounce shadow-sm">
+          <span className="absolute top-0 right-0 -mt-1 -mr-1 flex items-center justify-center min-w-5 h-5 px-1 bg-red-500 text-white text-[10px] font-black rounded-full border-2 border-white shadow-sm">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
       </button>
 
-      {/* Dropdown Panel */}
+      {/* Bảng danh sách thông báo */}
       {isOpen && (
         <div className="absolute right-0 mt-3 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-gray-100 z-50 overflow-hidden origin-top-right animate-in fade-in zoom-in duration-200">
           <div className="bg-gray-50 border-b border-gray-100 px-4 py-3 flex items-center justify-between">
-            <h3 className="font-bold text-gray-800">Thông báo</h3>
-            <button 
+            <div className="flex items-center gap-2">
+              <h3 className="font-bold text-gray-800">Thông báo</h3>
+              {unreadCount > 0 && (
+                <span className="px-2 py-0.5 text-[11px] font-bold bg-blue-100 text-blue-700 rounded-full">
+                  {unreadCount} mới
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
               onClick={() => setIsOpen(false)}
+              aria-label="Đóng thông báo"
               className="text-gray-400 hover:text-gray-600 p-1"
             >
               <X size={16} />
@@ -88,20 +187,24 @@ export default function NotificationBell() {
               </div>
             ) : (
               <div className="divide-y divide-gray-50">
-                {notifications.map(notif => (
-                  <div 
-                    key={notif.id} 
-                    className={`p-4 hover:bg-gray-50 transition flex gap-3 cursor-pointer ${notif.isRead ? 'opacity-70' : 'bg-blue-50/30'}`}
-                    onClick={() => !notif.isRead && handleMarkAsRead(notif.id)}
+                {notifications.map((notif) => (
+                  <div
+                    key={notif.id}
+                    className={`p-4 hover:bg-gray-50 transition flex gap-3 cursor-pointer ${
+                      notif.isRead ? 'opacity-75' : 'bg-blue-50/40'
+                    }`}
+                    onClick={() => handleNotificationClick(notif)}
                   >
-                    <div className="mt-0.5 flex-shrink-0">
-                      {getIcon(notif.type)}
-                    </div>
-                    <div className="flex-1">
-                      <p className={`text-sm ${notif.isRead ? 'text-gray-600' : 'text-gray-900 font-bold'}`}>
+                    <div className="mt-0.5 flex-shrink-0">{getIcon(notif.type)}</div>
+                    <div className="flex-1 min-w-0">
+                      <p
+                        className={`text-sm ${
+                          notif.isRead ? 'text-gray-600 font-medium' : 'text-gray-900 font-bold'
+                        }`}
+                      >
                         {notif.title}
                       </p>
-                      <p className="text-xs text-gray-500 mt-1 leading-relaxed">
+                      <p className="text-xs text-gray-500 mt-1 leading-relaxed break-words">
                         {notif.message}
                       </p>
                       <p className="text-[10px] text-gray-400 mt-2">
@@ -109,17 +212,23 @@ export default function NotificationBell() {
                       </p>
                     </div>
                     {!notif.isRead && (
-                      <div className="w-2 h-2 bg-blue-600 rounded-full mt-1 flex-shrink-0"></div>
+                      <div className="w-2 h-2 bg-blue-600 rounded-full mt-1.5 flex-shrink-0" />
                     )}
                   </div>
                 ))}
               </div>
             )}
           </div>
-          
-          <div className="border-t border-gray-100 p-2 bg-gray-50 text-center">
-            <button className="text-xs font-bold text-[#2563EB] hover:text-blue-800">
-              Đánh dấu đã đọc tất cả
+
+          <div className="border-t border-gray-100 p-2.5 bg-gray-50 text-center">
+            <button
+              type="button"
+              onClick={handleMarkAllAsRead}
+              disabled={unreadCount === 0 || isMarkingAll}
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#2563EB] hover:text-blue-800 disabled:text-gray-400 disabled:cursor-not-allowed transition-colors"
+            >
+              <CheckCheck size={14} />
+              {isMarkingAll ? 'Đang xử lý...' : 'Đánh dấu đã đọc tất cả'}
             </button>
           </div>
         </div>

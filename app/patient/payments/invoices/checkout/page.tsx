@@ -6,8 +6,8 @@ import {
   ChevronLeft, Loader2, Landmark, Wallet, Users, ShieldCheck, Lock, ArrowLeft
 } from 'lucide-react';
 import QRCode from 'react-qr-code';
-import { getPatientBillingData, confirmInvoicePayment } from '@/app/patient/payments/invoices/actions';
-import { checkPayment } from '@/app/patient/appointments/actions';
+import { getPatientBillingData, confirmInvoicePayment, checkPayment } from '@/app/patient/payments/invoices/actions';
+import { notifyNotificationsUpdated } from '@/lib/notifications-client';
 
 function InvoicePaymentContent() {
   const router = useRouter();
@@ -27,6 +27,8 @@ function InvoicePaymentContent() {
           const res = await checkPayment(id);
           if (res.paid) {
             clearInterval(interval);
+            // Thông báo cho chuông thông báo tải lại ngay sau khi thanh toán QR thành công
+            notifyNotificationsUpdated();
             alert("Thanh toán thành công!");
             router.push('/patient/payments/history');
           }
@@ -61,6 +63,8 @@ function InvoicePaymentContent() {
     setIsSubmitting(false);
 
     if (res.success) {
+      // Thông báo cho chuông thông báo tải lại ngay sau khi thanh toán tại quầy thành công
+      notifyNotificationsUpdated();
       alert("Thanh toán thành công!");
       router.push('/patient/payments/history');
     } else {

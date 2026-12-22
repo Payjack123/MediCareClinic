@@ -133,7 +133,7 @@ export default async function ReceptionistDashboard() {
             
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">
-                <thead className="text-xs text-gray-500 uppercase bg-gray-50/50">
+                <thead className="text-xs text-slate-500 uppercase bg-blue-50/60">
                   <tr>
                     <th className="px-6 py-4 font-semibold">Bệnh nhân</th>
                     <th className="px-6 py-4 font-semibold">Bác sĩ - Phòng khám</th>
@@ -141,16 +141,16 @@ export default async function ReceptionistDashboard() {
                     <th className="px-6 py-4 font-semibold text-right">Thao tác</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100">
+                <tbody className="divide-y divide-slate-100">
                   {safeQueue.length === 0 ? (
                     <tr>
-                      <td colSpan={4} className="px-6 py-8 text-center text-gray-500">
+                      <td colSpan={4} className="px-6 py-8 text-center text-slate-500">
                         Không có bệnh nhân trong hàng đợi.
                       </td>
                     </tr>
                   ) : (
                     safeQueue.map((app: any) => (
-                      <tr key={app.id} className="hover:bg-gray-50/50 transition-colors">
+                      <tr key={app.id} className="hover:bg-blue-50/40 transition-colors">
                         <td className="px-6 py-4">
                           <div className="font-semibold text-gray-800">{app.patient.fullName}</div>
                           <div className="text-xs text-gray-500">{app.patient.patientCode || 'N/A'}</div>
@@ -175,8 +175,8 @@ export default async function ReceptionistDashboard() {
                 </tbody>
               </table>
             </div>
-            <div className="p-4 border-t border-gray-100 bg-gray-50/30 flex justify-end">
-              <Link href="/receptionist/queue" className="text-sm text-blue-600 font-medium hover:text-blue-700 flex items-center gap-1">
+            <div className="p-4 border-t border-slate-100 bg-blue-50/30 flex justify-end">
+              <Link href="/receptionist/queue" className="text-sm text-[#2563EB] font-semibold hover:text-blue-700 flex items-center gap-1">
                 Xem tất cả hàng đợi <ChevronRight size={16} />
               </Link>
             </div>
@@ -287,8 +287,8 @@ export default async function ReceptionistDashboard() {
               )}
             </div>
 
-            <div className="p-4 border-t border-gray-100 bg-gray-50/30 flex justify-end">
-              <Link href="/receptionist/appointments" className="text-sm text-blue-600 font-medium hover:text-blue-700 flex items-center gap-1">
+            <div className="p-4 border-t border-slate-100 bg-blue-50/30 flex justify-end">
+              <Link href="/receptionist/appointments" className="text-sm text-[#2563EB] font-semibold hover:text-blue-700 flex items-center gap-1">
                 Xem tất cả lịch hẹn <ChevronRight size={16} />
               </Link>
             </div>
@@ -394,8 +394,8 @@ export default async function ReceptionistDashboard() {
                 </div>
               </div>
             </div>
-            <div className="p-4 border-t border-gray-100 bg-gray-50/30 flex justify-end">
-              <Link href="/receptionist/reports" className="text-sm text-blue-600 font-medium hover:text-blue-700 flex items-center gap-1">
+            <div className="p-4 border-t border-slate-100 bg-blue-50/30 flex justify-end">
+              <Link href="/receptionist/reports" className="text-sm text-[#2563EB] font-semibold hover:text-blue-700 flex items-center gap-1">
                 Xem báo cáo chi tiết <ChevronRight size={16} />
               </Link>
             </div>

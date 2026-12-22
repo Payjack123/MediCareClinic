@@ -2,23 +2,36 @@
 
 import prisma from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
+import { ARRIVED_APPOINTMENT_STATUSES } from '@/lib/billing';
 
 export async function getInvoices(searchQuery: string, statusFilter: string) {
   try {
-    let whereClause: any = {};
+    // Chỉ hiển thị hóa đơn đã thanh toán hoặc thuộc lịch hẹn lễ tân đã xác nhận đến
+    const arrivalFilter = {
+      OR: [
+        { status: 'Đã thanh toán' },
+        { appointmentId: null },
+        { appointment: { status: { in: [...ARRIVED_APPOINTMENT_STATUSES] } } },
+      ],
+    };
 
+    const andConditions: any[] = [arrivalFilter];
     if (statusFilter && statusFilter !== 'ALL') {
-      whereClause.status = statusFilter;
+      andConditions.push({ status: statusFilter });
     }
 
     if (searchQuery) {
-      whereClause.OR = [
-        { invoiceCode: { contains: searchQuery } },
-        { patient: { fullName: { contains: searchQuery } } },
-        { patient: { phone: { contains: searchQuery } } },
-        { patient: { patientProfile: { patientCode: { contains: searchQuery } } } },
-      ];
+      andConditions.push({
+        OR: [
+          { invoiceCode: { contains: searchQuery } },
+          { patient: { fullName: { contains: searchQuery } } },
+          { patient: { phone: { contains: searchQuery } } },
+          { patient: { patientProfile: { patientCode: { contains: searchQuery } } } },
+        ],
+      });
     }
+
+    const whereClause: any = { AND: andConditions };
 
     const invoices = await prisma.invoice.findMany({
       where: whereClause,

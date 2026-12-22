@@ -6,12 +6,16 @@ import {
   LayoutDashboard, CalendarDays, FileText, Pill, TestTube, 
   Bell, Settings, LogOut, Search, Activity, User, Wallet, 
   ShieldCheck, Lock, Smartphone, Monitor, AlertTriangle, 
-  Camera, CheckCircle2, Mail, Phone, Trash2, KeyRound, Loader2
+  CheckCircle2, Mail, Phone, Trash2, KeyRound, Loader2
 } from 'lucide-react';
 
 import { getPatientSettingsData, updatePatientProfile, updatePatientPassword } from '@/app/patient/settings/actions';
 import PatientSidebar from '@/app/patient/Sidebar';
 import { performLogout } from '@/lib/auth-client';
+import PatientAccount from '@/components/PatientAccount';
+import PatientAvatar from '@/components/PatientAvatar';
+import NotificationBell from '@/components/NotificationBell';
+import { notifyNotificationsUpdated } from '@/lib/notifications-client';
 
 export default function PatientSettingsPage() {
   const router = useRouter();
@@ -64,6 +68,8 @@ export default function PatientSettingsPage() {
     const res = await updatePatientProfile(profileForm);
     setIsSaving(false);
     if (res.success) {
+      // Gửi sự kiện làm mới để chuông thông báo hiển thị ngay thông báo cập nhật hồ sơ
+      notifyNotificationsUpdated();
       alert(res.message);
     } else {
       alert(res.message);
@@ -85,6 +91,8 @@ export default function PatientSettingsPage() {
     setIsSaving(false);
 
     if (res.success) {
+      // Gửi sự kiện làm mới để chuông thông báo hiển thị ngay thông báo đổi mật khẩu
+      notifyNotificationsUpdated();
       alert(res.message);
       setPassForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
     } else {
@@ -108,7 +116,7 @@ export default function PatientSettingsPage() {
       <main className="flex-1 flex flex-col h-screen overflow-hidden">
         
         {/* TOP HEADER */}
-        <header className="h-20 bg-white/80 backdrop-blur-md border-b border-gray-200 flex items-center justify-between px-8 shrink-0 z-10">
+        <header className="h-20 bg-white/80 backdrop-blur-md border-b border-gray-200 flex items-center justify-between px-8 shrink-0 z-30">
           <div className="flex items-center gap-4">
             <div className="bg-blue-50 p-2 rounded-lg"><Settings className="text-[#2563EB]" size={24}/></div>
             <div>
@@ -116,16 +124,9 @@ export default function PatientSettingsPage() {
             </div>
           </div>
           <div className="flex items-center gap-5 ml-auto">
-            <button className="relative p-2.5 text-gray-500 hover:bg-blue-50 hover:text-[#2563EB] rounded-full transition bg-white border border-gray-200 shadow-sm">
-              <Bell size={20}/>
-            </button>
-            <div className="flex items-center gap-3 pl-5 border-l border-gray-200 cursor-pointer group">
-              <div className="text-right hidden sm:block">
-                <p className="text-sm font-bold text-gray-900 group-hover:text-[#2563EB] transition">{profileForm.fullName}</p>
-
-              </div>
-              <img src={profileForm.avatar} alt="Avatar" className="w-11 h-11 rounded-full border-2 border-white shadow-sm group-hover:shadow-md transition"/>
-            </div>
+            {/* Nút chuông thông báo và bảng danh sách thông báo */}
+            <NotificationBell />
+            <PatientAccount fullName={profileForm.fullName} />
           </div>
         </header>
 
@@ -190,18 +191,12 @@ export default function PatientSettingsPage() {
                 <form onSubmit={handleProfileSubmit} className="p-8 h-full flex flex-col animate-in fade-in slide-in-from-bottom-4 overflow-y-auto custom-scrollbar">
                   <div className="border-b border-gray-100 pb-5 mb-6">
                     <h2 className="text-2xl font-black text-gray-900">Hồ sơ cá nhân</h2>
-                    <p className="text-gray-500 text-sm mt-1">Cập nhật thông tin cá nhân và ảnh đại diện của bạn.</p>
+                    <p className="text-gray-500 text-sm mt-1">Cập nhật thông tin cá nhân của bạn.</p>
                   </div>
 
                   <div className="flex flex-col md:flex-row gap-8 mb-8">
                     <div className="flex flex-col items-center gap-3">
-                      <div className="relative group cursor-pointer">
-                        <img src={profileForm.avatar} alt="Avatar" className="w-32 h-32 rounded-full border-4 border-white shadow-md"/>
-                        <div className="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                          <Camera className="text-white" size={24}/>
-                        </div>
-                      </div>
-                      <button type="button" className="text-sm font-bold text-[#2563EB] hover:underline">Thay đổi ảnh</button>
+                      <PatientAvatar fullName={profileForm.fullName} size="xl" />
                     </div>
                     
                     <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-5">

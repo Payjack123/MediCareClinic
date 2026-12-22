@@ -36,7 +36,9 @@ export default function PatientBillingPage() {
   }
 
   const { invoices } = data;
-  const pendingInvoices = invoices.filter((inv: any) => inv.status === 'Chưa thanh toán' || inv.status === 'Quá hạn');
+  const pendingInvoices = invoices.filter(
+    (inv: any) => inv.status === 'Chờ thanh toán' || inv.status === 'Chưa thanh toán' || inv.status === 'Quá hạn'
+  );
 
   return (
     <div className="w-full max-w-[1600px] xl:max-w-none mx-auto space-y-6">

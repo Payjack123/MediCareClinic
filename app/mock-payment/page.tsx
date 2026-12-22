@@ -3,7 +3,7 @@
 import React, { useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Landmark, CheckCircle2, Loader2, X } from 'lucide-react';
-import { mockConfirmPayment } from '@/app/patient/appointments/actions';
+import { mockConfirmPayment } from '@/app/patient/payments/invoices/actions';
 
 function MockPaymentContent() {
   const searchParams = useSearchParams();
@@ -25,8 +25,8 @@ function MockPaymentContent() {
         </div>
         <h2 className="text-2xl font-black text-gray-900 mb-2">Thanh toán thành công!</h2>
         <p className="text-gray-500 mb-8">Giao dịch đã được ghi nhận. Vui lòng xem màn hình máy tính để tiếp tục.</p>
-        <button 
-          onClick={() => window.close()} 
+        <button
+          onClick={() => window.close()}
           className="bg-gray-200 text-gray-800 font-bold py-3 px-8 rounded-xl"
         >
           Đóng trang này
@@ -59,7 +59,7 @@ function MockPaymentContent() {
             </div>
             <div>
               <p className="text-xs text-gray-500 uppercase font-bold tracking-wider mb-0.5">Tới tài khoản</p>
-              <p className="font-black text-gray-900">PHONG KHAM DA KHOA N1</p>
+              <p className="font-black text-gray-900">PHONG KHAM DA KHOA MEDICARE</p>
             </div>
           </div>
           <div className="bg-gray-50 rounded-xl p-4 border border-gray-100 text-sm space-y-3">

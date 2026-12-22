@@ -9,6 +9,8 @@ import {
 } from 'lucide-react';
 import PatientSidebar from '@/app/patient/Sidebar';
 import { getPrescriptionById } from '../actions';
+import PatientAccount from '@/components/PatientAccount';
+import NotificationBell from '@/components/NotificationBell';
 
 export default function PatientPrescriptionDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const router = useRouter();
@@ -64,7 +66,7 @@ export default function PatientPrescriptionDetailPage({ params }: { params: Prom
       <main className="flex-1 flex flex-col h-screen overflow-hidden">
         
         {/* HEADER */}
-        <header className="bg-white border-b border-gray-100 shrink-0 z-10 px-8 py-4 flex items-center justify-between sticky top-0">
+        <header className="bg-white border-b border-gray-100 shrink-0 z-30 px-8 py-4 flex items-center justify-between sticky top-0">
           <div className="flex items-center gap-4">
             <button onClick={() => router.push("/patient/prescriptions")} className="p-2 hover:bg-gray-50 rounded-full transition-colors text-gray-500">
               <ArrowLeft size={20} />
@@ -79,6 +81,10 @@ export default function PatientPrescriptionDetailPage({ params }: { params: Prom
                 <span className="text-gray-700">{prescription.code}</span>
               </div>
             </div>
+          </div>
+          <div className="flex items-center gap-5">
+            <NotificationBell />
+            <PatientAccount />
           </div>
         </header>
 

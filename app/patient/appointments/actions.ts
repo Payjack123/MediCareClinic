@@ -5,6 +5,7 @@ import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { bookAppointments, BookingError, getBookableSchedules } from '@/lib/booking';
 import { bookingDateAliases, RELEASED_APPOINTMENT_STATUSES } from '@/lib/booking-utils';
+import { createNotification } from '@/app/actions/notifications';
 
 // 1. Lấy dữ liệu khởi tạo cho trang Đặt lịch Bệnh nhân
 export async function getPatientAppointmentData() {
@@ -132,7 +133,7 @@ export async function getDoctorSchedules(doctorId: number) {
 }
 
 // 3. XÁC NHẬN ĐẶT LỊCH
-interface PatientBookingInput { patientId?: number; doctorId: number; specialty: string; date: string; time: string; reason: string; status?: string; paymentMethod?: string; scheduleId?: number; requestId?: string }
+interface PatientBookingInput { patientId?: number; doctorId: number; specialty: string; date: string; time: string; reason: string; scheduleId?: number; requestId?: string }
 
 export async function createAppointment(data: PatientBookingInput) {
   const result = await createAppointments([data]);
@@ -153,9 +154,22 @@ export async function createAppointments(data: PatientBookingInput[]) {
       bookedById: userId, patientId: item.patientId || userId, doctorId: item.doctorId,
       scheduleId: item.scheduleId, specialty: item.specialty || undefined,
       date: item.date, time: item.time, reason: item.reason, requestId: item.requestId,
-      status: item.status === 'CHỜ THANH TOÁN' ? 'CHỜ THANH TOÁN' as const : 'CHỜ XÁC NHẬN' as const, paymentMethod: item.paymentMethod,
     })));
-    for (const path of ['/landing/dat-lich', '/patient/appointments', '/receptionist/appointments', '/admin/appointments']) revalidatePath(path);
+
+    // Tạo thông báo đặt lịch thành công (không làm gián đoạn kết quả đặt lịch nếu lỗi)
+    try {
+      for (const appointment of appointments) {
+        const message = `Mã lịch hẹn: ${appointment.appointmentCode}. Người khám: ${appointment.patient.fullName}. Ngày ${appointment.bookingDate}, lúc ${appointment.bookingTime}. Bác sĩ: ${appointment.doctor.fullName}. ${appointment.room || ''}`.trim();
+        await createNotification(userId, 'Đặt lịch khám thành công', message, 'APPOINTMENT', '/patient/my-appointments');
+        if (appointment.patientId !== userId) {
+          await createNotification(appointment.patientId, 'Bạn có lịch khám mới', message, 'APPOINTMENT', '/patient/my-appointments');
+        }
+      }
+    } catch (notifyError) {
+      console.warn('Không thể tạo thông báo đặt lịch:', notifyError);
+    }
+
+    for (const path of ['/landing/dat-lich', '/patient/appointments', '/patient/my-appointments', '/receptionist/appointments', '/admin/appointments']) revalidatePath(path);
     return { success: true, appointments: appointments.map(appointment => ({ patientId: appointment.patientId, appointmentCode: appointment.appointmentCode! })) };
   } catch (error) {
     if (error instanceof BookingError) return { success: false, message: error.message };
@@ -257,43 +271,6 @@ export async function findPatientByQuery(query: string) {
   } catch (error) {
     console.error('Lỗi tìm kiếm bệnh nhân:', error);
     return { success: false, message: 'Lỗi server' };
-  }
-}
-
-// 6. GIẢ LẬP THANH TOÁN THÀNH CÔNG (Dành cho mock payment)
-export async function mockConfirmPayment(paymentCode: string) {
-  try {
-    if (paymentCode.startsWith('HD')) {
-      const invoice = await prisma.invoice.findUnique({ where: { invoiceCode: paymentCode } });
-      if (invoice) {
-        await prisma.invoice.update({
-          where: { id: invoice.id },
-          data: { status: 'Đã thanh toán', paymentDate: new Date(), paymentMethod: 'Chuyển khoản' }
-        });
-        if (invoice.appointmentId) {
-          await prisma.appointment.update({
-            where: { id: invoice.appointmentId },
-            data: { paymentStatus: 'ĐÃ THANH TOÁN', status: 'HOÀN THÀNH' }
-          });
-        }
-      }
-      return { success: true };
-    }
-
-    await prisma.appointment.updateMany({
-      where: {
-        reason: { contains: paymentCode }
-      },
-      data: {
-        status: 'CHỜ XÁC NHẬN',
-        paymentStatus: 'ĐÃ THANH TOÁN',
-        paymentMethod: 'BANK'
-      }
-    });
-    return { success: true };
-  } catch (error) {
-    console.error('Lỗi cập nhật profile:', error);
-    return { success: false, message: 'Đã xảy ra lỗi' };
   }
 }
 
@@ -466,6 +443,15 @@ export async function searchAndLinkPatient(cccd: string, dob: string, relationsh
       }
     });
 
+    // Gửi thông báo liên kết hồ sơ người thân thành công
+    await createNotification(
+      userId,
+      'Liên kết người thân thành công',
+      `Đã thêm ${patientProfile.user.fullName} (${relationship}) vào danh sách người thân của bạn.`,
+      'INFO',
+      '/patient/appointments'
+    );
+
     return { 
       success: true, 
       patient: {
@@ -483,34 +469,5 @@ export async function searchAndLinkPatient(cccd: string, dob: string, relationsh
   } catch (error) {
     console.error('Lỗi tìm kiếm bệnh nhân:', error);
     return { success: false, message: 'Lỗi máy chủ khi tra cứu' };
-  }
-}
-
-export async function checkPayment(code: string) {
-  try {
-    if (!code) return { paid: false };
-
-    if (code.startsWith('HD')) {
-      const invoice = await prisma.invoice.findUnique({ where: { invoiceCode: code } });
-      if (invoice && invoice.status === 'Đã thanh toán') {
-        return { paid: true };
-      }
-      return { paid: false };
-    }
-
-    const appointments = await prisma.appointment.findMany({
-      where: {
-        reason: { contains: code }
-      },
-      select: { paymentStatus: true }
-    });
-
-    if (appointments.length > 0 && appointments.every(a => a.paymentStatus === 'ĐÃ THANH TOÁN')) {
-      return { paid: true };
-    }
-    return { paid: false };
-  } catch (error) {
-    console.error('Lỗi check payment:', error);
-    return { paid: false };
   }
 }

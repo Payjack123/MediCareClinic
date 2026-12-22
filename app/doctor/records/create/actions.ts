@@ -2,6 +2,7 @@
 
 import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
+import { createNotification } from '@/app/actions/notifications';
 
 export async function getInitialCreateData(patientId: number) {
   try {
@@ -186,6 +187,15 @@ export async function createDoctorMedicalRecord(data: any) {
         }
       });
     }
+
+    // 4. Tạo thông báo có hồ sơ bệnh án mới gửi đến bệnh nhân
+    await createNotification(
+      patientId,
+      'Hồ sơ bệnh án mới đã được cập nhật',
+      `Bác sĩ vừa cập nhật kết quả khám với chẩn đoán: ${diagnosis}. Nhấn để xem chi tiết hồ sơ bệnh án.`,
+      'SUCCESS',
+      `/patient/medical-record/${examination.id}`
+    );
 
     return { success: true, message: 'Tạo bệnh án thành công', data: { examinationId: examination.id } };
   } catch (error) {

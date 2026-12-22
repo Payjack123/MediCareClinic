@@ -3,7 +3,8 @@ import { cookies } from 'next/headers';
 import prisma from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
-import { getDashboardPath } from '@/lib/auth-navigation';
+import { getPostLoginPath } from '@/lib/auth-navigation';
+import { createSessionToken, getSessionCookieOptions, SESSION_COOKIE_NAME } from '@/lib/session';
 
 export async function GET(req: NextRequest) {
   const searchParams = req.nextUrl.searchParams;
@@ -104,25 +105,15 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // 4. Lưu session vào Cookies (chuẩn định dạng toàn bộ ứng dụng đang dùng)
+    // 4. Lưu session vào Cookies (bổ sung cookie ký HMAC-SHA256 chống giả mạo phiên)
+    const signedSession = await createSessionToken(user.id, user.role);
+    const cookieOpts = getSessionCookieOptions();
     const cookieStore = await cookies();
-    cookieStore.set('user_role', user.role.toLowerCase(), {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 60 * 60 * 24 * 7, // Lưu 7 ngày
-    });
-    cookieStore.set('user_id', user.id.toString(), {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 60 * 60 * 24 * 7,
-    });
+    cookieStore.set(SESSION_COOKIE_NAME, signedSession, cookieOpts);
+    cookieStore.set('user_role', user.role.toLowerCase(), cookieOpts);
+    cookieStore.set('user_id', user.id.toString(), cookieOpts);
 
-    // Both password and Google sign-in open the dashboard for the account role.
-    const destination = getDashboardPath(user.role);
+    const destination = getPostLoginPath(user.role, searchParams.get('state'));
 
     return NextResponse.redirect(`${baseUrl}${destination}`);
   } catch (err) {

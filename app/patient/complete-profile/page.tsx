@@ -4,6 +4,8 @@ import { useRouter } from 'next/navigation';
 import { Loader2, ArrowRight, UserCircle2, Info } from 'lucide-react';
 import { getPatientSettingsData, updatePatientProfile } from '@/app/patient/settings/actions';
 import { toast } from 'react-hot-toast';
+import NotificationBell from '@/components/NotificationBell';
+import { notifyNotificationsUpdated } from '@/lib/notifications-client';
 
 export default function CompleteProfilePage() {
   const router = useRouter();
@@ -42,6 +44,8 @@ export default function CompleteProfilePage() {
     const res = await updatePatientProfile(profileForm);
     setIsSaving(false);
     if (res.success) {
+      // Gửi sự kiện làm mới để chuông thông báo hiển thị ngay thông báo hoàn tất hồ sơ
+      notifyNotificationsUpdated();
       toast.success('Cập nhật hồ sơ thành công!');
       router.push('/patient/appointments');
     } else {
@@ -52,7 +56,10 @@ export default function CompleteProfilePage() {
   if (isLoading) return <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC]"><Loader2 className="w-10 h-10 text-[#2563EB] animate-spin" /></div>;
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] font-sans text-gray-800 p-4">
+    <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] font-sans text-gray-800 p-4 relative">
+      <div className="fixed top-6 right-6 z-30">
+        <NotificationBell />
+      </div>
       <div className="bg-white rounded-3xl shadow-lg border border-gray-100 p-8 max-w-2xl w-full animate-in zoom-in-95 duration-500">
         <div className="text-center mb-8">
           <div className="w-16 h-16 bg-blue-100 text-[#2563EB] rounded-full flex items-center justify-center mx-auto mb-4">

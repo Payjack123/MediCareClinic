@@ -1,8 +1,6 @@
 'use server';
 
-import { PrismaClient } from '@/lib/generated/prisma';
-
-const prisma = new PrismaClient();
+import prisma from '@/lib/prisma';
 
 export async function getDoctors() {
   try {
@@ -83,40 +81,54 @@ export async function getClinics() {
 
 export async function assignSchedule(doctorId: number, date: string, timeSlots: string[], clinicId?: number | null) {
   try {
+    const hasClinic = Boolean(clinicId);
+    const hasSlots = Array.isArray(timeSlots) && timeSlots.length > 0;
+
+    // Kiểm tra bắt buộc phải chọn đủ cả phòng khám và ca khám
+    if (hasClinic && !hasSlots) {
+      return { success: false, message: 'Vui lòng chọn ít nhất một ca khám khi đã chọn phòng khám!' };
+    }
+    if (!hasClinic && hasSlots) {
+      return { success: false, message: 'Vui lòng chọn phòng khám trước khi lưu phân công ca khám!' };
+    }
+
     const existing = await prisma.doctorSchedule.findFirst({
       where: { doctorId, date }
     });
 
+    // Cả phòng khám và ca khám đều trống
+    if (!hasClinic && !hasSlots) {
+      if (existing) {
+        await prisma.doctorSchedule.delete({ where: { id: existing.id } });
+        return { success: true, message: 'Đã xóa phân công ca khám của ngày đã chọn!' };
+      }
+      return { success: false, message: 'Vui lòng chọn phòng khám và ít nhất một ca khám trước khi lưu!' };
+    }
+
     const timeSlotsJson = JSON.stringify(timeSlots);
 
     if (existing) {
-      if (timeSlots.length === 0) {
-        await prisma.doctorSchedule.delete({ where: { id: existing.id } });
-      } else {
-        await prisma.doctorSchedule.update({
-          where: { id: existing.id },
-          data: { 
-            timeSlots: timeSlotsJson,
-            clinicId: clinicId || existing.clinicId
-          }
-        });
-      }
+      await prisma.doctorSchedule.update({
+        where: { id: existing.id },
+        data: { 
+          timeSlots: timeSlotsJson,
+          clinicId: clinicId!
+        }
+      });
     } else {
-      if (timeSlots.length > 0) {
-        await prisma.doctorSchedule.create({
-          data: {
-            doctorId,
-            date,
-            timeSlots: timeSlotsJson,
-            clinicId: clinicId || null
-          }
-        });
-      }
+      await prisma.doctorSchedule.create({
+        data: {
+          doctorId,
+          date,
+          timeSlots: timeSlotsJson,
+          clinicId: clinicId!
+        }
+      });
     }
 
-    return { success: true, message: 'Đã lưu ca khám thành công' };
+    return { success: true, message: 'Đã lưu phân công ca khám thành công!' };
   } catch (error) {
     console.error('Error assigning schedule:', error);
-    return { success: false, message: 'Đã xảy ra lỗi' };
+    return { success: false, message: 'Đã xảy ra lỗi khi lưu phân công.' };
   }
 }

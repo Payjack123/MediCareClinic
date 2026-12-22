@@ -16,30 +16,30 @@ export default function ReceptionistLayout({ children }: { children: React.React
 
   const getLinkClass = (pageName: string) => {
     return activePage === pageName
-      ? "flex items-center gap-3 px-4 py-2.5 bg-blue-50 text-blue-600 rounded-xl font-medium transition-all duration-200"
-      : "flex items-center gap-3 px-4 py-2.5 hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-xl transition-all duration-200";
+      ? "flex items-center gap-3 px-4 py-2.5 bg-[#2563EB] text-white rounded-xl font-semibold shadow-md shadow-blue-200 transition-all duration-200 text-sm"
+      : "flex items-center gap-3 px-4 py-2.5 hover:bg-blue-50/70 text-slate-600 hover:text-[#2563EB] rounded-xl font-medium transition-all duration-200 text-sm";
   };
 
   const getIconClass = (pageName: string) => {
-    return activePage === pageName ? "text-blue-600" : "text-gray-400";
+    return activePage === pageName ? "text-white" : "text-slate-400";
   };
 
   const Subtitle = ({ children }: { children: React.ReactNode }) => (
-    <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mt-4 mb-2 px-4">{children}</p>
+    <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mt-4 mb-2 px-4">{children}</p>
   );
 
   return (
-    <div className="flex min-h-screen bg-gray-50/50 text-gray-900 font-sans">
+    <div className="flex min-h-screen bg-[#F8FAFC] text-slate-800 font-sans">
       {/* Sidebar */}
-      <aside className="w-64 bg-white border-r border-gray-100 flex flex-col h-screen sticky top-0 shrink-0 z-20">
-        <div className="h-20 flex flex-col justify-center px-6 border-b border-gray-100">
-          <div className="flex items-center gap-2">
-            <div className="bg-blue-600 rounded-lg p-1">
-              <HeartPulse className="text-white" size={24} />
+      <aside className="w-64 bg-white border-r border-slate-200/80 flex flex-col h-screen sticky top-0 shrink-0 z-20 shadow-sm">
+        <div className="h-20 flex items-center px-6 border-b border-slate-100 shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-blue-50 flex items-center justify-center text-[#2563EB]">
+              <HeartPulse size={26} strokeWidth={2.5} />
             </div>
-            <div>
-              <h1 className="font-bold text-xl text-blue-900 leading-tight">MediCare</h1>
-              <p className="text-[10px] text-gray-500 font-medium">Hệ thống quản lý phòng khám</p>
+            <div className="flex flex-col">
+              <span className="font-extrabold text-xl text-blue-700 tracking-tight leading-tight">MediCare</span>
+              <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Hệ thống phòng khám</span>
             </div>
           </div>
         </div>
@@ -111,53 +111,53 @@ export default function ReceptionistLayout({ children }: { children: React.React
       </aside>
 
       {/* Main Content including Header */}
-      <main className="flex-1 flex flex-col h-screen overflow-hidden relative">
-        <header className="h-20 bg-white border-b border-gray-100 flex items-center justify-between px-8 sticky top-0 z-10 shrink-0">
+      <main className="flex-1 flex flex-col h-screen overflow-hidden relative bg-[#F8FAFC]">
+        <header className="h-20 bg-white border-b border-slate-200/80 flex items-center justify-between px-8 sticky top-0 z-10 shrink-0">
           <div>
-            <h2 className="text-xl font-bold text-gray-800">Xin chào, Lễ tân Nguyễn Thị Hương 👋</h2>
-            <p className="text-sm text-gray-500 mt-1">Chúc bạn một ngày làm việc hiệu quả!</p>
+            <h2 className="text-xl font-bold text-slate-900">Xin chào, Lễ tân Nguyễn Thị Hương 👋</h2>
+            <p className="text-sm text-slate-500 mt-0.5">Chúc bạn một ngày làm việc hiệu quả!</p>
           </div>
 
           <div className="flex items-center gap-6">
             <div className="relative w-80">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <Search className="h-4 w-4 text-gray-400" />
+              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                <Search className="h-4 w-4 text-slate-400" />
               </div>
               <input
                 type="text"
-                className="block w-full pl-10 pr-3 py-2 border border-gray-200 rounded-full text-sm placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-gray-50/50"
+                className="block w-full pl-10 pr-8 py-2 border border-slate-200 rounded-full text-sm text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] bg-slate-50 focus:bg-white transition-all"
                 placeholder="Tìm bệnh nhân, SĐT, mã lịch hẹn..."
               />
-              <div className="absolute inset-y-0 right-0 pr-2 flex items-center">
-                <span className="text-xs text-gray-400 bg-white border border-gray-200 px-1.5 py-0.5 rounded shadow-sm">/</span>
+              <div className="absolute inset-y-0 right-0 pr-2.5 flex items-center">
+                <span className="text-xs text-slate-400 bg-white border border-slate-200 px-1.5 py-0.5 rounded shadow-sm">/</span>
               </div>
             </div>
 
             <div className="flex items-center gap-6">
               <NotificationBell />
-              <button className="relative p-2 text-gray-400 hover:text-gray-600 transition-colors">
+              <button className="relative p-2 text-slate-400 hover:text-[#2563EB] transition-colors">
                 <MessageSquare size={20} />
-                <span className="absolute top-1.5 right-1.5 block h-4 w-4 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center border-2 border-white">
+                <span className="absolute top-1.5 right-1.5 h-4 w-4 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center border-2 border-white">
                   1
                 </span>
               </button>
             </div>
 
-            <div className="flex items-center gap-3 pl-4 border-l border-gray-200">
-              <div className="h-10 w-10 rounded-full bg-blue-100 overflow-hidden relative border border-gray-200">
-                <div className="w-full h-full bg-blue-200 flex items-center justify-center text-blue-700 font-bold">
+            <div className="flex items-center gap-3 pl-4 border-l border-slate-200">
+              <div className="h-10 w-10 rounded-full bg-blue-50 overflow-hidden relative border border-blue-200">
+                <div className="w-full h-full bg-blue-100 flex items-center justify-center text-[#2563EB] font-bold">
                   NH
                 </div>
               </div>
               <div className="flex flex-col">
-                <span className="text-sm font-semibold text-gray-700">Nguyễn Thị Hương</span>
-                <span className="text-xs text-gray-500">Lễ tân</span>
+                <span className="text-sm font-semibold text-slate-800">Nguyễn Thị Hương</span>
+                <span className="text-xs text-blue-600 font-medium">Lễ tân</span>
               </div>
             </div>
           </div>
         </header>
 
-        <div className="flex-1 overflow-auto bg-gray-50/50 p-6">
+        <div className="flex-1 overflow-auto bg-[#F8FAFC] p-6 lg:p-8">
           {children}
         </div>
       </main>

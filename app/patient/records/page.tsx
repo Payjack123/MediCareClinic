@@ -11,6 +11,9 @@ import {
 
 import { getPatientMedicalRecordsData } from '@/app/patient/records/actions';
 import PatientSidebar from '@/app/patient/Sidebar';
+import PatientAccount from '@/components/PatientAccount';
+import PatientAvatar from '@/components/PatientAvatar';
+import NotificationBell from '@/components/NotificationBell';
 
 export default function PatientRecordsPage() {
   const router = useRouter();
@@ -61,7 +64,7 @@ export default function PatientRecordsPage() {
       <main className="flex-1 flex flex-col h-screen overflow-hidden bg-[#F8FAFC]">
 
         {/* TOP HEADER */}
-        <header className="h-20 bg-white border-b border-gray-100 px-8 flex items-center justify-between shrink-0 sticky top-0 z-10">
+        <header className="h-20 bg-white border-b border-gray-100 px-8 flex items-center justify-between shrink-0 sticky top-0 z-30">
           <div className="flex-1">
             <h1 className="text-xl font-bold text-gray-900 flex items-center gap-2">
               Hồ sơ sức khỏe <ShieldCheck size={20} className="text-blue-500" />
@@ -69,17 +72,9 @@ export default function PatientRecordsPage() {
             <p className="text-[13px] text-gray-500 mt-0.5">Quản lý thông tin sức khỏe cá nhân và tiền sử bệnh của bạn.</p>
           </div>
           <div className="flex items-center gap-6 ml-auto">
-            <button className="relative text-gray-500 hover:text-blue-600 transition">
-              <Bell size={22} />
-              <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-[10px] font-bold flex items-center justify-center rounded-full border-2 border-white">3</span>
-            </button>
-            <div className="flex items-center gap-3 cursor-pointer group">
-              <img src={patientInfo.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(patientInfo.name)}&background=2563EB&color=fff`} alt="Avatar" className="w-10 h-10 rounded-full border border-gray-200 object-cover" />
-              <div className="text-left hidden sm:block">
-                <p className="text-sm font-bold text-gray-900 group-hover:text-blue-600 transition">{patientInfo.name}</p>
-
-              </div>
-            </div>
+            {/* Nút chuông thông báo và bảng danh sách thông báo */}
+            <NotificationBell />
+            <PatientAccount fullName={patientInfo.name} />
           </div>
         </header>
 
@@ -92,9 +87,7 @@ export default function PatientRecordsPage() {
             {/* THÔNG TIN CÁ NHÂN (LEFT) */}
             <div className="lg:col-span-4 bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex flex-col justify-center">
               <div className="flex items-start gap-5 mb-8">
-                <div className="w-24 h-24 rounded-full bg-blue-50 p-1 shrink-0">
-                  <img src={patientInfo.avatar} alt="Avatar" className="w-full h-full rounded-full object-cover" />
-                </div>
+                <PatientAvatar fullName={patientInfo.name} size="lg" />
                 <div className="pt-2">
                   <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2 mb-3">
                     {patientInfo.name}
@@ -109,11 +102,11 @@ export default function PatientRecordsPage() {
                       } else if (fDob.includes('-')) {
                         const p = fDob.split('-');
                         if (p[0].length === 4) {
-                           y = parseInt(p[0]);
-                           fDob = `${p[2]}/${p[1]}/${p[0]}`;
+                          y = parseInt(p[0]);
+                          fDob = `${p[2]}/${p[1]}/${p[0]}`;
                         } else {
-                           y = parseInt(p[2] || '1995');
-                           fDob = `${p[0]}/${p[1]}/${p[2]}`;
+                          y = parseInt(p[2] || '1995');
+                          fDob = `${p[0]}/${p[1]}/${p[2]}`;
                         }
                       }
                       return `${fDob} (${new Date().getFullYear() - y} tuổi)`;

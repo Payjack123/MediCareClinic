@@ -7,6 +7,9 @@ import {
 
 import { getPatientSettingsData, updatePatientPassword } from '@/app/patient/settings/actions';
 import PatientSidebar from '@/app/patient/Sidebar';
+import PatientAccount from '@/components/PatientAccount';
+import NotificationBell from '@/components/NotificationBell';
+import { notifyNotificationsUpdated } from '@/lib/notifications-client';
 
 export default function PatientChangePasswordPage() {
   const router = useRouter();
@@ -51,6 +54,8 @@ export default function PatientChangePasswordPage() {
     setIsSaving(false);
 
     if (res.success) {
+      // Gửi sự kiện làm mới để chuông thông báo hiển thị ngay thông báo đổi mật khẩu
+      notifyNotificationsUpdated();
       alert(res.message);
       setPassForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
     } else {
@@ -70,7 +75,7 @@ export default function PatientChangePasswordPage() {
       <main className="flex-1 flex flex-col h-screen overflow-hidden">
         
         {/* TOP HEADER */}
-        <header className="h-20 bg-white/80 backdrop-blur-md border-b border-gray-200 flex items-center justify-between px-8 shrink-0 z-10">
+        <header className="h-20 bg-white/80 backdrop-blur-md border-b border-gray-200 flex items-center justify-between px-8 shrink-0 z-30">
           <div className="flex items-center gap-4">
             <div className="bg-blue-50 p-2 rounded-lg"><Lock className="text-[#2563EB]" size={24}/></div>
             <div>
@@ -78,16 +83,9 @@ export default function PatientChangePasswordPage() {
             </div>
           </div>
           <div className="flex items-center gap-5 ml-auto">
-            <button className="relative p-2.5 text-gray-500 hover:bg-blue-50 hover:text-[#2563EB] rounded-full transition bg-white border border-gray-200 shadow-sm">
-              <Bell size={20}/>
-            </button>
-            <div className="flex items-center gap-3 pl-5 border-l border-gray-200 cursor-pointer group">
-              <div className="text-right hidden sm:block">
-                <p className="text-sm font-bold text-gray-900 group-hover:text-[#2563EB] transition">{profileForm.fullName}</p>
-
-              </div>
-              <img src={profileForm.avatar} alt="Avatar" className="w-11 h-11 rounded-full border-2 border-white shadow-sm group-hover:shadow-md transition object-cover"/>
-            </div>
+            {/* Nút chuông thông báo và bảng danh sách thông báo */}
+            <NotificationBell />
+            <PatientAccount fullName={profileForm.fullName} />
           </div>
         </header>
 

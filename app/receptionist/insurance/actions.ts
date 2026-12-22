@@ -1,6 +1,7 @@
 'use server';
 
 import prisma from '@/lib/prisma';
+import { ARRIVED_APPOINTMENT_STATUSES, UNPAID_INVOICE_STATUSES } from '@/lib/billing';
 
 export async function searchPatientInsurance(query: string) {
   try {
@@ -22,7 +23,11 @@ export async function searchPatientInsurance(query: string) {
         patientProfile: true,
         invoicesAsPatient: {
           where: {
-            status: { in: ['Chờ thanh toán', 'CHƯA THANH TOÁN'] }
+            status: { in: [...UNPAID_INVOICE_STATUSES] },
+            OR: [
+              { appointmentId: null },
+              { appointment: { status: { in: [...ARRIVED_APPOINTMENT_STATUSES] } } },
+            ],
           },
           include: {
             items: true

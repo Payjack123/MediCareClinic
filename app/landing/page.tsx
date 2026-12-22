@@ -9,8 +9,7 @@ import {
   Menu, Star, CalendarDays
 } from 'lucide-react';
 import LandingBookingSection from './components/LandingBookingSection';
-import LandingNavbar from './components/LandingNavbar';
-import type { BookingPatient } from '@/lib/booking-utils';
+import LandingNavbar, { type UserAuth } from './components/LandingNavbar';
 
 interface FacilityItem {
   id: number;
@@ -47,11 +46,6 @@ interface DoctorItem {
   }>;
 }
 
-interface SpecialtyItem {
-  id: number;
-  name: string;
-}
-
 const FACILITY_METADATA: Record<number, { image: string; tag: string; city: string; desc: string }> = {
   1: {
     image: 'https://images.unsplash.com/photo-1587351021759-3e566b6af7cc?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
@@ -76,12 +70,9 @@ const DOCTOR_AVATARS = [
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
-  const bookingLink = '/login';
-
   const cookieStore = await cookies();
   const userIdStr = cookieStore.get('user_id')?.value;
-  let currentUser: { id: number; fullName: string; phone: string | null; dob: string | null; gender: string | null } | null = null;
-  let bookingPatients: BookingPatient[] = [];
+  let currentUser: UserAuth | null = null;
 
   if (userIdStr) {
     const userId = parseInt(userIdStr, 10);
@@ -93,21 +84,11 @@ export default async function HomePage() {
             id: true,
             fullName: true,
             phone: true,
-            dob: true,
-            gender: true,
             role: true,
-            managedFamilyMembers: {
-              where: { patient: { role: 'PATIENT', status: 'Hoạt động' } },
-              select: { patient: { select: { id: true, fullName: true, phone: true, dob: true, gender: true } } },
-            },
           }
         });
         if (user) {
-          currentUser = { id: user.id, fullName: user.fullName, phone: user.phone, dob: user.dob, gender: user.gender };
-          bookingPatients = [
-            ...(user.role === 'PATIENT' ? [currentUser] : []),
-            ...user.managedFamilyMembers.map(member => member.patient),
-          ];
+          currentUser = user;
         }
       } catch (err) {
         console.error('Error fetching current user:', err);
@@ -116,6 +97,7 @@ export default async function HomePage() {
   }
 
   const isLoggedIn = !!currentUser;
+  const bookingLink = '/landing/dat-lich';
 
   // Lấy dữ liệu thật 2 bệnh viện từ database
   let rawFacilities: FacilityItem[] = [];
@@ -167,16 +149,6 @@ export default async function HomePage() {
     console.error('Error fetching doctors:', e);
   }
 
-  // Lấy dữ liệu danh sách Chuyên khoa từ database
-  let rawSpecialties: SpecialtyItem[] = [];
-  try {
-    rawSpecialties = await prisma.specialty.findMany({
-      orderBy: { name: 'asc' }
-    });
-  } catch (e) {
-    console.error('Error fetching specialties:', e);
-  }
-
   return (
     <div className="min-h-screen bg-[#f8fafc] text-gray-800 font-sans relative">
       
@@ -214,7 +186,7 @@ export default async function HomePage() {
                 />
               </div>
               <Link 
-                href={bookingLink} 
+                href={bookingLink}
                 className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-8 py-4 rounded-xl transition-colors md:w-auto w-full text-center flex items-center justify-center shadow-md shadow-blue-200"
               >
                 Đặt lịch khám ngay
@@ -264,11 +236,11 @@ export default async function HomePage() {
               { title: 'Đặt lịch bệnh viện', desc: 'Chọn khám tại 2 cơ sở MediCare Hà Nội hoặc TP.HCM', icon: <Building2 size={32} />, href: '/landing/benh-vien' },
               { title: 'Đặt lịch phòng khám', desc: 'Khám chuyên khoa tiêu chuẩn với 14+ phòng khám hiện đại', icon: <Activity size={32} />, href: '/landing/phong-kham' },
               { title: 'Đặt khám bác sĩ', desc: 'Chọn bác sĩ giỏi, đặt trước giờ khám nhanh chóng', icon: <Stethoscope size={32} />, href: '/landing/bac-si' },
-              { title: 'Đặt lịch khám trực tuyến', desc: 'Chủ động chọn bác sĩ, chuyên khoa và giờ khám không phải chờ đợi', icon: <CalendarDays size={32} />, href: '#dat-lich' },
+              { title: 'Đặt lịch khám trực tuyến', desc: 'Chủ động chọn bác sĩ, chuyên khoa và giờ khám không phải chờ đợi', icon: <CalendarDays size={32} />, href: bookingLink },
             ].map((item, idx) => (
               <Link 
                 key={idx} 
-                href={item.href} 
+                href={item.href}
                 className="bg-white rounded-2xl p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-gray-100 hover:shadow-xl hover:-translate-y-1 transition-all group cursor-pointer block"
               >
                 <div className="w-16 h-16 bg-blue-50 rounded-2xl flex items-center justify-center text-blue-600 mb-5 group-hover:bg-blue-600 group-hover:text-white transition-colors">
@@ -366,7 +338,7 @@ export default async function HomePage() {
                         Xem chi tiết
                       </Link>
                       <Link 
-                        href={bookingLink} 
+                        href={bookingLink}
                         className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition-all shadow-md shadow-blue-200 text-center text-sm"
                       >
                         Đặt lịch khám
@@ -454,7 +426,7 @@ export default async function HomePage() {
                       Chi tiết
                     </Link>
                     <Link 
-                      href={bookingLink} 
+                      href={bookingLink}
                       className="flex-1 bg-blue-600 text-white font-bold py-2 rounded-xl hover:bg-blue-700 transition-all text-center block text-xs shadow-sm shadow-blue-200"
                     >
                       Đặt khám
@@ -470,14 +442,7 @@ export default async function HomePage() {
       {/* ==========================================
           7. ĐẶT LỊCH KHÁM TRỰC TUYẾN
       ========================================== */}
-      <LandingBookingSection
-        facilities={rawFacilities}
-        doctors={rawDoctors}
-        specialties={rawSpecialties}
-        isLoggedIn={isLoggedIn}
-        currentUser={currentUser}
-        patients={bookingPatients}
-      />
+      <LandingBookingSection bookingLink={bookingLink} />
 
       {/* ==========================================
           8. WHY CHOOSE MEDICARE
@@ -572,7 +537,7 @@ export default async function HomePage() {
             <div>
               <h4 className="text-white font-bold mb-6 uppercase tracking-wider text-sm">Hỗ trợ</h4>
               <ul className="space-y-3">
-                <li><Link href="#" className="hover:text-blue-500 transition">Tài khoản của tôi</Link></li>
+                <li><Link href="/landing/tai-khoan" className="hover:text-blue-500 transition">Bệnh nhân</Link></li>
                 <li><Link href="#" className="hover:text-blue-500 transition">Lịch khám đã đặt</Link></li>
                 <li><Link href="#" className="hover:text-blue-500 transition">Câu hỏi thường gặp (FAQ)</Link></li>
                 <li><Link href="#" className="hover:text-blue-500 transition">Điều khoản sử dụng</Link></li>

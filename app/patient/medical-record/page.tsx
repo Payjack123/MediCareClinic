@@ -9,6 +9,8 @@ import {
 
 import PatientSidebar from '@/app/patient/Sidebar';
 import { getMedicalRecordsList } from '@/app/patient/medical-record/actions';
+import PatientAccount from '@/components/PatientAccount';
+import NotificationBell from '@/components/NotificationBell';
 
 export default function PatientMedicalRecordsListPage() {
   const router = useRouter();
@@ -47,7 +49,7 @@ export default function PatientMedicalRecordsListPage() {
 
       <main className="flex-1 flex flex-col h-screen overflow-hidden bg-[#F8FAFC]">
         {/* HEADER */}
-        <header className="h-20 bg-white border-b border-gray-100 px-8 flex items-center justify-between shrink-0 sticky top-0 z-10 shadow-sm">
+        <header className="h-20 bg-white border-b border-gray-100 px-8 flex items-center justify-between shrink-0 sticky top-0 z-30 shadow-sm">
           <div className="flex items-center gap-4">
             <div className="w-10 h-10 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center">
               <Folder size={20} />
@@ -78,6 +80,10 @@ export default function PatientMedicalRecordsListPage() {
                 ))}
               </select>
             </div>
+          </div>
+          <div className="flex items-center gap-5">
+            <NotificationBell />
+            <PatientAccount />
           </div>
         </header>
 

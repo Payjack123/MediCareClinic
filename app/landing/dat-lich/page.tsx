@@ -2,8 +2,8 @@ import React from 'react';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/prisma';
-import { 
-  Phone, Mail, MapPin, Activity, Users, Menu, 
+import {
+  Phone, Mail, MapPin, Activity,
   CalendarDays, Clock
 } from 'lucide-react';
 import BookingClient from './BookingClient';
@@ -59,11 +59,9 @@ export const metadata = {
 };
 
 export default async function DatLichPage() {
-  const bookingLink = '/login';
-
   const cookieStore = await cookies();
   const userIdStr = cookieStore.get('user_id')?.value;
-  let currentUser: { id: number; fullName: string; phone: string | null; dob: string | null; gender: string | null } | null = null;
+  let currentUser: { id: number; fullName: string; phone: string | null; dob: string | null; gender: string | null; role: string } | null = null;
   let bookingPatients: BookingPatient[] = [];
 
   if (userIdStr) {
@@ -86,9 +84,18 @@ export default async function DatLichPage() {
           }
         });
         if (user) {
-          currentUser = { id: user.id, fullName: user.fullName, phone: user.phone, dob: user.dob, gender: user.gender };
+          currentUser = {
+            id: user.id,
+            fullName: user.fullName,
+            phone: user.phone,
+            dob: user.dob,
+            gender: user.gender,
+            role: user.role,
+          };
           bookingPatients = [
-            ...(user.role === 'PATIENT' ? [currentUser] : []),
+            ...(user.role === 'PATIENT'
+              ? [{ id: user.id, fullName: user.fullName, phone: user.phone, dob: user.dob, gender: user.gender }]
+              : []),
             ...user.managedFamilyMembers.map(member => member.patient),
           ];
         }
@@ -100,52 +107,51 @@ export default async function DatLichPage() {
 
   const isLoggedIn = !!currentUser;
 
-  // Lấy dữ liệu thật từ cơ sở dữ liệu
   let facilities: FacilityItem[] = [];
   let specialties: SpecialtyItem[] = [];
   let doctors: DoctorItem[] = [];
 
   try {
-    const rawFacilities = await prisma.facility.findMany({
-      where: { status: 'Hoạt động' },
-      include: {
-        clinics: {
-          include: {
-            specialty: true
-          }
-        }
-      },
-      orderBy: { id: 'asc' }
-    });
-
-    const rawSpecialties = await prisma.specialty.findMany({
-      orderBy: { name: 'asc' }
-    });
-
-    const rawDoctors = await prisma.doctorProfile.findMany({
-      where: {
-        status: 'Đang làm việc'
-      },
-      include: {
-        user: {
-          select: {
-            id: true,
-            fullName: true,
-            avatar: true,
-            phone: true,
-            address: true
+    const [rawFacilities, rawSpecialties, rawDoctors] = await Promise.all([
+      prisma.facility.findMany({
+        where: { status: 'Hoạt động' },
+        include: {
+          clinics: {
+            include: {
+              specialty: true
+            }
           }
         },
-        specialty: true,
-        department: true,
-        clinics: {
-          include: {
-            facility: true
+        orderBy: { id: 'asc' }
+      }),
+      prisma.specialty.findMany({
+        orderBy: { name: 'asc' }
+      }),
+      prisma.doctorProfile.findMany({
+        where: {
+          status: 'Đang làm việc'
+        },
+        include: {
+          user: {
+            select: {
+              id: true,
+              fullName: true,
+              avatar: true,
+              phone: true,
+              address: true
+            }
+          },
+          specialty: true,
+          department: true,
+          clinics: {
+            include: {
+              facility: true
+            }
           }
-        }
-      },
-      orderBy: { id: 'asc' }
-    });
+        },
+        orderBy: { id: 'asc' }
+      })
+    ]);
 
     facilities = rawFacilities;
     specialties = rawSpecialties;
@@ -156,13 +162,10 @@ export default async function DatLichPage() {
 
   return (
     <div className="min-h-screen bg-[#f8fafc] text-gray-800 font-sans relative">
-      
       {/* NAVBAR DÙNG CHUNG ĐỒNG BỘ ĐĂNG NHẬP / ĐĂNG KÝ */}
       <LandingNavbar initialUser={currentUser} isLoggedIn={isLoggedIn} />
 
-      {/* ==========================================
-          3. BREADCRUMB & PAGE HEADER
-      ========================================== */}
+      {/* BREADCRUMB & PAGE HEADER */}
       <div className="bg-gradient-to-b from-blue-50/70 to-[#f8fafc] border-b border-gray-100 py-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <nav className="flex text-sm text-gray-500 mb-4">
@@ -170,7 +173,7 @@ export default async function DatLichPage() {
             <span className="mx-2">/</span>
             <span className="text-gray-900 font-medium">Đặt lịch khám bệnh</span>
           </nav>
-          
+
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div>
               <div className="inline-flex items-center gap-2 bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-3">
@@ -198,16 +201,13 @@ export default async function DatLichPage() {
         </div>
       </div>
 
-      {/* ==========================================
-          4. MAIN BOOKING SECTION
-      ========================================== */}
+      {/* MAIN BOOKING SECTION */}
       <main className="py-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <BookingClient
             facilities={facilities}
             specialties={specialties}
             doctors={doctors}
-            bookingLink={bookingLink}
             isLoggedIn={isLoggedIn}
             currentUser={currentUser}
             patients={bookingPatients}
@@ -215,13 +215,10 @@ export default async function DatLichPage() {
         </div>
       </main>
 
-      {/* ==========================================
-          5. FOOTER
-      ========================================== */}
+      {/* FOOTER */}
       <footer className="bg-[#0B1325] text-gray-300 pt-16 pb-8 text-sm mt-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8 mb-12">
-            
             {/* Col 1: Brand & Info */}
             <div className="lg:col-span-2 pr-8">
               <div className="flex items-center gap-2 mb-6">
@@ -231,7 +228,7 @@ export default async function DatLichPage() {
                 <span className="font-bold text-2xl text-white">Medi<span className="text-blue-400">Care</span></span>
               </div>
               <p className="mb-4 text-gray-400 leading-relaxed">
-                Công ty Cổ phần Công nghệ Y tế MediCare.<br/>
+                Công ty Cổ phần Công nghệ Y tế MediCare.<br />
                 Nền tảng đặt lịch khám bệnh trực tuyến số 1 tại Việt Nam, kết nối bệnh nhân với hệ thống y tế uy tín.
               </p>
               <ul className="space-y-3 mt-6">
@@ -266,8 +263,8 @@ export default async function DatLichPage() {
             <div>
               <h4 className="text-white font-bold mb-6 uppercase tracking-wider text-sm">Hỗ trợ</h4>
               <ul className="space-y-3">
-                <li><Link href="/login" className="hover:text-blue-500 transition">Tài khoản của tôi</Link></li>
-                <li><Link href="/patient/appointments" className="hover:text-blue-500 transition">Lịch khám đã đặt</Link></li>
+                <li><Link href="/landing/tai-khoan" className="hover:text-blue-500 transition">Tài khoản của tôi</Link></li>
+                <li><Link href="/patient/my-appointments" className="hover:text-blue-500 transition">Lịch khám đã đặt</Link></li>
                 <li><Link href="#" className="hover:text-blue-500 transition">Câu hỏi thường gặp (FAQ)</Link></li>
                 <li><Link href="#" className="hover:text-blue-500 transition">Điều khoản sử dụng</Link></li>
                 <li><Link href="#" className="hover:text-blue-500 transition">Chính sách bảo mật</Link></li>
@@ -281,25 +278,22 @@ export default async function DatLichPage() {
               <button className="bg-transparent border border-blue-500 text-blue-500 hover:bg-blue-500 hover:text-white font-bold py-2 px-4 rounded-lg transition-colors w-full mb-4">
                 Đăng ký đối tác
               </button>
-              
+
               <div className="mt-6">
                 <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/1/1b/Da_dang_ky_bo_cong_thuong.png/320px-Da_dang_ky_bo_cong_thuong.png" alt="Bộ Công Thương" className="h-12 opacity-80" />
               </div>
             </div>
-            
           </div>
-          
+
           <div className="border-t border-gray-800 pt-8 flex flex-col md:flex-row justify-between items-center gap-4 text-gray-500">
             <p>© 2026 medicare.vn. Bảo lưu mọi quyền.</p>
             <div className="flex gap-4">
-               <div className="w-8 h-8 rounded-full bg-gray-800 flex items-center justify-center hover:bg-blue-600 transition-colors cursor-pointer text-white">f</div>
-               <div className="w-8 h-8 rounded-full bg-gray-800 flex items-center justify-center hover:bg-blue-600 transition-colors cursor-pointer text-white">yt</div>
+              <div className="w-8 h-8 rounded-full bg-gray-800 flex items-center justify-center hover:bg-blue-600 transition-colors cursor-pointer text-white">f</div>
+              <div className="w-8 h-8 rounded-full bg-gray-800 flex items-center justify-center hover:bg-blue-600 transition-colors cursor-pointer text-white">yt</div>
             </div>
           </div>
         </div>
       </footer>
-
     </div>
   );
 }
-

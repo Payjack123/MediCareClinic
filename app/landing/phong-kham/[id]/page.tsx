@@ -253,7 +253,7 @@ export default async function ClinicDetailPage({ params }: Props) {
   const isVip = clinic.type === 'VIP' || clinic.name.includes('VIP');
   const meta = isVip ? CLINIC_METADATA['VIP'] : (CLINIC_METADATA[specName] || DEFAULT_META);
   const isHcm = clinic.facility.name.includes('Sài Gòn') || (clinic.facility.address?.includes('Hồ Chí Minh') ?? false);
-  const bookingLink = '/login';
+  const bookingLink = '/landing/dat-lich';
   const priceDisplay = isVip ? '300.000đ' : '150.000đ';
 
   return (
@@ -696,7 +696,7 @@ export default async function ClinicDetailPage({ params }: Props) {
             <div>
               <h4 className="text-white font-bold mb-6 uppercase tracking-wider text-sm">Hỗ trợ</h4>
               <ul className="space-y-3">
-                <li><Link href="/login" className="hover:text-blue-500 transition">Tài khoản của tôi</Link></li>
+                <li><Link href="/landing/tai-khoan" className="hover:text-blue-500 transition">Bệnh nhân</Link></li>
                 <li><Link href="/login" className="hover:text-blue-500 transition">Lịch khám đã đặt</Link></li>
                 <li><Link href="#" className="hover:text-blue-500 transition">Câu hỏi thường gặp (FAQ)</Link></li>
                 <li><Link href="#" className="hover:text-blue-500 transition">Điều khoản sử dụng</Link></li>

@@ -66,7 +66,7 @@ function InvoiceDetailContent() {
         
         <div className="flex items-center justify-between mb-8 pb-6 border-b border-gray-100">
           <h2 className="font-bold text-xl text-gray-900">Thông tin chi tiết</h2>
-          <span className={`px-3 py-1.5 rounded-lg text-sm font-bold ${activeInvoice.status === 'Chưa thanh toán' ? 'bg-orange-100 text-orange-700' : activeInvoice.status === 'Quá hạn' ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`}>
+          <span className={`px-3 py-1.5 rounded-lg text-sm font-bold ${activeInvoice.status === 'Chờ thanh toán' || activeInvoice.status === 'Chưa thanh toán' ? 'bg-orange-100 text-orange-700' : activeInvoice.status === 'Quá hạn' ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`}>
             {activeInvoice.status}
           </span>
         </div>
@@ -138,8 +138,8 @@ function InvoiceDetailContent() {
                       <td className="px-5 py-4 text-gray-500">{idx + 1}</td>
                       <td className="px-5 py-4 font-medium text-gray-900">{item.name}</td>
                       <td className="px-5 py-4 text-right">{item.price} ₫</td>
-                      <td className="px-5 py-4 text-center">1</td>
-                      <td className="px-5 py-4 text-right font-medium text-gray-900">{item.price} ₫</td>
+                      <td className="px-5 py-4 text-center">{item.quantity || 1}</td>
+                      <td className="px-5 py-4 text-right font-medium text-gray-900">{item.total || item.price} ₫</td>
                     </tr>
                   ))
                 ) : (
@@ -163,7 +163,9 @@ function InvoiceDetailContent() {
             <span className="font-bold text-gray-900 text-base">{activeInvoice.total} ₫</span>
           </div>
           <div className="flex justify-between w-full md:w-80">
-            <span className="text-gray-500 text-base">Bảo hiểm chi trả</span>
+            <span className="text-gray-500 text-base">
+              Bảo hiểm chi trả {activeInvoice.insurancePercent ? `(${activeInvoice.insurancePercent}%)` : ''}
+            </span>
             <span className="font-bold text-green-600 text-base">- {activeInvoice.insurance} ₫</span>
           </div>
           <div className="flex justify-between w-full md:w-80 pt-4 border-t border-gray-200 mt-2">

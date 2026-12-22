@@ -3,10 +3,9 @@
 import { startTransition, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import Link from 'next/link';
-import QRCode from 'react-qr-code';
-import { CalendarDays, CheckCircle2, Clock, Loader2, Phone, ShieldCheck, Stethoscope, User, X } from 'lucide-react';
-import { createLandingAppointment, getLandingAvailability } from './actions';
-import { normalizeBookingDate, storedBookingDate, vietnamDateTime, type BookableSchedule, type BookingPatient } from '@/lib/booking-utils';
+import { CalendarDays, Clock, Loader2, Phone, ShieldCheck, Stethoscope, User, X } from 'lucide-react';
+import { getLandingAvailability } from './actions';
+import { generateRequestId, normalizeBookingDate, storedBookingDate, vietnamDateTime, type BookableSchedule, type BookingPatient } from '@/lib/booking-utils';
 
 interface Props {
   facilities: Array<{ id: number; name: string; address: string }>;
@@ -21,13 +20,11 @@ interface Props {
   patients: BookingPatient[];
 }
 
-type Confirmation = NonNullable<Awaited<ReturnType<typeof createLandingAppointment>>['details']>;
 const DRAFT_KEY = 'medicare_booking_v2';
 const fieldClass = 'w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60';
 const choiceButtonClass = 'rounded-xl border px-4 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50';
 const selectedChoiceClass = 'border-blue-600 bg-blue-600 text-white hover:border-blue-700 hover:bg-blue-700';
 const unselectedChoiceClass = 'border-gray-200 bg-white text-gray-700 hover:border-blue-400';
-const resetButtonClass = `${choiceButtonClass} ${unselectedChoiceClass}`;
 
 function storeDraft(draft: Record<string, unknown>) {
   try {
@@ -47,12 +44,10 @@ export default function BookingClient({ facilities, specialties, doctors, isLogg
   const [reason, setReason] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [availability, setAvailability] = useState<{ facilityId: number; loading: boolean; schedules: BookableSchedule[]; error: string }>({ facilityId: 0, loading: true, schedules: [], error: '' });
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showDashboardModal, setShowDashboardModal] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState<Confirmation | null>(null);
   const [showAuth, setShowAuth] = useState(false);
   const requestId = useRef('');
-  const submitting = useRef(false);
   const patient = patients.find(p => p.id === patientId);
   const facility = facilities.find(f => f.id === facilityId);
   const loading = availability.loading || availability.facilityId !== facilityId;
@@ -119,7 +114,7 @@ export default function BookingClient({ facilities, specialties, doctors, isLogg
   }, []);
 
   const saveDraft = () => {
-    if (!requestId.current) requestId.current = crypto.randomUUID();
+    if (!requestId.current) requestId.current = generateRequestId();
     storeDraft({
       ownerId: currentUser?.id || null,
       facilityId, specialtyId, doctorId, date: selectedDate, time: selectedTime, patientId,
@@ -129,62 +124,16 @@ export default function BookingClient({ facilities, specialties, doctors, isLogg
 
   function resetSlot() { setDate(''); setTime(''); setError(''); requestId.current = ''; }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting.current) return;
     setError('');
-    if (loading || !selectedSchedule || !selectedTime || (bookingMode === 'by-doctor' && !doctorId)) {
-      setError('Vui lòng chọn bác sĩ (nếu khám theo bác sĩ) và một giờ khám còn trống.');
+    saveDraft();
+    if (!isLoggedIn) {
+      setShowAuth(true);
       return;
     }
-    saveDraft();
-    if (!isLoggedIn) { setShowAuth(true); return; }
-    if (!patient) { setError('Vui lòng chọn hồ sơ người khám đã liên kết với tài khoản.'); return; }
-    if (!patient.phone && !/^0\d{9}$/.test(phone.replace(/\D/g, ''))) { setError('Vui lòng bổ sung số điện thoại gồm 10 số, bắt đầu bằng 0.'); return; }
-    submitting.current = true;
-    setIsSubmitting(true);
-    try {
-      const result = await createLandingAppointment({
-        facilityId, specialtyId: specialtyId || undefined, doctorId: selectedSchedule.doctorId,
-        scheduleId: selectedSchedule.id, patientId: patient.id, bookingDate: selectedDate, bookingTime: selectedTime,
-        phone: patient.phone || phone, reason, requestId: requestId.current,
-      });
-      if (result.success && result.details) {
-        setSuccess(result.details);
-        try { sessionStorage.removeItem(DRAFT_KEY); } catch {}
-        window.scrollTo({ top: 200, behavior: 'smooth' });
-      } else {
-        setError(result.message || 'Đặt lịch chưa thành công. Vui lòng thử lại.');
-        if (result.requireAuth) setShowAuth(true);
-        if (result.refreshAvailability) { setTime(''); setRefresh(value => value + 1); }
-      }
-    } catch { setError('Không thể kết nối máy chủ. Bạn có thể thử lại yêu cầu này.'); }
-    finally { submitting.current = false; setIsSubmitting(false); }
+    setShowDashboardModal(true);
   }
-
-  if (success) return (
-    <div className="mx-auto max-w-3xl rounded-3xl border border-emerald-100 bg-white p-8 text-center shadow-xl sm:p-12">
-      <CheckCircle2 size={64} className="mx-auto mb-5 text-emerald-600" />
-      <h2 className="mb-3 text-3xl font-extrabold text-gray-900">Đặt lịch khám thành công!</h2>
-      <p className="mb-6 text-gray-600">Lịch hẹn của bạn đang chờ xác nhận. Vui lòng lưu mã lịch hẹn để xuất trình khi đến khám.</p>
-      <div className="mx-auto mb-6 w-fit rounded-2xl border border-gray-200 p-5">
-        <QRCode value={success.appointmentCode} size={160} className="mx-auto" />
-        <p className="mt-4 break-all text-sm font-bold text-blue-700">{success.appointmentCode}</p>
-      </div>
-      <dl className="mb-6 grid gap-4 rounded-2xl bg-blue-50 p-6 text-left sm:grid-cols-2">
-        {[
-          ['Người khám', success.patientName], ['Điện thoại', success.phone],
-          ['Ngày và giờ', `${success.bookingTime} - ${success.bookingDate}`], ['Chuyên khoa', success.specialty],
-          ['Bác sĩ', success.doctorName], ['Địa điểm', success.room],
-        ].map(([label, value]) => <div key={label}><dt className="text-sm text-gray-500">{label}</dt><dd className="font-semibold text-gray-900">{value || 'Chưa cập nhật'}</dd></div>)}
-      </dl>
-      <p className="mb-6 text-sm text-gray-600">Vui lòng đến trước giờ hẹn 15 phút để làm thủ tục tiếp đón.</p>
-      <div className="flex flex-wrap justify-center gap-3">
-        <Link href="/patient/my-appointments" className="rounded-xl bg-blue-600 px-5 py-3 font-bold text-white">Xem lịch hẹn</Link>
-        <button type="button" className={resetButtonClass} onClick={() => { setSuccess(null); requestId.current = ''; resetSlot(); setReason(''); setRefresh(value => value + 1); }}>Đặt lịch khác</button>
-      </div>
-    </div>
-  );
 
   return (
     <div className="grid items-start gap-8 lg:grid-cols-3">
@@ -197,7 +146,7 @@ export default function BookingClient({ facilities, specialties, doctors, isLogg
           </div>
         </div>
         <form onSubmit={handleSubmit} className="space-y-7 p-6 sm:p-8">
-          <fieldset disabled={isSubmitting} className="space-y-7 disabled:opacity-70">
+          <fieldset className="space-y-7">
             <div>
               <h3 className="mb-3 font-bold text-gray-900">1. Chọn cơ sở khám</h3>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -265,15 +214,15 @@ export default function BookingClient({ facilities, specialties, doctors, isLogg
                 </label>
                 {patient && <div className="rounded-xl bg-gray-50 p-4 text-sm text-gray-700">
                   <p><strong>{patient.fullName}</strong>{patient.gender ? ` · ${patient.gender}` : ''}{patient.dob ? ` · Ngày sinh: ${patient.dob}` : ''}</p>
-                  {patient.phone ? <p className="mt-2">Số điện thoại: {patient.phone}</p> : <label className="mt-3 block space-y-2"><span>Bổ sung số điện thoại vào hồ sơ người khám</span><input type="tel" autoComplete="tel" required className={fieldClass} value={phone} onChange={event => setPhone(event.target.value)} placeholder="Số điện thoại 10 chữ số" /></label>}
+                  {patient.phone ? <p className="mt-2">Số điện thoại: {patient.phone}</p> : <label className="mt-3 block space-y-2"><span>Bổ sung số điện thoại vào hồ sơ người khám</span><input type="tel" autoComplete="tel" className={fieldClass} value={phone} onChange={event => setPhone(event.target.value)} placeholder="Số điện thoại 10 chữ số" /></label>}
                 </div>}
                 <p className="text-sm text-gray-500">Thông tin lấy từ hồ sơ đã liên kết để thống nhất với phiếu khám. <Link href="/patient/appointments" onClick={() => saveDraft()} className="font-semibold text-blue-600 underline">Quản lý hồ sơ người thân</Link></p>
-              </> : <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Đăng nhập để vào trang tổng quan bệnh nhân, quản lý hồ sơ và lịch khám.<div className="mt-3 flex gap-4"><Link href="/login" onClick={() => saveDraft()} className="font-bold text-blue-700 underline">Đăng nhập</Link><Link href="/register" onClick={() => saveDraft()} className="font-bold text-blue-700 underline">Đăng ký</Link></div></div>}
+              </> : <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Đăng nhập để xác nhận đặt lịch khám và quản lý tài khoản của bạn.<div className="mt-3 flex gap-4"><Link href="/login?redirect=%2Flanding%2Fdat-lich" onClick={() => saveDraft()} className="font-bold text-blue-700 underline">Đăng nhập</Link><Link href="/register" onClick={() => saveDraft()} className="font-bold text-blue-700 underline">Đăng ký</Link></div></div>}
               <label className="block space-y-2"><span className="text-sm font-semibold text-gray-700">Triệu chứng hoặc lý do khám</span><textarea value={reason} maxLength={2000} onChange={event => setReason(event.target.value)} className={fieldClass} rows={3} placeholder="Mô tả ngắn gọn lý do khám..." /></label>
             </div>
           </fieldset>
           {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>}
-          <button type="submit" disabled={isSubmitting || loading || !selectedSchedule || (bookingMode === 'by-doctor' && !doctorId)} className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-4 font-bold text-white shadow-lg hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">{isSubmitting && <Loader2 size={20} className="animate-spin" />}{isSubmitting ? 'Đang xác nhận lịch...' : isLoggedIn ? 'Xác nhận đặt lịch khám' : 'Đăng nhập để đặt lịch'}</button>
+          <button type="submit" className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-4 font-bold text-white shadow-lg hover:bg-blue-700">{isLoggedIn ? 'Xác nhận đặt lịch khám' : 'Đăng nhập để đặt lịch'}</button>
           <p className="text-center text-sm text-gray-500">Giờ khám được kiểm tra lại khi bạn xác nhận.</p>
         </form>
       </section>
@@ -291,13 +240,38 @@ export default function BookingClient({ facilities, specialties, doctors, isLogg
         </div>
         <div className="rounded-3xl border border-gray-100 bg-white p-6 text-sm text-gray-600 shadow-sm"><h3 className="mb-3 font-bold text-gray-900">Có thể đổi hoặc hủy lịch?</h3><p className="leading-relaxed">Bạn có thể xem và quản lý lịch hẹn trong cổng bệnh nhân, hoặc gọi hotline để được hỗ trợ.</p></div>
       </aside>
+      {showDashboardModal && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="booking-redirect-title">
+        <div className="relative w-full max-w-md rounded-3xl bg-white p-8 text-center shadow-2xl">
+          <button type="button" aria-label="Đóng" onClick={() => setShowDashboardModal(false)} className="absolute right-4 top-4 rounded-full bg-gray-100 p-2 text-gray-600 hover:bg-gray-200"><X size={20} /></button>
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-blue-50 text-blue-600">
+            <CalendarDays size={28} />
+          </div>
+          <h2 id="booking-redirect-title" className="text-xl font-bold text-gray-900">Chuyển đến Dashboard bệnh nhân</h2>
+          <p className="mt-2 text-sm leading-relaxed text-gray-600">Bạn có muốn chuyển đến trang Dashboard bệnh nhân để tiến hành đặt lịch khám không?</p>
+          <div className="mt-6 flex gap-3">
+            <button
+              type="button"
+              onClick={() => setShowDashboardModal(false)}
+              className="flex-1 rounded-xl border border-gray-200 bg-white px-5 py-3 font-bold text-gray-700 hover:bg-gray-50"
+            >
+              Thoát
+            </button>
+            <Link
+              href="/patient/dashboard"
+              className="flex-1 rounded-xl bg-blue-600 px-5 py-3 font-bold text-white hover:bg-blue-700"
+            >
+              Vào Dashboard
+            </Link>
+          </div>
+        </div>
+      </div>}
       {showAuth && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="booking-auth-title">
         <div className="relative w-full max-w-lg rounded-3xl bg-white p-8 shadow-2xl">
           <button type="button" aria-label="Đóng" onClick={() => setShowAuth(false)} className="absolute right-4 top-4 rounded-full bg-gray-100 p-2 text-gray-600"><X size={20} /></button>
           <h2 id="booking-auth-title" className="pr-8 text-2xl font-bold text-gray-900">Đăng nhập tài khoản bệnh nhân</h2>
-          <p className="mt-3 text-sm leading-relaxed text-gray-600">Sau khi đăng nhập, bạn sẽ vào trang tổng quan bệnh nhân để đặt và quản lý lịch khám.</p>
+          <p className="mt-3 text-sm leading-relaxed text-gray-600">Sau khi đăng nhập, bạn sẽ quay lại trang đặt lịch khám với thông tin đã chọn để hoàn tất.</p>
           <div className="mt-5 rounded-xl bg-blue-50 p-4 text-sm text-blue-900">{facility?.name}<br />{selectedDate ? storedBookingDate(selectedDate) : ''} · {selectedTime}</div>
-          <Link href="/login" onClick={() => saveDraft()} className="mt-5 block rounded-xl bg-blue-600 p-3 text-center font-bold text-white">Đăng nhập</Link>
+          <Link href="/login?redirect=%2Flanding%2Fdat-lich" onClick={() => saveDraft()} className="mt-5 block rounded-xl bg-blue-600 p-3 text-center font-bold text-white">Đăng nhập</Link>
           <Link href="/register" onClick={() => saveDraft()} className="mt-3 block rounded-xl border border-blue-600 p-3 text-center font-bold text-blue-600">Đăng ký tài khoản</Link>
         </div>
       </div>}

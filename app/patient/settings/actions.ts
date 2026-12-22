@@ -3,6 +3,7 @@
 import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
 import bcrypt from 'bcryptjs';
+import { createNotification } from '@/app/actions/notifications';
 
 // 1. LẤY THÔNG TIN CÁ NHÂN TỪ DB
 export async function getPatientSettingsData() {
@@ -88,6 +89,15 @@ export async function updatePatientProfile(data: any) {
       });
     }
 
+    // Gửi thông báo cập nhật hồ sơ thành công
+    await createNotification(
+      patientId,
+      'Cập nhật hồ sơ cá nhân thành công',
+      'Thông tin cá nhân trong tài khoản của bạn đã được cập nhật.',
+      'SUCCESS',
+      '/patient/settings'
+    );
+
     return { success: true, message: 'Cập nhật hồ sơ thành công!' };
   } catch (error: any) {
     console.error('Lỗi cập nhật hồ sơ:', error);
@@ -122,6 +132,15 @@ export async function updatePatientPassword(data: any) {
       where: { id: patientId },
       data: { passwordHash: newPasswordHash }
     });
+
+    // Gửi thông báo cảnh báo đổi mật khẩu thành công
+    await createNotification(
+      patientId,
+      'Đổi mật khẩu thành công',
+      'Mật khẩu đăng nhập của bạn vừa được thay đổi. Nếu không phải bạn thực hiện, vui lòng liên hệ phòng khám ngay.',
+      'WARNING',
+      '/patient/settings'
+    );
 
     return { success: true, message: 'Đổi mật khẩu thành công!' };
   } catch (error) {

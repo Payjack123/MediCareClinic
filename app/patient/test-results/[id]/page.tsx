@@ -9,6 +9,8 @@ import {
 } from 'lucide-react';
 import PatientSidebar from '@/app/patient/Sidebar';
 import { getTestResults } from '../actions';
+import PatientAccount from '@/components/PatientAccount';
+import NotificationBell from '@/components/NotificationBell';
 
 export default function TestResultDetailPage() {
   const params = useParams();
@@ -58,7 +60,7 @@ export default function TestResultDetailPage() {
 
       <main className="flex-1 flex flex-col h-screen overflow-hidden bg-[#F8FAFC]">
         {/* TOP HEADER */}
-        <header className="h-20 bg-white border-b border-gray-100 px-8 flex items-center justify-between shrink-0 sticky top-0 z-10 shadow-sm">
+        <header className="h-20 bg-white border-b border-gray-100 px-8 flex items-center justify-between shrink-0 sticky top-0 z-30 shadow-sm">
           <div className="flex items-center gap-4">
             <button onClick={() => router.push('/patient/test-results')} className="p-2 hover:bg-gray-50 rounded-lg text-gray-500 transition mr-2">
               <ChevronLeft size={24} />
@@ -69,19 +71,9 @@ export default function TestResultDetailPage() {
             <h1 className="text-xl font-black text-gray-900">Chi tiết Xét nghiệm</h1>
           </div>
           <div className="flex items-center gap-5 ml-auto">
-            <button className="relative p-2.5 text-gray-500 hover:bg-indigo-50 hover:text-indigo-600 rounded-full transition bg-white border border-gray-200 shadow-sm">
-              <Bell size={20} />
-              <span className="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full border border-white"></span>
-            </button>
-            <div className="flex items-center gap-3 pl-5 border-l border-gray-200 cursor-pointer group">
-              <div className="text-right hidden sm:block">
-                <p className="text-sm font-bold text-gray-900 group-hover:text-indigo-600 transition">Nguyễn Văn A</p>
-
-              </div>
-              <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-700 font-bold border-2 border-white shadow-sm">
-                A
-              </div>
-            </div>
+            {/* Nút chuông thông báo và bảng danh sách thông báo */}
+            <NotificationBell />
+            <PatientAccount />
           </div>
         </header>
 

@@ -3,6 +3,8 @@
 import prisma from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
 import { bookingDateAliases } from '@/lib/booking-utils';
+import { createNotification } from '@/app/actions/notifications';
+import { syncPatientInvoices } from '@/lib/billing';
 
 // Lấy danh sách lịch hẹn với bộ lọc
 export async function getAppointments(dateStr: string, search: string, statusFilter: string) {
@@ -95,10 +97,24 @@ export async function getAppointments(dateStr: string, search: string, statusFil
 // Cập nhật trạng thái lịch hẹn
 export async function updateAppointmentStatus(appointmentId: number, newStatus: string) {
   try {
-    await prisma.appointment.update({
+    // Cập nhật trạng thái lịch hẹn và gửi thông báo cho bệnh nhân
+    const updatedAppointment = await prisma.appointment.update({
       where: { id: appointmentId },
       data: { status: newStatus }
     });
+
+    // Đồng bộ hóa đơn khi lễ tân xác nhận đến hoặc hủy lịch
+    await syncPatientInvoices(updatedAppointment.patientId);
+
+    const notifType = newStatus === 'ĐÃ HỦY' ? 'WARNING' : newStatus === 'HOÀN THÀNH' ? 'SUCCESS' : 'APPOINTMENT';
+    const notifMessage = `Lịch hẹn ${updatedAppointment.appointmentCode || `#${updatedAppointment.id}`} (${updatedAppointment.bookingDate} - ${updatedAppointment.bookingTime}) đã chuyển sang trạng thái: ${newStatus}.`;
+    await createNotification(
+      updatedAppointment.patientId,
+      'Cập nhật trạng thái lịch hẹn',
+      notifMessage,
+      notifType,
+      '/patient/my-appointments'
+    );
     
     revalidatePath('/receptionist/appointments');
     return { success: true, message: 'Cập nhật thành công' };

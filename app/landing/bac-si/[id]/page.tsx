@@ -79,7 +79,7 @@ export default async function BacSiDetailPage({ params }: Props) {
   const certificateNumber = doctor.certificateNumber || `CCHN-0${doctor.id}824/BYT`;
   const languages = doctor.languages || 'Tiếng Việt, Tiếng Anh';
   const bio = doctor.bio || `Bác sĩ ${doctor.user.fullName} là chuyên gia đầu ngành trong lĩnh vực ${specialtyName}, có nhiều năm kinh nghiệm công tác tại hệ thống Bệnh viện & Phòng khám MediCare. Bác sĩ được đào tạo chuyên sâu và liên tục cập nhật các phác đồ điều trị tiên tiến chuẩn quốc tế.`;
-  const bookingLink = '/login';
+  const bookingLink = '/landing/dat-lich';
 
   return (
     <div className="min-h-screen bg-[#f8fafc] text-gray-800 font-sans relative">

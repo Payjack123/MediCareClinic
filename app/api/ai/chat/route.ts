@@ -267,7 +267,7 @@ Tôi đã tiếp nhận câu hỏi của bạn: *"${query}"*
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { messages = [], apiKey: clientKey } = body;
+    const { messages = [] } = body;
 
     if (!Array.isArray(messages) || messages.length === 0) {
       return NextResponse.json({ error: 'Nội dung tin nhắn không hợp lệ.' }, { status: 400 });
@@ -276,8 +276,9 @@ export async function POST(req: Request) {
     const lastMessage = messages[messages.length - 1];
     const userQuery = lastMessage?.content || '';
 
-    // Lấy API key từ env hoặc client truyền vào
-    const apiKey = clientKey || process.env.GEMINI_API_KEY || process.env.NEXT_PUBLIC_GEMINI_API_KEY;
+    // BẢO MẬT (OWASP A02/A05): Chỉ đọc GEMINI_API_KEY từ biến môi trường phía máy chủ.
+    // Tuyệt đối không nhận apiKey từ client và không dùng NEXT_PUBLIC_GEMINI_API_KEY để tránh lộ bí mật.
+    const apiKey = process.env.GEMINI_API_KEY;
 
     // 1. NẾU CÓ GEMINI API KEY -> GỌI GOOGLE GEMINI THẬT 100%
     if (apiKey) {
@@ -353,10 +354,10 @@ export async function POST(req: Request) {
       reply: fallbackReply,
       source: 'medicare-expert-nlp',
       isLiveAI: false,
-      tip: 'Chưa tìm thấy GEMINI_API_KEY. Bạn có thể nhập key trong ô Cài đặt API Key để kích hoạt Google Gemini 1.5 Flash!'
+      tip: 'Hệ thống đang sử dụng bộ quy tắc y khoa dự phòng (chưa cấu hình GEMINI_API_KEY phía máy chủ).'
     });
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Lỗi API Chat:', error);
     return NextResponse.json(
       { error: 'Có lỗi xảy ra khi xử lý tin nhắn. Vui lòng thử lại.' },

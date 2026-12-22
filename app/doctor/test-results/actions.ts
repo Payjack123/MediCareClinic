@@ -2,6 +2,8 @@
 
 import prisma from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { createNotification } from "@/app/actions/notifications";
+import { syncPatientInvoices } from "@/lib/billing";
 
 export async function getLabResults() {
   try {
@@ -103,7 +105,21 @@ export async function evaluateLabResult(dbId: number, evaluation: string, doctor
       },
     });
 
+    // Cộng chi phí xét nghiệm đã đánh giá vào hóa đơn và tính lại BHYT
+    await syncPatientInvoices(order.patientId);
+
+    // Gửi thông báo đến bệnh nhân khi bác sĩ đã đánh giá xong kết quả xét nghiệm
+    await createNotification(
+      order.patientId,
+      "Đã có kết quả xét nghiệm",
+      `Kết quả xét nghiệm "${order.testName}" đã được bác sĩ xác nhận và đánh giá.`,
+      "SUCCESS",
+      `/patient/test-results/${dbId}`
+    );
+
     revalidatePath("/doctor/test-results");
+    revalidatePath("/patient/payments/history");
+    revalidatePath("/patient/payments/invoices/pending");
     return { success: true };
   } catch (error: any) {
     console.error("Lỗi đánh giá xét nghiệm:", error);

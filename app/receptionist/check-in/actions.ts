@@ -1,6 +1,8 @@
 'use server';
 
 import prisma from '@/lib/prisma';
+import { createNotification } from '@/app/actions/notifications';
+import { syncPatientInvoices } from '@/lib/billing';
 
 export async function searchAppointment(query: string, searchType?: string) {
   try {
@@ -145,14 +147,25 @@ export async function confirmCheckIn(appointmentId: number) {
     const app = await prisma.appointment.findUnique({ where: { id: appointmentId } });
     if (!app) return { success: false, error: "Lịch hẹn không tồn tại." };
     if (app.status !== 'CHỜ XÁC NHẬN') return { success: false, error: "Lịch hẹn đã được xử lý." };
-    if (app.paymentMethod === 'TẠI QUẦY' && app.paymentStatus !== 'ĐÃ THANH TOÁN') {
-      return { success: false, error: "Bệnh nhân chưa thanh toán. Vui lòng thu tiền trước khi Check-in." };
-    }
 
     await prisma.appointment.update({
       where: { id: appointmentId },
       data: { status: 'ĐÃ XÁC NHẬN' }
     });
+
+    // Sau khi lễ tân xác nhận bệnh nhân đã đến, bắt đầu phát sinh phí khám (150k) vào hóa đơn
+    const syncedInvoice = await syncPatientInvoices(app.patientId);
+
+    const feeNote = syncedInvoice
+      ? ` Phí khám đã được ghi nhận vào hóa đơn ${syncedInvoice.invoiceCode}.`
+      : '';
+    await createNotification(
+      app.patientId,
+      'Check-in lịch khám thành công',
+      `Lịch hẹn ${app.appointmentCode || `#${app.id}`} ngày ${app.bookingDate} lúc ${app.bookingTime} đã được lễ tân xác nhận check-in.${feeNote}`,
+      'SUCCESS',
+      '/patient/my-appointments'
+    );
 
     return { success: true };
   } catch (error) {
@@ -201,6 +214,9 @@ export async function cancelNoShow(appointmentId: number) {
         });
       }
     });
+
+    // Dọn hóa đơn tạm chưa thanh toán nếu có
+    await syncPatientInvoices(app.patientId);
 
     return { success: true };
   } catch (error) {

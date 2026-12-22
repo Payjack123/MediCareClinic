@@ -11,6 +11,8 @@ import PatientSidebar from '@/app/patient/Sidebar';
 import { getPaymentHistoryData } from '@/app/patient/payments/history/actions';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
+import PatientAccount from '@/components/PatientAccount';
+import NotificationBell from '@/components/NotificationBell';
 
 export default function PaymentHistoryPage() {
   const router = useRouter();
@@ -46,8 +48,8 @@ export default function PaymentHistoryPage() {
   const filteredHistory = history.filter((inv: any) => {
     const searchLower = searchQuery.toLowerCase();
     const matchSearch = inv.id.toLowerCase().includes(searchLower) ||
-                        inv.content.toLowerCase().includes(searchLower) ||
-                        inv.clinic.toLowerCase().includes(searchLower);
+      inv.content.toLowerCase().includes(searchLower) ||
+      inv.clinic.toLowerCase().includes(searchLower);
 
     const matchStatus = statusFilter === 'Tất cả trạng thái' || inv.status === statusFilter;
 
@@ -56,13 +58,13 @@ export default function PaymentHistoryPage() {
       const parts = inv.date.split('/');
       if (parts.length === 3) {
         const invDate = new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]));
-        
+
         if (startDate) {
           const startOfDay = new Date(startDate);
           startOfDay.setHours(0, 0, 0, 0);
           if (invDate < startOfDay) matchDate = false;
         }
-        
+
         if (endDate) {
           const endOfDay = new Date(endDate);
           endOfDay.setHours(23, 59, 59, 999);
@@ -75,17 +77,17 @@ export default function PaymentHistoryPage() {
   });
 
   const renderPaymentIcon = (iconName: string) => {
-    switch(iconName) {
+    switch (iconName) {
       case 'Visa':
         return <div className="text-blue-800 font-black italic text-[10px]">VISA</div>;
       case 'Mastercard':
         return <div className="flex"><div className="w-2.5 h-2.5 bg-red-500 rounded-full opacity-90"></div><div className="w-2.5 h-2.5 bg-yellow-500 rounded-full -ml-1 opacity-90"></div></div>;
       case 'MoMo':
-        return <div className="text-pink-600 font-bold text-[8px] leading-tight bg-pink-100 px-1 py-0.5 rounded">mo<br/>mo</div>;
+        return <div className="text-pink-600 font-bold text-[8px] leading-tight bg-pink-100 px-1 py-0.5 rounded">mo<br />mo</div>;
       case 'Bank':
-        return <Building size={14} className="text-blue-600"/>;
+        return <Building size={14} className="text-blue-600" />;
       case 'Cash':
-        return <Banknote size={14} className="text-green-600"/>;
+        return <Banknote size={14} className="text-green-600" />;
       case 'VNPay':
         return <div className="flex gap-0.5"><div className="w-1.5 h-1.5 bg-red-600 rounded-sm"></div><div className="w-1.5 h-1.5 bg-blue-600 rounded-sm"></div></div>;
       default:
@@ -95,43 +97,34 @@ export default function PaymentHistoryPage() {
 
   return (
     <div className="min-h-screen flex bg-[#F8FAFC] font-sans text-gray-800 overflow-hidden">
-      
+
       {/* SIDEBAR */}
       <PatientSidebar activePage="history" />
 
       {/* MAIN CONTENT AREA */}
       <main className="flex-1 flex flex-col h-screen overflow-hidden">
-        
+
         {/* TOP HEADER */}
-        <header className="h-20 bg-white/80 backdrop-blur-md border-b border-gray-200 flex items-center justify-between px-8 shrink-0 z-10">
+        <header className="h-20 bg-white/80 backdrop-blur-md border-b border-gray-200 flex items-center justify-between px-8 shrink-0 z-30">
           <div className="flex items-center w-full max-w-xl relative">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
-            <input 
-              type="text" 
-              placeholder="Tìm kiếm bác sĩ, chuyên khoa, dịch vụ..." 
+            <input
+              type="text"
+              placeholder="Tìm kiếm bác sĩ, chuyên khoa, dịch vụ..."
               className="w-full pl-11 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-[#2563EB] focus:bg-white outline-none transition-all shadow-sm"
             />
           </div>
           <div className="flex items-center gap-5 ml-auto">
-            <button className="relative p-2.5 text-gray-500 hover:bg-blue-50 hover:text-[#2563EB] rounded-full transition bg-white border border-gray-200 shadow-sm">
-              <Bell size={20} />
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full border border-white"></span>
-            </button>
-            <div className="flex items-center gap-3 pl-5 border-l border-gray-200 cursor-pointer group">
-              <div className="text-right hidden sm:block">
-                <p className="text-sm font-bold text-gray-900 group-hover:text-[#2563EB] transition">{patientInfo.name}</p>
-                <p className="text-xs text-gray-500 font-medium">{patientInfo.code}</p>
-              </div>
-              <img src={patientInfo.avatar} alt="Avatar" className="w-11 h-11 rounded-full border-2 border-white shadow-sm group-hover:shadow-md transition" />
-              <ChevronDown size={16} className="text-gray-400" />
-            </div>
+            {/* Nút chuông thông báo và bảng danh sách thông báo */}
+            <NotificationBell />
+            <PatientAccount fullName={patientInfo.name} />
           </div>
         </header>
 
         {/* SCROLLABLE CONTENT */}
         <div className="flex-1 overflow-y-auto p-6 md:p-8 custom-scrollbar">
           <div className="w-full max-w-[1400px] xl:max-w-none mx-auto space-y-6">
-            
+
             {/* Tiêu đề */}
             <div>
               <h1 className="text-2xl font-black text-gray-900">Danh sách hóa đơn</h1>
@@ -147,7 +140,7 @@ export default function PaymentHistoryPage() {
                   <Search size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400" />
                 </div>
               </div>
-              
+
               <div className="w-full md:w-[220px]">
                 <label className="block text-xs font-bold text-gray-500 mb-2">Trạng thái</label>
                 <div className="relative">
@@ -165,9 +158,9 @@ export default function PaymentHistoryPage() {
                 <label className="block text-xs font-bold text-gray-500 mb-2">Khoảng thời gian</label>
                 <div className="flex gap-2 items-center">
                   <div className="relative w-full">
-                    <DatePicker 
-                      selected={startDate} 
-                      onChange={(date: Date | null) => setStartDate(date)} 
+                    <DatePicker
+                      selected={startDate}
+                      onChange={(date: Date | null) => setStartDate(date)}
                       dateFormat="dd/MM/yyyy"
                       placeholderText="Từ ngày"
                       className="w-full pl-3 pr-8 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs outline-none focus:ring-1 focus:ring-[#2563EB] font-medium text-gray-700 uppercase"
@@ -175,9 +168,9 @@ export default function PaymentHistoryPage() {
                   </div>
                   <span className="text-gray-400 font-bold">-</span>
                   <div className="relative w-full">
-                    <DatePicker 
-                      selected={endDate} 
-                      onChange={(date: Date | null) => setEndDate(date)} 
+                    <DatePicker
+                      selected={endDate}
+                      onChange={(date: Date | null) => setEndDate(date)}
                       dateFormat="dd/MM/yyyy"
                       placeholderText="Đến ngày"
                       className="w-full pl-3 pr-8 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs outline-none focus:ring-1 focus:ring-[#2563EB] font-medium text-gray-700 uppercase"
@@ -206,7 +199,9 @@ export default function PaymentHistoryPage() {
                       <th className="px-6 py-4 font-bold">Ngày tạo</th>
                       <th className="px-6 py-4 font-bold">Nội dung</th>
                       <th className="px-6 py-4 font-bold">Phòng khám</th>
-                      <th className="px-6 py-4 font-bold">Số tiền</th>
+                      <th className="px-6 py-4 font-bold">Tổng chi phí</th>
+                      <th className="px-6 py-4 font-bold">BHYT chi trả</th>
+                      <th className="px-6 py-4 font-bold">Cần thanh toán</th>
                       <th className="px-6 py-4 font-bold text-center">Trạng thái</th>
                       <th className="px-6 py-4 font-bold">Phương thức</th>
                       <th className="px-6 py-4 font-bold text-center">Thao tác</th>
@@ -215,19 +210,23 @@ export default function PaymentHistoryPage() {
                   <tbody className="divide-y divide-gray-100">
                     {filteredHistory.length === 0 && (
                       <tr>
-                        <td colSpan={8} className="px-6 py-10 text-center text-gray-500">
+                        <td colSpan={10} className="px-6 py-10 text-center text-gray-500">
                           Không có hóa đơn nào khớp với bộ lọc
                         </td>
                       </tr>
                     )}
                     {filteredHistory.map((inv: any, idx: number) => {
-                      const isPending = inv.status === 'Chờ thanh toán' || inv.status === 'Quá hạn';
+                      const isPending = inv.status === 'Chờ thanh toán' || inv.status === 'Chưa thanh toán' || inv.status === 'Quá hạn';
                       return (
                         <tr key={idx} className="hover:bg-gray-50/50 transition">
                           <td className="px-6 py-5 font-bold text-gray-900">{inv.id}</td>
                           <td className="px-6 py-5 text-gray-600 font-medium">{inv.date}</td>
                           <td className="px-6 py-5 font-bold text-gray-800">{inv.content}</td>
                           <td className="px-6 py-5 text-gray-600 font-medium">{inv.clinic}</td>
+                          <td className="px-6 py-5 font-semibold text-gray-700">{inv.totalAmount || inv.amount}</td>
+                          <td className={`px-6 py-5 font-bold ${inv.hasInsuranceDeduction ? 'text-green-600' : 'text-gray-400'}`}>
+                            {inv.insuranceAmount || '0 ₫'}
+                          </td>
                           <td className="px-6 py-5 font-black text-[#2563EB]">{inv.amount}</td>
                           <td className="px-6 py-5 text-center">
                             <span className={`px-3 py-1 rounded-md text-[11px] font-bold border inline-block ${inv.statusColor}`}>{inv.status}</span>
@@ -275,16 +274,16 @@ export default function PaymentHistoryPage() {
               {/* PAGINATION */}
               <div className="p-4 border-t border-gray-100 flex items-center justify-between bg-gray-50/50 text-sm">
                 <span className="text-gray-500 font-medium">Hiển thị <span className="font-bold text-gray-900">{filteredHistory.length > 0 ? 1 : 0} - {filteredHistory.length}</span> trong tổng số <span className="font-bold text-gray-900">{filteredHistory.length}</span> hóa đơn</span>
-                
+
                 <div className="flex items-center gap-6">
                   <div className="flex bg-white shadow-sm rounded-lg">
-                    <button className="w-9 h-9 flex items-center justify-center border border-gray-200 rounded-l-lg text-gray-400 hover:bg-gray-50 transition"><ChevronLeft size={16}/></button>
+                    <button className="w-9 h-9 flex items-center justify-center border border-gray-200 rounded-l-lg text-gray-400 hover:bg-gray-50 transition"><ChevronLeft size={16} /></button>
                     <button className="w-9 h-9 flex items-center justify-center border-y border-gray-200 bg-[#2563EB] text-white font-bold">1</button>
                     <button className="w-9 h-9 flex items-center justify-center border border-gray-200 text-gray-600 hover:bg-gray-50 font-medium transition">2</button>
                     <button className="w-9 h-9 flex items-center justify-center border-y border-r border-gray-200 text-gray-600 hover:bg-gray-50 font-medium transition">3</button>
-                    <button className="w-9 h-9 flex items-center justify-center border-y border-r border-gray-200 rounded-r-lg text-gray-600 hover:bg-gray-50 transition"><ChevronRight size={16}/></button>
+                    <button className="w-9 h-9 flex items-center justify-center border-y border-r border-gray-200 rounded-r-lg text-gray-600 hover:bg-gray-50 transition"><ChevronRight size={16} /></button>
                   </div>
-                  
+
                   <div className="flex items-center gap-3">
                     <span className="text-gray-500 font-medium">Hiển thị</span>
                     <div className="relative">

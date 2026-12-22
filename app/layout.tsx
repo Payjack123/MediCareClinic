@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Toaster } from "react-hot-toast";
+import DemoRoleSwitcher from "@/components/DemoRoleSwitcher";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -16,6 +17,7 @@ export default function RootLayout({
     <html lang="vi" className="h-full antialiased">
       <body className="min-h-full flex flex-col">
         {children}
+        <DemoRoleSwitcher />
         <Toaster position="top-center" />
       </body>
     </html>

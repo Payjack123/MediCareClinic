@@ -11,7 +11,9 @@ import {
 import QRCode from 'react-qr-code';
 import PatientSidebar from '@/app/patient/Sidebar';
 import NotificationBell from '@/components/NotificationBell';
+import { notifyNotificationsUpdated } from '@/lib/notifications-client';
 import { getMyAppointmentsData, cancelAppointment } from './actions';
+import PatientAccount from '@/components/PatientAccount';
 
 export default function MyAppointmentsPage() {
   const router = useRouter();
@@ -32,7 +34,7 @@ export default function MyAppointmentsPage() {
   const [filterSpecialty, setFilterSpecialty] = useState('');
   const [filterDoctor, setFilterDoctor] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  
+
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
@@ -144,7 +146,7 @@ export default function MyAppointmentsPage() {
         <main className="flex-1 flex flex-col h-screen overflow-hidden">
 
           {/* TOP HEADER */}
-          <header className="h-20 bg-white/80 backdrop-blur-md border-b border-gray-200 flex items-center justify-between px-8 shrink-0 z-10">
+          <header className="h-20 bg-white/80 backdrop-blur-md border-b border-gray-200 flex items-center justify-between px-8 shrink-0 z-30">
             <div className="flex items-center gap-4">
               <div className="bg-blue-50 p-2 rounded-lg hidden sm:block"><CalendarDays className="text-[#2563EB]" size={24} /></div>
               <div>
@@ -154,13 +156,7 @@ export default function MyAppointmentsPage() {
             </div>
             <div className="flex items-center gap-6 ml-auto">
               <NotificationBell />
-              <div className="flex items-center gap-3 cursor-pointer group">
-                <div className="text-right hidden sm:block">
-                  <p className="text-sm font-bold text-gray-900 group-hover:text-[#2563EB] transition">{userData?.fullName}</p>
-                  <p className="text-xs text-gray-500 font-medium">{userData?.patientCode}</p>
-                </div>
-                <img src={`https://ui-avatars.com/api/?name=${userData?.fullName}&background=2563EB&color=fff`} alt="Avatar" className="w-10 h-10 rounded-full border-2 border-white shadow-sm group-hover:shadow-md transition" />
-              </div>
+              <PatientAccount fullName={userData?.fullName} />
             </div>
           </header>
 
@@ -308,27 +304,26 @@ export default function MyAppointmentsPage() {
                   {/* Pagination */}
                   {totalPages > 1 && (
                     <div className="p-4 border-t border-gray-100 flex justify-center gap-2">
-                      <button 
+                      <button
                         onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
                         disabled={currentPage === 1}
                         className="w-8 h-8 flex items-center justify-center rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 transition disabled:opacity-50"
                       >&laquo;</button>
-                      
+
                       {Array.from({ length: totalPages }).map((_, i) => (
-                        <button 
+                        <button
                           key={i}
                           onClick={() => setCurrentPage(i + 1)}
-                          className={`w-8 h-8 flex items-center justify-center rounded-lg border font-medium transition ${
-                            currentPage === i + 1 
-                              ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-sm' 
-                              : 'border-gray-200 text-gray-700 hover:bg-gray-50'
-                          }`}
+                          className={`w-8 h-8 flex items-center justify-center rounded-lg border font-medium transition ${currentPage === i + 1
+                            ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-sm'
+                            : 'border-gray-200 text-gray-700 hover:bg-gray-50'
+                            }`}
                         >
                           {i + 1}
                         </button>
                       ))}
 
-                      <button 
+                      <button
                         onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
                         disabled={currentPage === totalPages}
                         className="w-8 h-8 flex items-center justify-center rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 transition disabled:opacity-50"
@@ -352,61 +347,61 @@ export default function MyAppointmentsPage() {
         <div className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-sm overflow-y-auto custom-scrollbar">
           <div className="min-h-screen flex items-center justify-center p-4 py-12">
             <div className="relative animate-in zoom-in-95 duration-200">
-            {/* Nút Đóng */}
-            <button
-              onClick={() => setIsModalOpen(false)}
-              className="absolute -top-4 -right-4 z-20 p-2 bg-white hover:bg-gray-100 rounded-full text-gray-500 shadow-md transition"
-            >
-              <X size={20} />
-            </button>
+              {/* Nút Đóng */}
+              <button
+                onClick={() => setIsModalOpen(false)}
+                className="absolute -top-4 -right-4 z-20 p-2 bg-white hover:bg-gray-100 rounded-full text-gray-500 shadow-md transition"
+              >
+                <X size={20} />
+              </button>
 
-            <div className="w-[340px] bg-white shadow-2xl relative text-left rounded-3xl overflow-hidden ring-1 ring-gray-200/50">
-              {/* Header */}
-              <div className="text-center p-5 pt-6 border-b-2 border-dashed border-gray-300">
-                <p className="text-xs font-bold uppercase text-gray-500">Hệ thống Y tế</p>
-                <p className="text-sm font-bold uppercase text-gray-800">{selectedAppointment.clinic}</p>
-                <p className="text-[15px] font-bold text-[#2563EB] mt-2 bg-blue-50/80 px-3 py-1 rounded-full inline-block border border-blue-100">Mã lịch: {selectedAppointment.appointmentCode}</p>
-                <div className="flex justify-center my-4">
-                  <div className="p-2 bg-white border border-gray-200 rounded-xl shadow-sm">
-                    <QRCode value={selectedAppointment.appointmentCode} size={100} level="M" />
+              <div className="w-[340px] bg-white shadow-2xl relative text-left rounded-3xl overflow-hidden ring-1 ring-gray-200/50">
+                {/* Header */}
+                <div className="text-center p-5 pt-6 border-b-2 border-dashed border-gray-300">
+                  <p className="text-xs font-bold uppercase text-gray-500">Hệ thống Y tế</p>
+                  <p className="text-sm font-bold uppercase text-gray-800">{selectedAppointment.clinic}</p>
+                  <p className="text-[15px] font-bold text-[#2563EB] mt-2 bg-blue-50/80 px-3 py-1 rounded-full inline-block border border-blue-100">Mã lịch: {selectedAppointment.appointmentCode}</p>
+                  <div className="flex justify-center my-4">
+                    <div className="p-2 bg-white border border-gray-200 rounded-xl shadow-sm">
+                      <QRCode value={selectedAppointment.appointmentCode} size={100} level="M" />
+                    </div>
                   </div>
+                  <h3 className="text-xl font-bold uppercase mt-1 tracking-wider text-gray-900">Phiếu Khám Bệnh</h3>
                 </div>
-                <h3 className="text-xl font-bold uppercase mt-1 tracking-wider text-gray-900">Phiếu Khám Bệnh</h3>
+
+                {/* Body */}
+                <div className="p-5 space-y-2.5 text-sm text-gray-800 border-b-2 border-dashed border-gray-300">
+                  <div className="flex justify-between"><span className="text-gray-500">Mã BN:</span> <span className="font-bold text-right uppercase">{selectedAppointment.patientDetails?.patientCode || userData?.patientProfile?.patientCode || 'Không có'}</span></div>
+                  <div className="flex justify-between"><span className="text-gray-500">Họ và tên:</span> <span className="font-bold text-right uppercase">{selectedAppointment.patientDetails?.name || userData?.fullName || 'Không có'}</span></div>
+                  <div className="flex justify-between"><span className="text-gray-500">SĐT:</span> <span className="font-bold text-right">{selectedAppointment.patientDetails?.phone || userData?.phone || 'Không có'}</span></div>
+                  <div className="flex justify-between"><span className="text-gray-500">CCCD:</span> <span className="font-bold text-right">{selectedAppointment.patientDetails?.cccd || 'Không có'}</span></div>
+                  <div className="flex justify-between items-start gap-4"><span className="text-gray-500 shrink-0">Địa chỉ:</span> <span className="font-bold text-right truncate">{selectedAppointment.patientDetails?.address || userData?.address || 'Không có'}</span></div>
+                  <div className="h-px bg-gray-100 my-1"></div>
+                  <div className="flex justify-between"><span className="text-gray-500">YC khám:</span> <span className="font-bold text-right">{selectedAppointment.specialty}</span></div>
+                  <div className="flex justify-between"><span className="text-gray-500">Bác sĩ:</span> <span className="font-bold text-right">{selectedAppointment.doctor}</span></div>
+                  <div className="flex justify-between"><span className="text-gray-500">Giá khám:</span> <span className="font-black text-[#2563EB] text-right">{(selectedAppointment.price || 150000).toLocaleString('vi-VN')} đ</span></div>
+                </div>
+
+                {/* Footer */}
+                <div className="p-5 text-center bg-gray-50">
+                  <p className="text-gray-500 text-xs font-bold uppercase tracking-wider">Giờ khám dự kiến</p>
+                  <p className="text-5xl font-black text-gray-900 my-2">{selectedAppointment.time}</p>
+                  <p className="text-sm font-medium text-gray-600">Ngày {selectedAppointment.day}/{selectedAppointment.monthYear.replace('Tháng ', '').replace(', ', '/')}</p>
+                </div>
+
               </div>
 
-              {/* Body */}
-              <div className="p-5 space-y-2.5 text-sm text-gray-800 border-b-2 border-dashed border-gray-300">
-                <div className="flex justify-between"><span className="text-gray-500">Mã BN:</span> <span className="font-bold text-right uppercase">{selectedAppointment.patientDetails?.patientCode || userData?.patientProfile?.patientCode || 'Không có'}</span></div>
-                <div className="flex justify-between"><span className="text-gray-500">Họ và tên:</span> <span className="font-bold text-right uppercase">{selectedAppointment.patientDetails?.name || userData?.fullName || 'Không có'}</span></div>
-                <div className="flex justify-between"><span className="text-gray-500">SĐT:</span> <span className="font-bold text-right">{selectedAppointment.patientDetails?.phone || userData?.phone || 'Không có'}</span></div>
-                <div className="flex justify-between"><span className="text-gray-500">CCCD:</span> <span className="font-bold text-right">{selectedAppointment.patientDetails?.cccd || 'Không có'}</span></div>
-                <div className="flex justify-between items-start gap-4"><span className="text-gray-500 shrink-0">Địa chỉ:</span> <span className="font-bold text-right truncate">{selectedAppointment.patientDetails?.address || userData?.address || 'Không có'}</span></div>
-                <div className="h-px bg-gray-100 my-1"></div>
-                <div className="flex justify-between"><span className="text-gray-500">YC khám:</span> <span className="font-bold text-right">{selectedAppointment.specialty}</span></div>
-                <div className="flex justify-between"><span className="text-gray-500">Bác sĩ:</span> <span className="font-bold text-right">{selectedAppointment.doctor}</span></div>
-                <div className="flex justify-between"><span className="text-gray-500">Giá khám:</span> <span className="font-black text-[#2563EB] text-right">{(selectedAppointment.price || 150000).toLocaleString('vi-VN')} đ</span></div>
-              </div>
-
-              {/* Footer */}
-              <div className="p-5 text-center bg-gray-50">
-                <p className="text-gray-500 text-xs font-bold uppercase tracking-wider">Giờ khám dự kiến</p>
-                <p className="text-5xl font-black text-gray-900 my-2">{selectedAppointment.time}</p>
-                <p className="text-sm font-medium text-gray-600">Ngày {selectedAppointment.day}/{selectedAppointment.monthYear.replace('Tháng ', '').replace(', ', '/')}</p>
-              </div>
-
-            </div>
-
-            {/* Actions */}
-            {(selectedAppointment.status === 'Sắp tới' || selectedAppointment.status === 'Chờ xác nhận') && (
-              <div className="mt-4">
-                <button
-                  onClick={() => setIsCancelConfirmOpen(true)}
-                  className="w-full bg-white text-red-500 border border-red-200 py-3 rounded-xl font-bold hover:bg-red-50 shadow-lg transition"
-                >
-                  Hủy lịch hẹn
-                </button>
-              </div>
-            )}
+              {/* Actions */}
+              {(selectedAppointment.status === 'Sắp tới' || selectedAppointment.status === 'Chờ xác nhận') && (
+                <div className="mt-4">
+                  <button
+                    onClick={() => setIsCancelConfirmOpen(true)}
+                    className="w-full bg-white text-red-500 border border-red-200 py-3 rounded-xl font-bold hover:bg-red-50 shadow-lg transition"
+                  >
+                    Hủy lịch hẹn
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -438,6 +433,8 @@ export default function MyAppointmentsPage() {
                   setIsCanceling(true);
                   const res = await cancelAppointment(selectedAppointment.id);
                   if (res.success) {
+                    // Gửi sự kiện làm mới để chuông thông báo cập nhật ngay thông báo hủy lịch
+                    notifyNotificationsUpdated();
                     setIsCanceling(false);
                     setIsCancelConfirmOpen(false);
                     setIsModalOpen(false); // Đóng cả bảng chi tiết

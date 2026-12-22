@@ -74,8 +74,6 @@ interface BookAppointmentInput {
   reason?: string;
   phone?: string;
   requestId?: string;
-  paymentMethod?: string;
-  status?: 'CHỜ XÁC NHẬN' | 'CHỜ THANH TOÁN';
   admin?: boolean;
   overrideLimit?: boolean;
   room?: string;
@@ -169,7 +167,7 @@ export async function bookAppointment(input: BookAppointmentInput, transaction?:
             specialty: profile.specialty?.name || 'Đa khoa', bookingDate: storedBookingDate(date), bookingTime: input.time,
             room: clinic ? `${clinic.facility.name} - ${clinic.name}${clinic.roomNumber ? ` (P. ${clinic.roomNumber})` : ''}` : input.room || 'Chưa xếp phòng',
             reason: input.reason?.trim() || 'Đặt lịch khám trực tuyến',
-            status: input.status || 'CHỜ XÁC NHẬN', paymentMethod: input.paymentMethod || 'TẠI QUẦY', paymentStatus: 'CHƯA THANH TOÁN',
+            status: 'CHỜ XÁC NHẬN', paymentMethod: 'TẠI QUẦY', paymentStatus: 'CHƯA THANH TOÁN',
           },
           include: appointmentInclude,
         });

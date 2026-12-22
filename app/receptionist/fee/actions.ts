@@ -2,6 +2,7 @@
 
 import prisma from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
+import { ARRIVED_APPOINTMENT_STATUSES, UNPAID_INVOICE_STATUSES } from '@/lib/billing';
 
 export async function searchInvoice(query: string) {
   try {
@@ -9,16 +10,25 @@ export async function searchInvoice(query: string) {
       return { success: false, message: 'Vui lòng nhập từ khóa tìm kiếm' };
     }
 
-    // Find invoices matching the query (Invoice Code, Patient Phone, or Patient Code)
-    // We prioritize unpaid invoices
+    // Chỉ tìm hóa đơn chưa thanh toán của các lịch hẹn đã được lễ tân xác nhận đến
     const invoices = await prisma.invoice.findMany({
       where: {
-        OR: [
-          { invoiceCode: { contains: query } },
-          { patient: { phone: { contains: query } } },
-          { patient: { patientProfile: { patientCode: { contains: query } } } },
+        AND: [
+          {
+            OR: [
+              { invoiceCode: { contains: query } },
+              { patient: { phone: { contains: query } } },
+              { patient: { patientProfile: { patientCode: { contains: query } } } },
+            ],
+          },
+          { status: { in: [...UNPAID_INVOICE_STATUSES] } },
+          {
+            OR: [
+              { appointmentId: null },
+              { appointment: { status: { in: [...ARRIVED_APPOINTMENT_STATUSES] } } },
+            ],
+          },
         ],
-        status: { in: ['Chờ thanh toán', 'CHƯA THANH TOÁN'] }
       },
       include: {
         patient: {

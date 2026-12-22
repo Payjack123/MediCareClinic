@@ -4,6 +4,7 @@ import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { normalizeBookingDate, storedBookingDate } from '@/lib/booking-utils';
+import { createNotification } from '@/app/actions/notifications';
 
 // 1. Lấy dữ liệu cho trang Lịch hẹn của tôi
 export async function getMyAppointmentsData() {
@@ -182,6 +183,13 @@ export async function cancelAppointment(id: number) {
       where: { id },
       data: { status: 'ĐÃ HỦY' }
     });
+
+    // Gửi thông báo hủy lịch hẹn
+    const cancelMsg = `Lịch hẹn ${apt.appointmentCode || `#${apt.id}`} ngày ${apt.bookingDate} lúc ${apt.bookingTime} (${apt.specialty}) đã được hủy.`;
+    await createNotification(userId, 'Đã hủy lịch hẹn', cancelMsg, 'WARNING', '/patient/my-appointments');
+    if (apt.patientId !== userId) {
+      await createNotification(apt.patientId, 'Lịch hẹn đã bị hủy', cancelMsg, 'WARNING', '/patient/my-appointments');
+    }
 
     revalidatePath('/patient/my-appointments');
     revalidatePath('/landing/dat-lich');
