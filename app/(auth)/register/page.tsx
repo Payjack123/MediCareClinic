@@ -61,7 +61,7 @@ function RegisterForm() {
         <div className="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-white via-transparent to-transparent bg-[length:20px_20px] mix-blend-overlay"></div>
         
         <div className="relative z-10">
-          <Link href="/" className="inline-flex items-center gap-2 text-blue-100 hover:text-white transition-colors mb-12 group">
+          <Link href="/" prefetch={false} className="inline-flex items-center gap-2 text-blue-100 hover:text-white transition-colors mb-12 group">
             <ArrowLeft size={20} className="group-hover:-translate-x-1 transition-transform" />
             <span className="font-medium">Quay lại trang chủ</span>
           </Link>

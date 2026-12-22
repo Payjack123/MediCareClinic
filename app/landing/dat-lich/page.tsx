@@ -168,7 +168,7 @@ export default async function DatLichPage() {
       <div className="bg-gradient-to-b from-blue-50/70 to-[#f8fafc] border-b border-gray-100 py-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <nav className="flex text-sm text-gray-500 mb-4">
-            <Link href="/landing" className="hover:text-blue-600">Trang chủ</Link>
+            <Link href="/landing" prefetch={false} className="hover:text-blue-600">Trang chủ</Link>
             <span className="mx-2">/</span>
             <span className="text-gray-900 font-medium">Đặt lịch khám bệnh</span>
           </nav>

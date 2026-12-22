@@ -89,7 +89,7 @@ export default function LandingNavbar({
               <Phone size={14} /> Hotline: 0941.298.865
             </span>
             <span className="text-blue-200">|</span>
-            <Link href="/landing" className="hover:text-blue-200 transition font-medium">
+            <Link href="/landing" prefetch={false} className="hover:text-blue-200 transition font-medium">
               Hệ thống Y tế MediCare
             </Link>
           </div>
@@ -106,7 +106,7 @@ export default function LandingNavbar({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center gap-4 h-20">
             {/* Logo */}
-            <Link href="/landing" className="flex shrink-0 items-center gap-2 cursor-pointer">
+            <Link href="/landing" prefetch={false} className="flex shrink-0 items-center gap-2 cursor-pointer">
               <div className="flex items-center">
                 <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center mr-2.5 shadow-sm text-white">
                   <Activity size={24} />

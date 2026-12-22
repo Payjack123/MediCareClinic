@@ -130,6 +130,7 @@ export default function PatientDashboard() {
              <div className="relative z-10 flex flex-col items-center">
                 <Link
                   href="/landing"
+                  prefetch={false}
                   title="Về trang chủ MediCare"
                   aria-label="Về trang chủ MediCare"
                   className="mb-4 rounded-full transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"

@@ -38,12 +38,27 @@ function applySecurityHeaders(response: NextResponse) {
   return response;
 }
 
+function isPrefetchRequest(request: NextRequest): boolean {
+  if (
+    request.headers.has('next-router-prefetch') ||
+    request.headers.has('next-router-segment-prefetch') ||
+    request.headers.get('x-middleware-prefetch') === '1'
+  ) {
+    return true;
+  }
+  const purpose = `${request.headers.get('purpose') || ''} ${request.headers.get('sec-purpose') || ''}`.toLowerCase();
+  return purpose.includes('prefetch');
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Trang chủ gốc và Landing Page luôn bắt đầu ở trạng thái khách chưa đăng nhập
-  // (xóa mọi cookie phiên cũ của Bệnh nhân, Bác sĩ, Lễ tân, Admin nếu còn tồn tại)
+  // (chỉ xóa cookie khi người dùng thực sự truy cập trang, TUYỆT ĐỐI KHÔNG xóa ở request prefetch nền của Next.js)
   if (pathname === '/' || pathname === '/landing') {
+    if (isPrefetchRequest(request)) {
+      return applySecurityHeaders(NextResponse.next());
+    }
     const response =
       pathname === '/'
         ? NextResponse.redirect(new URL('/landing', request.url))
