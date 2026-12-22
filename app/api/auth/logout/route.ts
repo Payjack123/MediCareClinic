@@ -11,7 +11,14 @@ async function clearAuthCookies() {
   cookieStore.delete('auth_token');
   cookieStore.delete('token');
 
-  const expired = { path: '/', maxAge: 0, expires: new Date(0) };
+  const expired = {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax' as const,
+    path: '/',
+    maxAge: 0,
+    expires: new Date(0),
+  };
   cookieStore.set(SESSION_COOKIE_NAME, '', expired);
   cookieStore.set('user_id', '', expired);
   cookieStore.set('user_role', '', expired);

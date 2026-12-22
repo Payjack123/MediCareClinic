@@ -179,13 +179,17 @@ export async function verifySessionToken(
   }
 }
 
-/** Cấu hình cookie chuẩn bảo mật (HttpOnly, SameSite=Lax, Secure trên Production) */
-export function getSessionCookieOptions(maxAge = SESSION_TTL_SECONDS) {
+/**
+ * Cấu hình cookie chuẩn bảo mật (HttpOnly, SameSite=Lax, Secure trên Production).
+ * Mặc định là Session Cookie (không đặt maxAge dài ngày) để khi đóng trình duyệt
+ * phiên đăng nhập của mọi vai trò tự kết thúc, không bị tự đăng nhập sẵn ở lần mở sau.
+ */
+export function getSessionCookieOptions(maxAge?: number) {
   return {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax' as const,
     path: '/',
-    maxAge,
+    ...(typeof maxAge === 'number' ? { maxAge } : {}),
   };
 }

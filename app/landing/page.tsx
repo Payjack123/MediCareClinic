@@ -1,6 +1,5 @@
 import React from 'react';
 import Link from 'next/link';
-import { cookies } from 'next/headers';
 import prisma from '@/lib/prisma';
 import { 
   Phone, Mail, MapPin, Search, ChevronRight,
@@ -70,33 +69,9 @@ const DOCTOR_AVATARS = [
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
-  const cookieStore = await cookies();
-  const userIdStr = cookieStore.get('user_id')?.value;
-  let currentUser: UserAuth | null = null;
-
-  if (userIdStr) {
-    const userId = parseInt(userIdStr, 10);
-    if (!isNaN(userId)) {
-      try {
-        const user = await prisma.user.findUnique({
-          where: { id: userId, status: 'Hoạt động' },
-          select: {
-            id: true,
-            fullName: true,
-            phone: true,
-            role: true,
-          }
-        });
-        if (user) {
-          currentUser = user;
-        }
-      } catch (err) {
-        console.error('Error fetching current user:', err);
-      }
-    }
-  }
-
-  const isLoggedIn = !!currentUser;
+  // Trang chủ Landing Page luôn bắt đầu ở trạng thái khách (chưa đăng nhập cho mọi phân quyền)
+  const currentUser: UserAuth | null = null;
+  const isLoggedIn = false;
   const bookingLink = '/landing/dat-lich';
 
   // Lấy dữ liệu thật 2 bệnh viện từ database

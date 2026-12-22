@@ -115,7 +115,7 @@ export default function PatientDashboard() {
             >
               <LogOut size={12} /> Đăng xuất
             </button>
-            <PatientAccount fullName={data.user.fullName} href="/landing" />
+            <PatientAccount fullName={data.user.fullName} href="/patient/profile" />
           </div>
         </header>
 

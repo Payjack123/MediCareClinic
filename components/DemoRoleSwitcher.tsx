@@ -6,6 +6,7 @@ import {
   ClipboardList,
   GripHorizontal,
   Loader2,
+  LogOut,
   ShieldCheck,
   Stethoscope,
   User,
@@ -13,6 +14,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { demoLogin, UserRole } from '@/app/(auth)/actions/auth';
+import { performLogout } from '@/lib/auth-client';
 import { getDashboardPath } from '@/lib/auth-navigation';
 
 const SHOW_DEMO_SWITCHER =
@@ -93,7 +95,7 @@ export default function DemoRoleSwitcher() {
   const [pos, setPos] = useState<Position>({ x: 24, y: 24 });
   const [isOpen, setIsOpen] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-  const [loadingRole, setLoadingRole] = useState<UserRole | null>(null);
+  const [loadingRole, setLoadingRole] = useState<UserRole | 'GUEST' | null>(null);
   const [error, setError] = useState('');
 
   const dragStateRef = useRef<{
@@ -255,6 +257,14 @@ export default function DemoRoleSwitcher() {
     }
   };
 
+  const handleReturnGuestLanding = async () => {
+    if (loadingRole) return;
+    setError('');
+    setLoadingRole('GUEST');
+    setIsOpen(false);
+    await performLogout('/landing');
+  };
+
   const openLeft = typeof window !== 'undefined' && pos.x + BUTTON_SIZE / 2 > window.innerWidth / 2;
   const openUp = typeof window !== 'undefined' && pos.y + BUTTON_SIZE / 2 > window.innerHeight / 2;
 
@@ -332,6 +342,16 @@ export default function DemoRoleSwitcher() {
               );
             })}
           </div>
+
+          <button
+            type="button"
+            disabled={loadingRole !== null}
+            onClick={handleReturnGuestLanding}
+            className="mt-2.5 w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-red-50 hover:border-red-200 text-slate-600 hover:text-red-600 text-xs font-bold transition-colors disabled:opacity-60"
+          >
+            {loadingRole === 'GUEST' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LogOut className="h-3.5 w-3.5" />}
+            Về trang chủ khách (Đăng xuất)
+          </button>
 
           <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-400">
             <span className="inline-flex items-center gap-1">

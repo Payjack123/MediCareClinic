@@ -15,8 +15,42 @@ import { NextRequest, NextResponse } from 'next/server';
 import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/session';
 import { evaluateRouteAccess } from '@/lib/rbac';
 
+const AUTH_COOKIE_NAMES = [SESSION_COOKIE_NAME, 'user_id', 'user_role', 'auth_token', 'token'] as const;
+
+function clearAuthCookiesOnResponse(response: NextResponse) {
+  const expiredOpts = {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax' as const,
+    path: '/',
+    maxAge: 0,
+    expires: new Date(0),
+  };
+  for (const name of AUTH_COOKIE_NAMES) {
+    response.cookies.set(name, '', expiredOpts);
+  }
+}
+
+function applySecurityHeaders(response: NextResponse) {
+  response.headers.set('X-Frame-Options', 'DENY');
+  response.headers.set('X-Content-Type-Options', 'nosniff');
+  response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  return response;
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // Trang chủ gốc và Landing Page luôn bắt đầu ở trạng thái khách chưa đăng nhập
+  // (xóa mọi cookie phiên cũ của Bệnh nhân, Bác sĩ, Lễ tân, Admin nếu còn tồn tại)
+  if (pathname === '/' || pathname === '/landing') {
+    const response =
+      pathname === '/'
+        ? NextResponse.redirect(new URL('/landing', request.url))
+        : NextResponse.next();
+    clearAuthCookiesOnResponse(response);
+    return applySecurityHeaders(response);
+  }
 
   // 1. Xác thực chữ ký HMAC-SHA256 của cookie phiên
   const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
@@ -31,16 +65,14 @@ export async function middleware(request: NextRequest) {
   }
 
   // 3. Gắn các HTTP Security Headers cơ bản (OWASP A05 - Security Misconfiguration)
-  const response = NextResponse.next();
-  response.headers.set('X-Frame-Options', 'DENY');
-  response.headers.set('X-Content-Type-Options', 'nosniff');
-  response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-  return response;
+  return applySecurityHeaders(NextResponse.next());
 }
 
-/** Chỉ áp dụng Middleware cho các khu vực phân quyền cần bảo vệ */
+/** Áp dụng Middleware cho trang chủ/landing (reset phiên khách) và toàn bộ khu vực phân quyền */
 export const config = {
   matcher: [
+    '/',
+    '/landing',
     '/patient/:path*',
     '/doctor/:path*',
     '/receptionist/:path*',

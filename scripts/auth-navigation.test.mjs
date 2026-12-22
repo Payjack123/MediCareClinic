@@ -55,9 +55,9 @@ async function submitLogin(query, result) {
 }
 
 for (const redirect of ['', '/landing', '/patient/appointments', 'https://other.example', '//other.example', 'javascript:alert(1)']) {
-  test(`ordinary password login opens landing with redirect ${redirect || '(none)'}`, async () => {
+  test(`ordinary password login opens the patient dashboard with redirect ${redirect || '(none)'}`, async () => {
     const query = new URLSearchParams(redirect ? { redirect } : {}).toString();
-    assert.deepEqual(await submitLogin(query, { success: true, role: 'patient' }), ['/landing']);
+    assert.deepEqual(await submitLogin(query, { success: true, role: 'patient' }), ['/patient/dashboard']);
   });
 }
 
@@ -119,7 +119,7 @@ async function googleCallback(role, query) {
 for (const role of ['PATIENT', 'DOCTOR', 'ADMIN', 'RECEPTIONIST']) {
   test(`Google callback opens the correct destination for ${role.toLowerCase()}`, async () => {
     const { response, cookieWrites } = await googleCallback(role, 'code=test-code&state=%2Flanding');
-    const destination = role === 'PATIENT' ? '/landing' : `/${role.toLowerCase()}/dashboard`;
+    const destination = `/${role.toLowerCase()}/dashboard`;
     assert.equal(response.headers.get('location'), `https://clinic.example.test${destination}`);
     assert.equal(cookieWrites.find(([name]) => name === 'user_role')[1], role.toLowerCase());
     assert.equal(cookieWrites.find(([name]) => name === 'user_id')[1], '123');
@@ -138,7 +138,7 @@ test('Google callback preserves the dashboard destination after a booking login'
 
 test('Google callback ignores external redirect destinations', async () => {
   const { response } = await googleCallback('PATIENT', 'code=test-code&state=https%3A%2F%2Fother.example');
-  assert.equal(response.headers.get('location'), 'https://clinic.example.test/landing');
+  assert.equal(response.headers.get('location'), 'https://clinic.example.test/patient/dashboard');
 });
 
 test('cancelled Google authentication returns to login without creating a session', async () => {
@@ -230,6 +230,7 @@ test('landing booking page renders standalone BookingClient without redirecting 
   const BookingClientStub = () => null;
   const bookingPage = loadModule('app/landing/dat-lich/page.tsx', {
     'next/headers': { cookies: async () => ({ get: () => undefined }) },
+    '@/lib/session': loadModule('lib/session.ts'),
     '@/lib/prisma': {
       facility: { findMany: async () => [] },
       specialty: { findMany: async () => [] },

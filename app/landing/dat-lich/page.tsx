@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/prisma';
+import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/session';
 import {
   Phone, Mail, MapPin, Activity,
   CalendarDays, Clock
@@ -60,48 +61,46 @@ export const metadata = {
 
 export default async function DatLichPage() {
   const cookieStore = await cookies();
-  const userIdStr = cookieStore.get('user_id')?.value;
+  const session = await verifySessionToken(cookieStore.get(SESSION_COOKIE_NAME)?.value);
   let currentUser: { id: number; fullName: string; phone: string | null; dob: string | null; gender: string | null; role: string } | null = null;
   let bookingPatients: BookingPatient[] = [];
 
-  if (userIdStr) {
-    const userId = parseInt(userIdStr, 10);
-    if (!isNaN(userId)) {
-      try {
-        const user = await prisma.user.findUnique({
-          where: { id: userId, status: 'Hoạt động' },
-          select: {
-            id: true,
-            fullName: true,
-            phone: true,
-            dob: true,
-            gender: true,
-            role: true,
-            managedFamilyMembers: {
-              where: { patient: { role: 'PATIENT', status: 'Hoạt động' } },
-              select: { patient: { select: { id: true, fullName: true, phone: true, dob: true, gender: true } } },
-            },
-          }
-        });
-        if (user) {
-          currentUser = {
-            id: user.id,
-            fullName: user.fullName,
-            phone: user.phone,
-            dob: user.dob,
-            gender: user.gender,
-            role: user.role,
-          };
-          bookingPatients = [
+  if (session) {
+    const userId = session.uid;
+    try {
+      const user = await prisma.user.findUnique({
+        where: { id: userId, status: 'Hoạt động' },
+        select: {
+          id: true,
+          fullName: true,
+          phone: true,
+          dob: true,
+          gender: true,
+          role: true,
+          managedFamilyMembers: {
+            where: { patient: { role: 'PATIENT', status: 'Hoạt động' } },
+            select: { patient: { select: { id: true, fullName: true, phone: true, dob: true, gender: true } } },
+          },
+        }
+      });
+      if (user) {
+        currentUser = {
+          id: user.id,
+          fullName: user.fullName,
+          phone: user.phone,
+          dob: user.dob,
+          gender: user.gender,
+          role: user.role,
+        };
+        bookingPatients = [
             ...(user.role === 'PATIENT'
               ? [{ id: user.id, fullName: user.fullName, phone: user.phone, dob: user.dob, gender: user.gender }]
               : []),
             ...user.managedFamilyMembers.map(member => member.patient),
           ];
-        }
-      } catch (err) {
-        console.error('Error fetching current user:', err);
       }
+    } catch (err) {
+      console.error('Error fetching current user:', err);
     }
   }
 
