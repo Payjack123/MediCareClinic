@@ -1,8 +1,10 @@
 "use server";
 
 import prisma from "@/lib/prisma";
+import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { getPatientClinicalWorkflowStatus } from "@/lib/billing";
+import { createNotification } from "@/app/actions/notifications";
 
 export async function getTestOrders() {
   try {
@@ -201,12 +203,29 @@ export async function createTestOrder(data: {
       indices: indicesToCreate,
     });
 
+    const cookieStore = await cookies();
+    const userIdStr = cookieStore.get("user_id")?.value;
+    const doctorId = userIdStr ? parseInt(userIdStr, 10) : null;
+
+    const [doctorUser, patientUser] = await Promise.all([
+      doctorId && Number.isSafeInteger(doctorId)
+        ? prisma.user.findUnique({ where: { id: doctorId }, select: { id: true, fullName: true } })
+        : Promise.resolve(null),
+      prisma.user.findUnique({ where: { id: data.patientId }, select: { id: true, fullName: true } }),
+    ]);
+
+    const resolvedDoctorName = doctorUser?.fullName
+      ? doctorUser.fullName.replace(/^BS\.?\s*/i, "").trim()
+      : (data.doctorName || "Bác sĩ").replace(/^BS\.?\s*/i, "").trim();
+    const patientName = patientUser?.fullName || "bệnh nhân";
+    const testNamesJoined = data.testNames.join(", ");
+
     const newLabTest = await prisma.labTest.create({
       data: {
         patientId: data.patientId,
-        testName: data.testNames.join(", "),
+        testName: testNamesJoined,
         date: new Date(),
-        doctorName: data.doctorName,
+        doctorName: resolvedDoctorName,
         result: "Chờ cập nhật", // Default result
         statusType: data.status,
         testsDetail: data.tests,
@@ -214,8 +233,32 @@ export async function createTestOrder(data: {
       }
     });
 
+    const orderCode = `XNCD-${newLabTest.id.toString().padStart(4, "0")}`;
+
+    if (data.status !== "draft") {
+      await createNotification(
+        data.patientId,
+        `BS. ${resolvedDoctorName} đã chỉ định xét nghiệm`,
+        `Bác sĩ đã chỉ định phiếu xét nghiệm ${orderCode} (${testNamesJoined}).${data.instructions ? ` Lưu ý: ${data.instructions}.` : ""} Nhấn để theo dõi kết quả.`,
+        "LAB",
+        `/patient/test-results/${newLabTest.id}`
+      );
+
+      if (doctorUser?.id) {
+        await createNotification(
+          doctorUser.id,
+          "Chỉ định xét nghiệm mới đã có kết quả",
+          `Phiếu chỉ định ${orderCode} (${testNamesJoined}) cho bệnh nhân ${patientName} đã sẵn sàng để kiểm tra và đánh giá kết quả.`,
+          "LAB",
+          "/doctor/test-results"
+        );
+      }
+    }
+
     revalidatePath("/doctor/test-orders");
     revalidatePath("/doctor/test-results");
+    revalidatePath("/patient/dashboard");
+    revalidatePath("/patient/test-results");
     return { success: true, data: newLabTest };
   } catch (error: any) {
     console.error("Lỗi tạo phiếu chỉ định:", error);

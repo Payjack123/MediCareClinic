@@ -1,6 +1,9 @@
 "use client";
 import React, { useState, useEffect } from "react";
 import DoctorSidebar from "@/app/doctor/Sidebar";
+import DoctorAccount from "@/components/DoctorAccount";
+import PatientAvatar from "@/components/PatientAvatar";
+import { notifyNotificationsUpdated } from "@/lib/notifications-client";
 import {
   Search, CheckCircle2,
   Filter, Calendar, User, TestTube, Clock, CheckCircle,
@@ -62,6 +65,7 @@ export default function TestResultsPage() {
     setIsSaving(true);
     const res = await evaluateLabResult(selectedResult.dbId, evaluation, doctorNote);
     if (res.success) {
+      notifyNotificationsUpdated();
       alert("Đánh giá kết quả xét nghiệm thành công!");
       await fetchData(); // Refresh list to get updated status
       // We could update the selectedResult to show "Evaluated" success state, 
@@ -101,7 +105,7 @@ export default function TestResultsPage() {
 
       <main className="flex-1 flex flex-col h-screen overflow-hidden relative">
         {/* Header */}
-        <header className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between z-10 shrink-0 shadow-sm relative">
+        <header className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between z-30 shrink-0 shadow-sm relative">
           <div>
             <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
               <TestTube className="w-7 h-7 text-blue-600" />
@@ -109,6 +113,7 @@ export default function TestResultsPage() {
             </h1>
             <p className="text-sm text-gray-500 mt-1">Danh sách, xem chi tiết và đánh giá kết quả xét nghiệm</p>
           </div>
+          <DoctorAccount showDivider={false} />
         </header>
 
         {/* Content Area */}
@@ -178,13 +183,7 @@ export default function TestResultsPage() {
                         </td>
                         <td className="px-6 py-4">
                           <div className="flex items-center gap-3">
-                            {res.avatar ? (
-                              <img src={res.avatar} alt="Avatar" className="w-10 h-10 rounded-full object-cover shadow-sm shrink-0 ring-2 ring-white" />
-                            ) : (
-                              <div className="w-10 h-10 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-sm shrink-0 ring-2 ring-white">
-                                {res.patientName.split(' ').slice(-2).map((n: string) => n[0]).join('').toUpperCase()}
-                              </div>
-                            )}
+                            <PatientAvatar fullName={res.patientName} size="base" />
                             <div>
                               <div className="font-bold text-gray-900 group-hover:text-blue-700 transition-colors">
                                 {res.patientName}
@@ -323,13 +322,7 @@ export default function TestResultsPage() {
                     <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm">
                       <h4 className="text-sm font-bold text-gray-500 uppercase tracking-wider mb-4 border-b pb-2">Thông tin Bệnh nhân</h4>
                       <div className="flex gap-4 items-center mb-4">
-                        {selectedResult.avatar ? (
-                          <img src={selectedResult.avatar} alt="Avatar" className="w-12 h-12 rounded-full object-cover shadow-sm ring-2 ring-gray-100" />
-                        ) : (
-                          <div className="w-12 h-12 bg-indigo-100 text-indigo-700 font-bold rounded-full flex items-center justify-center shadow-sm text-lg">
-                            {selectedResult.patientName.split(' ').slice(-2).map((n: string) => n[0]).join('').toUpperCase()}
-                          </div>
-                        )}
+                        <PatientAvatar fullName={selectedResult.patientName} size="sm" />
                         <div>
                           <p className="text-lg font-black text-gray-900">{selectedResult.patientName}</p>
                           <p className="text-sm text-gray-600 font-medium">{selectedResult.patientCode}</p>

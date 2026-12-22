@@ -2,6 +2,8 @@
 import React, { useState, useEffect } from 'react';
 import { User, Camera, Save, Loader2 } from 'lucide-react';
 import DoctorSidebar from '@/app/doctor/Sidebar';
+import DoctorAccount from '@/components/DoctorAccount';
+import DoctorAvatar from '@/components/DoctorAvatar';
 
 import { getDoctorProfileData, updateDoctorProfileData } from '@/app/doctor/settings/profile/actions';
 
@@ -93,24 +95,32 @@ export default function ProfileSettingsPage() {
   return (
     <div className="min-h-screen flex bg-[#F8FAFC] font-sans text-gray-800">
       <DoctorSidebar activePage="profile" />
-      <main className="flex-1 overflow-y-auto custom-scrollbar">
-        <div className="p-8 max-w-4xl mx-auto">
-          <div className="mb-6">
-            <h1 className="text-2xl font-bold text-slate-800">Hồ sơ cá nhân</h1>
-            <p className="text-slate-500 mt-1 text-sm">Cập nhật thông tin cá nhân và chi tiết nghề nghiệp của bạn.</p>
+      <main className="flex-1 flex flex-col h-screen overflow-hidden">
+        <header className="bg-white border-b border-gray-100 px-8 h-20 shrink-0 flex items-center justify-between sticky top-0 z-30">
+          <div>
+            <h1 className="text-xl font-bold text-slate-800">Hồ sơ cá nhân</h1>
+            <p className="text-slate-500 text-sm">Cập nhật thông tin cá nhân và chi tiết nghề nghiệp của bạn.</p>
           </div>
+          <DoctorAccount
+            fullName={formData.fullName}
+            specialty={formData.specialty}
+            avatar={profile?.avatar}
+            showDivider={false}
+          />
+        </header>
+        <div className="flex-1 overflow-y-auto custom-scrollbar">
+        <div className="p-8 max-w-4xl mx-auto">
 
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden animate-in fade-in duration-300">
             <div className="p-6">
               <div className="flex items-center gap-6 mb-8">
                 <div className="relative">
-                  {profile?.avatar ? (
-                    <img src={profile.avatar} alt="Avatar" className="w-24 h-24 rounded-full border-4 border-white shadow-md object-cover" />
-                  ) : (
-                    <div className="w-24 h-24 rounded-full bg-slate-200 border-4 border-white shadow-md overflow-hidden flex items-center justify-center text-slate-400">
-                      <User size={40} />
-                    </div>
-                  )}
+                  <DoctorAvatar
+                    fullName={formData.fullName}
+                    avatar={profile?.avatar}
+                    size="lg"
+                    className="border-4 border-white shadow-md"
+                  />
                   <button className="absolute bottom-0 right-0 p-2 bg-blue-600 text-white rounded-full hover:bg-blue-700 transition-colors shadow-sm">
                     <Camera size={14} />
                   </button>
@@ -208,6 +218,7 @@ export default function ProfileSettingsPage() {
               </button>
             </div>
           </div>
+        </div>
         </div>
       </main>
     </div>

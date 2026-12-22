@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 
 import DoctorSidebar from "@/app/doctor/Sidebar";
+import DoctorAccount from "@/components/DoctorAccount";
+import DoctorAvatar from "@/components/DoctorAvatar";
 
 import { getDoctorProfileData, updateDoctorProfileData } from '@/app/doctor/profile/actions';
 
@@ -122,24 +124,16 @@ export default function DoctorProfile() {
       <main className="flex-1 flex flex-col h-screen overflow-y-auto relative">
         
         {/* TOP HEADER */}
-        <header className="h-20 bg-white border-b border-gray-200 flex items-center justify-between px-8 shrink-0 sticky top-0 z-20">
+        <header className="h-20 bg-white border-b border-gray-200 flex items-center justify-between px-8 shrink-0 sticky top-0 z-30">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Hồ sơ chuyên môn</h1>
             <p className="text-sm text-gray-500">Quản lý thông tin cá nhân và lịch làm việc</p>
           </div>
-          <div className="flex items-center gap-6">
-            <button className="relative p-2 text-gray-400 hover:bg-gray-100 rounded-full transition">
-              <Bell size={20}/>
-              <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
-            </button>
-            <div className="flex items-center gap-3 pl-6 border-l border-gray-200">
-              <div className="text-right">
-                <p className="text-sm font-bold text-gray-900">{profile.fullName}</p>
-                <p className="text-xs text-gray-500">Bác sĩ</p>
-              </div>
-              <img src={profile.avatar} alt="Avatar" className="w-10 h-10 rounded-full border-2 border-gray-200 object-cover"/>
-            </div>
-          </div>
+          <DoctorAccount
+            fullName={profile.fullName}
+            specialty={profile.specialty}
+            avatar={profile.avatar}
+          />
         </header>
 
         <div className="p-8 max-w-6xl mx-auto w-full space-y-6 animate-in fade-in duration-500">
@@ -151,7 +145,12 @@ export default function DoctorProfile() {
             <div className="px-8 pb-8">
               <div className="flex justify-between items-end -mt-12 mb-6">
                 <div className="flex items-end gap-6">
-                  <img src={profile.avatar} alt="Doctor" className="w-32 h-32 rounded-2xl border-4 border-white shadow-md object-cover bg-white"/>
+                  <DoctorAvatar
+                    fullName={profile.fullName}
+                    avatar={profile.avatar}
+                    size="xl"
+                    className="border-4 border-white shadow-md"
+                  />
                   <div className="pb-2">
                     <div className="flex items-center gap-3">
                       <h2 className="text-2xl font-black text-gray-900">{profile.fullName}</h2>

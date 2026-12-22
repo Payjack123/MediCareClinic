@@ -2,17 +2,22 @@
 import React from 'react';
 import { Lock, Shield, Laptop, Smartphone, CheckCircle2 } from 'lucide-react';
 import DoctorSidebar from '@/app/doctor/Sidebar';
+import DoctorAccount from '@/components/DoctorAccount';
 
 export default function SecuritySettingsPage() {
   return (
     <div className="min-h-screen flex bg-[#F8FAFC] font-sans text-gray-800">
       <DoctorSidebar activePage="settings/security" />
-      <main className="flex-1 overflow-y-auto custom-scrollbar">
+      <main className="flex-1 flex flex-col h-screen overflow-hidden">
+        <header className="bg-white border-b border-gray-100 px-8 h-20 shrink-0 flex items-center justify-between sticky top-0 z-30">
+          <div>
+            <h1 className="text-xl font-bold text-slate-800">Bảo mật tài khoản</h1>
+            <p className="text-slate-500 text-sm">Quản lý mật khẩu và các tùy chọn bảo mật để bảo vệ tài khoản của bạn.</p>
+          </div>
+          <DoctorAccount showDivider={false} />
+        </header>
+        <div className="flex-1 overflow-y-auto custom-scrollbar">
         <div className="p-8 max-w-4xl mx-auto">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-800">Bảo mật tài khoản</h1>
-        <p className="text-slate-500 mt-1 text-sm">Quản lý mật khẩu và các tùy chọn bảo mật để bảo vệ tài khoản của bạn.</p>
-      </div>
 
       <div className="flex flex-col gap-6 animate-in fade-in duration-300">
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
@@ -107,6 +112,7 @@ export default function SecuritySettingsPage() {
           </div>
         </div>
       </div>
+        </div>
         </div>
       </main>
     </div>

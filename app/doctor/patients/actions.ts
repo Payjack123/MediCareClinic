@@ -2,6 +2,7 @@
 
 import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
+import { normalizeBookingDate } from '@/lib/booking-utils';
 
 export async function getDoctorPatientsData() {
   try {
@@ -243,29 +244,41 @@ export async function getPatientDetailForDoctor(patientId: number) {
       bhyt: patient.patientProfile?.bhyt || 'Chưa cập nhật',
       healthMetric: patient.healthMetric,
       
-      // Mảng Lịch hẹn
-      appointments: patient.appointmentsAsPatient.map(a => {
-        let extractedReason = a.reason || 'Không rõ';
-        if (extractedReason.includes('Triệu chứng/Lý do khám: ')) {
-          extractedReason = extractedReason.split('Triệu chứng/Lý do khám: ')[1].split('-')[0].trim();
-        } else if (extractedReason.includes('Lý do khám: ')) {
-          extractedReason = extractedReason.split('Lý do khám: ')[1].split('-')[0].trim();
-        } else if (extractedReason.includes('. Lý do: ')) {
-          extractedReason = extractedReason.split('. Lý do: ')[1].split('-')[0].trim();
-        } else if (extractedReason.includes('Người khám:') || extractedReason.includes('Mã thanh toán:')) {
-          extractedReason = 'Khám bệnh';
-        }
-        
-        return {
-          id: a.id,
-          date: a.bookingDate,
-          time: a.bookingTime,
-          doctor: a.doctor?.fullName || 'Không rõ',
-          room: a.room || 'Chưa sắp phòng',
-          reason: extractedReason,
-          status: a.status
-        };
-      }),
+      // Mảng Lịch hẹn (chuẩn hóa ngày DD/MM/YYYY và sắp xếp giảm dần theo đúng ngày/giờ thực tế)
+      appointments: patient.appointmentsAsPatient
+        .map(a => {
+          let extractedReason = a.reason || 'Không rõ';
+          if (extractedReason.includes('Triệu chứng/Lý do khám: ')) {
+            extractedReason = extractedReason.split('Triệu chứng/Lý do khám: ')[1].split('-')[0].trim();
+          } else if (extractedReason.includes('Lý do khám: ')) {
+            extractedReason = extractedReason.split('Lý do khám: ')[1].split('-')[0].trim();
+          } else if (extractedReason.includes('. Lý do: ')) {
+            extractedReason = extractedReason.split('. Lý do: ')[1].split('-')[0].trim();
+          } else if (extractedReason.includes('Người khám:') || extractedReason.includes('Mã thanh toán:')) {
+            extractedReason = 'Khám bệnh';
+          }
+
+          const isoDate = normalizeBookingDate(a.bookingDate) || '';
+          const displayDate = isoDate ? isoDate.split('-').reverse().join('/') : a.bookingDate;
+
+          return {
+            id: a.id,
+            date: displayDate,
+            isoDate,
+            time: a.bookingTime,
+            doctor: a.doctor?.fullName || 'Không rõ',
+            department: a.specialty || 'Đa khoa',
+            room: a.room || 'Chưa sắp phòng',
+            reason: extractedReason,
+            status: a.status,
+            createdAtTs: a.createdAt.getTime(),
+          };
+        })
+        .sort((a, b) => {
+          if (a.isoDate !== b.isoDate) return b.isoDate.localeCompare(a.isoDate);
+          if (a.time !== b.time) return b.time.localeCompare(a.time);
+          return b.createdAtTs - a.createdAtTs;
+        }),
 
       // Mảng Bệnh án
       records: patient.examinationsAsPatient.map(e => ({

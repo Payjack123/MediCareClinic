@@ -9,6 +9,8 @@ import {
   Stethoscope, User, Calendar, Megaphone
 } from 'lucide-react';
 import DoctorSidebar from "@/app/doctor/Sidebar";
+import DoctorAccount from "@/components/DoctorAccount";
+import PatientAvatar from "@/components/PatientAvatar";
 import { getDoctorDashboardData } from '@/app/doctor/dashboard/actions';
 
 export default function DoctorDashboard() {
@@ -56,7 +58,7 @@ export default function DoctorDashboard() {
 
       <main className="flex-1 flex flex-col h-screen overflow-hidden">
         {/* HEADER CỐ ĐỊNH */}
-        <header className="bg-white border-b border-gray-100 px-8 h-20 shrink-0 flex items-center justify-between sticky top-0 z-10">
+        <header className="bg-white border-b border-gray-100 px-8 h-20 shrink-0 flex items-center justify-between sticky top-0 z-30">
           <div className="relative w-96">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
             <input
@@ -65,22 +67,11 @@ export default function DoctorDashboard() {
               className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] transition-all"
             />
           </div>
-          <div className="flex items-center gap-6">
-            <div className="flex gap-4">
-              <button className="relative text-gray-400 hover:text-gray-600 transition">
-                <Bell size={20} />
-                <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center border-2 border-white">3</span>
-              </button>
-            </div>
-            <div className="h-8 w-px bg-gray-200"></div>
-            <div className="flex items-center gap-3">
-              <div className="text-right">
-                <p className="text-sm font-bold text-gray-900">BS. {doctor.fullName}</p>
-                <p className="text-xs text-gray-500">{doctor.doctorProfile?.specialty || 'Khoa Nội tổng quát'}</p>
-              </div>
-              <img src={doctor.doctorProfile?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(doctor.fullName)}&background=2563EB&color=fff`} alt="Doctor" className="w-10 h-10 rounded-full border border-gray-200 object-cover" />
-            </div>
-          </div>
+          <DoctorAccount
+            fullName={doctor.fullName}
+            specialty={doctor.doctorProfile?.specialty?.name}
+            avatar={doctor.avatar}
+          />
         </header>
 
         {/* NỘI DUNG SCROLL */}
@@ -205,7 +196,7 @@ export default function DoctorDashboard() {
                       <div key={apt.id} className="flex items-center justify-between p-2.5 rounded-xl hover:bg-gray-50 transition cursor-pointer gap-2">
                         <div className="flex items-center gap-2.5 min-w-0 flex-1">
                           <span className="text-sm font-bold text-[#2563EB] w-10 shrink-0">{apt.bookingTime}</span>
-                          <img src={`https://ui-avatars.com/api/?name=${encodeURIComponent(apt.patient.fullName)}&background=random`} alt="Avatar" className="w-8 h-8 rounded-full border border-gray-200 shrink-0" />
+                          <PatientAvatar fullName={apt.patient.fullName} size="xs" />
                           <div className="min-w-0 flex-1">
                             <h4 className="font-bold text-sm text-gray-900 truncate" title={apt.patient.fullName}>{apt.patient.fullName}</h4>
                             <p className="text-[11px] text-gray-500 mt-0.5 truncate">{age} tuổi • {gender}</p>
@@ -345,7 +336,7 @@ export default function DoctorDashboard() {
                     return (
                     <div key={apt.id} className="flex items-center gap-2 p-2 rounded-lg hover:bg-gray-50 transition">
                       <span className="text-xs font-bold text-gray-400 w-4 shrink-0 text-center">{i + 1}</span>
-                      <img src={`https://ui-avatars.com/api/?name=${encodeURIComponent(apt.patient.fullName)}&background=random`} alt="Avatar" className="w-8 h-8 rounded-full border border-gray-200 shrink-0" />
+                      <PatientAvatar fullName={apt.patient.fullName} size="xs" />
                       <div className="flex-1 min-w-0">
                         <h4 className="font-bold text-sm text-gray-900 truncate" title={apt.patient.fullName}>{apt.patient.fullName}</h4>
                         <p className="text-[11px] text-gray-500 truncate">{age} tuổi • {gender}</p>
@@ -376,7 +367,7 @@ export default function DoctorDashboard() {
                   {appointments.filter((a: any) => a.status === 'HOÀN THÀNH').slice(0, 4).map((apt: any) => (
                     <div key={apt.id} className="flex items-center justify-between p-2 rounded-lg hover:bg-gray-50 transition">
                       <div className="flex items-center gap-3">
-                        <img src={`https://ui-avatars.com/api/?name=${encodeURIComponent(apt.patient.fullName)}&background=random`} alt="Avatar" className="w-8 h-8 rounded-full border border-gray-200" />
+                        <PatientAvatar fullName={apt.patient.fullName} size="xs" />
                         <div>
                           <h4 className="font-bold text-sm text-gray-900">{apt.patient.fullName}</h4>
                           <p className="text-[10px] text-gray-400 mt-0.5">{new Date().toLocaleDateString('vi-VN')} {apt.bookingTime}</p>

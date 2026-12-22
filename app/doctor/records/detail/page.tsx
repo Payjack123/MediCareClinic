@@ -8,6 +8,8 @@ import {
    ChevronRight, FileText, Pill, FlaskConical, History, Save, HeartPulse
 } from "lucide-react";
 import DoctorSidebar from "@/app/doctor/Sidebar";
+import DoctorAccount from "@/components/DoctorAccount";
+import PatientAvatar from "@/components/PatientAvatar";
 
 function MedicalRecordDetailContent() {
    const router = useRouter();
@@ -81,7 +83,7 @@ function MedicalRecordDetailContent() {
 
          <main className="flex-1 flex flex-col h-screen overflow-hidden">
             {/* TOP HEADER */}
-            <header className="bg-white border-b border-gray-100 shrink-0 z-10 px-8 py-4 flex items-center justify-between sticky top-0">
+            <header className="bg-white border-b border-gray-100 shrink-0 z-30 px-8 py-4 flex items-center justify-between sticky top-0">
                <div className="flex items-center gap-4">
                   <button onClick={() => router.push("/doctor/records")} className="p-2 hover:bg-gray-50 rounded-full transition-colors text-gray-500">
                      <ArrowLeft size={20} />
@@ -98,19 +100,10 @@ function MedicalRecordDetailContent() {
                   </div>
                </div>
 
-               <div className="flex items-center gap-5">
-                  <button className="relative p-2 text-gray-400 hover:bg-gray-50 rounded-full transition-colors">
-                     <Bell size={20} />
-                     <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full border border-white"></span>
-                  </button>
-                  <div className="flex items-center gap-3 border-l border-gray-100 pl-5">
-                     <div className="text-right hidden sm:block">
-                        <p className="text-sm font-bold text-gray-900 leading-tight">BS. {record.doctor}</p>
-                        <p className="text-xs text-gray-500">{record.doctorSpecialty}</p>
-                     </div>
-                     <img src={`https://ui-avatars.com/api/?name=${encodeURIComponent(record.doctor)}&background=E0E7FF&color=2563EB`} alt="Doctor" className="w-10 h-10 rounded-full object-cover border border-gray-200" />
-                  </div>
-               </div>
+               <DoctorAccount
+                  fullName={record.doctor}
+                  specialty={record.doctorSpecialty}
+               />
             </header>
 
             {/* SCROLLABLE BODY */}
@@ -120,7 +113,7 @@ function MedicalRecordDetailContent() {
                   {/* PATIENT INFO CARD */}
                   <div className="bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-shadow p-6 flex items-start justify-between">
                      <div className="flex items-start gap-6">
-                        <img src={`https://ui-avatars.com/api/?name=${encodeURIComponent(record.patientName)}&background=E0E7FF&color=2563EB&bold=true`} alt="Avatar" className="w-20 h-20 rounded-full object-cover border-4 border-white shadow-sm" />
+                        <PatientAvatar fullName={record.patientName} size="md" className="border-4 border-white shadow-sm" />
                         <div>
                            <div className="flex items-center gap-3 mb-2">
                               <h2 className="text-xl font-black text-gray-900 uppercase tracking-tight">{record.patientName}</h2>

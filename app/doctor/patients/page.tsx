@@ -8,6 +8,8 @@ import {
   Eye, FileText, Search, Bell, Clock, Plus
 } from 'lucide-react';
 import DoctorSidebar from "@/app/doctor/Sidebar";
+import DoctorAccount from "@/components/DoctorAccount";
+import PatientAvatar from "@/components/PatientAvatar";
 import { getDoctorPatientsData } from '@/app/doctor/patients/actions';
 
 export default function DoctorPatientsPage() {
@@ -98,26 +100,15 @@ export default function DoctorPatientsPage() {
       {/* MAIN CONTENT */}
       <main className="flex-1 flex flex-col h-screen overflow-hidden bg-white">
         {/* HEADER CỐ ĐỊNH */}
-        <header className="bg-white border-b border-gray-100 px-8 h-20 shrink-0 flex items-center justify-between sticky top-0 z-10">
+        <header className="bg-white border-b border-gray-100 px-8 h-20 shrink-0 flex items-center justify-between sticky top-0 z-30">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Danh sách bệnh nhân</h1>
           </div>
-          <div className="flex items-center gap-6">
-            <div className="flex gap-4">
-              <button className="relative text-gray-400 hover:text-gray-600 transition">
-                <Bell size={20} />
-                <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center border-2 border-white">3</span>
-              </button>
-            </div>
-            <div className="h-8 w-px bg-gray-200"></div>
-            <div className="flex items-center gap-3">
-              <div className="text-right">
-                <p className="text-sm font-bold text-gray-900">BS. {doctorInfo.name}</p>
-                <p className="text-xs text-gray-500">Khoa Nội tổng quát</p>
-              </div>
-              <img src={doctorInfo.avatar} alt="Doctor" className="w-10 h-10 rounded-full border border-gray-200 object-cover" />
-            </div>
-          </div>
+          <DoctorAccount
+            fullName={doctorInfo?.name}
+            specialty={doctorInfo?.specialty}
+            avatar={doctorInfo?.avatar}
+          />
         </header>
 
         {/* NỘI DUNG SCROLL */}
@@ -182,7 +173,7 @@ export default function DoctorPatientsPage() {
                       </td>
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
-                          <img src={`https://ui-avatars.com/api/?name=${encodeURIComponent(p.name)}&background=random`} alt={p.name} className="w-9 h-9 rounded-full border border-gray-200 object-cover" />
+                          <PatientAvatar fullName={p.name} size="base" />
                           <div>
                             <p className="font-bold text-gray-900">{p.name}</p>
                             <p className="text-xs text-gray-500 mt-0.5">{p.phone}</p>

@@ -40,7 +40,7 @@ export default function PatientAccount({
     <Link
       href={href}
       aria-label={href === '/landing' ? 'Về trang chủ MediCare' : `Thông tin cá nhân của ${name}`}
-      className="ml-auto flex shrink-0 items-center gap-4 border-l border-gray-200 pl-6 focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600"
+      className="flex shrink-0 items-center gap-4 border-l border-gray-200 pl-6 focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600"
     >
       <span className="max-w-44 truncate text-sm font-bold text-gray-900">{name}</span>
       <PatientAvatar fullName={name} />

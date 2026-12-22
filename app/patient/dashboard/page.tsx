@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import {
   LayoutDashboard, CalendarDays, FileText, Pill, TestTube, ChevronRight,
   Bell, Settings, LogOut, Search, Activity, User, Wallet,
-  HeartPulse, ArrowRight, Clock, Stethoscope, Loader2
+  HeartPulse, ArrowRight, Clock, Stethoscope, Loader2, CheckCircle2
 } from 'lucide-react';
 
 import { getPatientDashboardData } from '@/app/patient/dashboard/actions';
@@ -123,7 +123,7 @@ export default function PatientDashboard() {
         <div className="flex-1 overflow-y-auto p-4 md:p-8 animate-in fade-in duration-500">
           
           {/* USER INFO HEADER */}
-          <div className="bg-gradient-to-r from-blue-600 to-blue-800 rounded-3xl p-8 mb-8 text-white shadow-lg relative overflow-hidden flex items-center justify-center text-center">
+          <div className="bg-gradient-to-r from-blue-600 to-blue-800 rounded-3xl p-8 mb-6 text-white shadow-lg relative overflow-hidden flex items-center justify-center text-center">
              <div className="absolute top-0 right-0 opacity-10">
                <HeartPulse size={150} />
              </div>
@@ -140,6 +140,61 @@ export default function PatientDashboard() {
                 <p className="text-blue-100 text-lg">{data.user.fullName}</p>
              </div>
           </div>
+
+          {/* THÔNG BÁO NỔI BẬT TỪ BÁC SĨ KHI ĐÃ CÓ KẾT QUẢ XÉT NGHIỆM & KÊ ĐƠN THUỐC */}
+          {(() => {
+            const hasEvaluatedLab = (data.labTests || []).some(
+              (t: any) => t.statusType === 'evaluated' || t.statusType === 'has_result' || t.statusType === 'COMPLETED'
+            );
+            const hasPublishedPrescription = Boolean(data.prescription && data.prescription.items?.length > 0);
+            const latestDoctorNotif =
+              (data.notifications || []).find((n: any) => n.type === 'PRESCRIPTION') ||
+              (data.notifications || []).find((n: any) => n.type === 'LAB');
+            if (!hasPublishedPrescription || !hasEvaluatedLab) return null;
+            const doctorName = (data.prescription?.doctor?.fullName || 'Bác sĩ').replace(/^BS\.?\s*/i, '').trim();
+            return (
+              <div className="mb-6 rounded-3xl border border-blue-200 bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50 p-5 sm:p-6 shadow-sm">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                  <div className="flex items-start gap-4">
+                    <div className="w-12 h-12 rounded-2xl bg-[#2563EB] text-white flex items-center justify-center shrink-0 shadow-md shadow-blue-200">
+                      <Stethoscope size={24} />
+                    </div>
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2 mb-1">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-600 text-white">
+                          <CheckCircle2 size={12} /> Thông báo từ BS. {doctorName}
+                        </span>
+                        <span className="text-xs font-semibold text-gray-500">
+                          {new Date(data.prescription.createdAt).toLocaleString('vi-VN')}
+                        </span>
+                      </div>
+                      <h2 className="text-base sm:text-lg font-extrabold text-gray-900">
+                        BS. {doctorName} đã hoàn tất kết quả xét nghiệm và kê đơn thuốc ({data.prescription.code})
+                      </h2>
+                      <p className="text-sm text-gray-600 mt-1">
+                        {latestDoctorNotif?.message ||
+                          `Đơn thuốc gồm ${data.prescription.items.length} loại thuốc${data.prescription.diagnosis ? ` cho chẩn đoán: ${data.prescription.diagnosis}` : ''}. Vui lòng xem chi tiết kết quả xét nghiệm và hướng dẫn sử dụng thuốc.`}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <Link
+                      href={`/patient/prescriptions/${data.prescription.id}`}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#2563EB] text-white text-sm font-bold hover:bg-blue-700 transition shadow-sm"
+                    >
+                      <Pill size={16} /> Xem đơn thuốc
+                    </Link>
+                    <Link
+                      href="/patient/test-results"
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-blue-200 text-[#2563EB] text-sm font-bold hover:bg-blue-50 transition"
+                    >
+                      <TestTube size={16} /> Kết quả xét nghiệm
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* ROW 1: 3 Columns */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
@@ -182,39 +237,76 @@ export default function PatientDashboard() {
 
             {/* THÔNG BÁO */}
             <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden flex flex-col h-full hover:shadow-md transition-shadow">
-              <div className="p-5 border-b border-gray-50 flex items-center gap-3">
-                <div className="p-2 bg-amber-50 text-amber-500 rounded-lg"><Bell size={20} /></div>
-                <h3 className="font-bold text-gray-900">Thông báo</h3>
+              <div className="p-5 border-b border-gray-50 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-amber-50 text-amber-500 rounded-lg"><Bell size={20} /></div>
+                  <h3 className="font-bold text-gray-900">Thông báo</h3>
+                </div>
+                {(data.notifications || []).filter((n: any) => !n.isRead).length > 0 && (
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-50 text-red-600 border border-red-100">
+                    {(data.notifications || []).filter((n: any) => !n.isRead).length} mới
+                  </span>
+                )}
               </div>
               <div className="p-5 flex-1 flex flex-col gap-3">
-                {data.notifications && data.notifications.length > 0 ? data.notifications.map((notif: any) => (
-                  <div
-                    key={notif.id}
-                    onClick={async () => {
-                      // Đánh dấu đã đọc và chuyển trang nếu thông báo có link
-                      if (!notif.isRead) {
-                        setData((prev: any) => ({
-                          ...prev,
-                          notifications: prev.notifications.map((n: any) =>
-                            n.id === notif.id ? { ...n, isRead: true } : n
-                          ),
-                        }));
-                        await markNotificationAsRead(notif.id);
-                        notifyNotificationsUpdated();
-                      }
-                      if (notif.link) {
-                        router.push(notif.link);
-                      }
-                    }}
-                    className="flex gap-3 items-start border-b border-gray-50 pb-3 last:border-0 hover:bg-gray-50 p-2 rounded-lg transition-colors cursor-pointer"
-                  >
-                     <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${notif.isRead ? 'bg-gray-300' : 'bg-amber-500'}`}></div>
-                     <div>
-                       <p className={`text-sm ${notif.isRead ? 'text-gray-600' : 'text-gray-900 font-bold'}`}>{notif.title}</p>
-                       <p className="text-xs text-gray-500 line-clamp-2 mt-1">{notif.message}</p>
-                     </div>
-                  </div>
-                )) : (
+                {data.notifications && data.notifications.length > 0 ? data.notifications.map((notif: any) => {
+                  const iconBox =
+                    notif.type === 'PRESCRIPTION'
+                      ? 'bg-purple-50 text-purple-600'
+                      : notif.type === 'LAB'
+                      ? 'bg-teal-50 text-teal-600'
+                      : notif.type === 'APPOINTMENT'
+                      ? 'bg-blue-50 text-blue-600'
+                      : notif.type === 'PAYMENT'
+                      ? 'bg-emerald-50 text-emerald-600'
+                      : 'bg-amber-50 text-amber-600';
+                  const NotifIcon =
+                    notif.type === 'PRESCRIPTION'
+                      ? Pill
+                      : notif.type === 'LAB'
+                      ? TestTube
+                      : notif.type === 'APPOINTMENT'
+                      ? CalendarDays
+                      : notif.type === 'PAYMENT'
+                      ? Wallet
+                      : Bell;
+                  return (
+                    <div
+                      key={notif.id}
+                      onClick={async () => {
+                        // Đánh dấu đã đọc và chuyển trang nếu thông báo có link
+                        if (!notif.isRead) {
+                          setData((prev: any) => ({
+                            ...prev,
+                            notifications: prev.notifications.map((n: any) =>
+                              n.id === notif.id ? { ...n, isRead: true } : n
+                            ),
+                          }));
+                          await markNotificationAsRead(notif.id);
+                          notifyNotificationsUpdated();
+                        }
+                        if (notif.link) {
+                          router.push(notif.link);
+                        }
+                      }}
+                      className={`flex gap-3 items-start border-b border-gray-50 pb-3 last:border-0 hover:bg-gray-50 p-2 rounded-xl transition-colors cursor-pointer ${
+                        !notif.isRead ? 'bg-blue-50/30' : ''
+                      }`}
+                    >
+                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${iconBox}`}>
+                        <NotifIcon size={15} />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className={`text-sm truncate ${notif.isRead ? 'text-gray-600 font-medium' : 'text-gray-900 font-bold'}`}>{notif.title}</p>
+                          {!notif.isRead && <span className="w-2 h-2 rounded-full bg-blue-600 shrink-0" />}
+                        </div>
+                        <p className="text-xs text-gray-500 line-clamp-2 mt-0.5">{notif.message}</p>
+                        <p className="text-[10px] text-gray-400 mt-1">{new Date(notif.createdAt).toLocaleString('vi-VN')}</p>
+                      </div>
+                    </div>
+                  );
+                }) : (
                   <p className="text-sm text-gray-500 text-center py-4">Không có thông báo mới</p>
                 )}
                 {/* Nút mở toàn bộ danh sách thông báo ở chuông trên thanh header */}
@@ -342,25 +434,39 @@ export default function PatientDashboard() {
               <div className="p-5 flex-1 flex flex-col gap-3">
                 {data.labTests?.length > 0 ? (
                   <div className="space-y-3">
-                    {data.labTests.map((test: any) => (
-                      <div key={test.id} className="flex items-center justify-between border-b border-gray-50 pb-3 last:border-0 hover:bg-gray-50 p-2 rounded-lg transition-colors cursor-pointer">
-                        <div className="flex items-center gap-3 flex-1 min-w-0 pr-2">
-                            <div className="w-8 h-8 rounded-full bg-teal-50 text-teal-500 flex items-center justify-center shrink-0"><TestTube size={14}/></div>
-                            <div className="flex-1 min-w-0">
-                                <p className="font-bold text-sm text-gray-900 truncate" title={test.testName}>{test.testName}</p>
-                                <p className="text-xs text-gray-500 mt-0.5">{new Date(test.date).toLocaleDateString('vi-VN')}</p>
-                            </div>
-                        </div>
-                        <span className={`text-[10px] font-bold px-2 py-1 rounded-full ${test.statusType === 'pending' ? 'bg-yellow-50 text-yellow-600 border border-yellow-100' : 'bg-teal-50 text-teal-600 border border-teal-100'}`}>
-                          {test.statusType === 'pending' ? 'Chưa xem' : 'Đã có KQ'}
-                        </span>
-                      </div>
-                    ))}
+                    {data.labTests.map((test: any) => {
+                      const isPending = ['pending', 'PENDING', 'ordered', 'waiting', 'draft'].includes(test.statusType);
+                      const isEvaluated = test.statusType === 'evaluated';
+                      return (
+                        <Link
+                          href={`/patient/test-results/${test.id}`}
+                          key={test.id}
+                          className="flex items-center justify-between border-b border-gray-50 pb-3 last:border-0 hover:bg-gray-50 p-2 rounded-lg transition-colors cursor-pointer"
+                        >
+                          <div className="flex items-center gap-3 flex-1 min-w-0 pr-2">
+                              <div className="w-8 h-8 rounded-full bg-teal-50 text-teal-500 flex items-center justify-center shrink-0"><TestTube size={14}/></div>
+                              <div className="flex-1 min-w-0">
+                                  <p className="font-bold text-sm text-gray-900 truncate" title={test.testName}>{test.testName}</p>
+                                  <p className="text-xs text-gray-500 mt-0.5">{new Date(test.date).toLocaleDateString('vi-VN')}</p>
+                              </div>
+                          </div>
+                          <span className={`text-[10px] font-bold px-2 py-1 rounded-full shrink-0 ${
+                            isPending
+                              ? 'bg-yellow-50 text-yellow-600 border border-yellow-100'
+                              : isEvaluated
+                              ? 'bg-green-50 text-green-700 border border-green-100'
+                              : 'bg-teal-50 text-teal-600 border border-teal-100'
+                          }`}>
+                            {isPending ? 'Chờ KQ' : isEvaluated ? 'Đã đánh giá' : 'Đã có KQ'}
+                          </span>
+                        </Link>
+                      );
+                    })}
                   </div>
                 ) : (
                   <p className="text-sm text-gray-500 text-center py-4">Chưa có xét nghiệm nào</p>
                 )}
-                <Link href="/patient/records" className="mt-auto block text-center py-3 w-full bg-teal-50 text-teal-600 rounded-xl font-bold text-sm hover:bg-teal-600 hover:text-white transition">Xem kết quả</Link>
+                <Link href="/patient/test-results" className="mt-auto block text-center py-3 w-full bg-teal-50 text-teal-600 rounded-xl font-bold text-sm hover:bg-teal-600 hover:text-white transition">Xem kết quả</Link>
               </div>
             </div>
 

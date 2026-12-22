@@ -5,6 +5,7 @@ import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { normalizeBookingDate, storedBookingDate } from '@/lib/booking-utils';
 import { createNotification } from '@/app/actions/notifications';
+import { formatBookingDateContext } from '@/lib/notification-helpers';
 
 // 1. Lấy dữ liệu cho trang Lịch hẹn của tôi
 export async function getMyAppointmentsData() {
@@ -169,7 +170,10 @@ export async function cancelAppointment(id: number) {
     
     const userId = parseInt(userIdStr);
 
-    const apt = await prisma.appointment.findUnique({ where: { id } });
+    const apt = await prisma.appointment.findUnique({
+      where: { id },
+      include: { patient: { select: { fullName: true } } },
+    });
     const linked = apt && apt.patientId !== userId ? await prisma.familyMember.findUnique({ where: { userId_patientId: { userId, patientId: apt.patientId } } }) : null;
     if (!apt || (apt.patientId !== userId && !linked)) {
       return { success: false, message: 'Không tìm thấy lịch hẹn hoặc không có quyền.' };
@@ -189,6 +193,16 @@ export async function cancelAppointment(id: number) {
     await createNotification(userId, 'Đã hủy lịch hẹn', cancelMsg, 'WARNING', '/patient/my-appointments');
     if (apt.patientId !== userId) {
       await createNotification(apt.patientId, 'Lịch hẹn đã bị hủy', cancelMsg, 'WARNING', '/patient/my-appointments');
+    }
+    if (apt.doctorId) {
+      const ctx = formatBookingDateContext(apt.bookingDate);
+      await createNotification(
+        apt.doctorId,
+        `Bệnh nhân hủy lịch khám ${ctx.relativeLabel}`,
+        `Bệnh nhân ${apt.patient?.fullName || 'bệnh nhân'} đã hủy lịch hẹn ${apt.appointmentCode || `#${apt.id}`} (${ctx.displayDate} lúc ${apt.bookingTime}).`,
+        'WARNING',
+        ctx.doctorLink
+      );
     }
 
     revalidatePath('/patient/my-appointments');

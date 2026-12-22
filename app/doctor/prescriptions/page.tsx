@@ -8,6 +8,7 @@ import {
   Plus, FileText, XCircle
 } from 'lucide-react';
 import DoctorSidebar from "@/app/doctor/Sidebar";
+import DoctorAccount from "@/components/DoctorAccount";
 import { getDoctorPrescriptionsData } from '@/app/doctor/prescriptions/actions';
 
 export default function DoctorPrescriptionsPage() {
@@ -104,21 +105,18 @@ export default function DoctorPrescriptionsPage() {
       <DoctorSidebar activePage="prescriptions-list" />
       <main className="flex-1 flex flex-col h-screen overflow-hidden">
         
-        <header className="h-20 bg-white border-b border-gray-200 flex items-center justify-between px-8 shrink-0 z-10">
+        <header className="h-20 bg-white border-b border-gray-200 flex items-center justify-between px-8 shrink-0 relative z-30">
           <div>
             <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">Quản lý Đơn thuốc</h1>
             <p className="text-sm text-gray-500">Xem và quản lý các đơn thuốc đã kê</p>
           </div>
           <div className="flex items-center gap-6">
-            <div className="flex items-center gap-3 pl-6 border-l border-gray-200">
-              <div className="text-right hidden md:block">
-                <p className="text-sm font-bold text-gray-900">BS. {data.doctorInfo.name}</p>
-                <div className="flex text-yellow-400 text-xs justify-end">
-                  {[...Array(Math.floor(data.doctorInfo.rating))].map((_, i) => <Star key={i} fill="currentColor" size={12} />)}
-                </div>
-              </div>
-              <img src={data.doctorInfo.avatar} alt="Doctor" className="w-10 h-10 rounded-full border-2 border-white shadow-sm object-cover bg-white" />
-            </div>
+            <DoctorAccount
+              fullName={data.doctorInfo.name}
+              specialty={data.doctorInfo.specialty}
+              avatar={data.doctorInfo.avatar}
+              showDivider={false}
+            />
           </div>
         </header>
 

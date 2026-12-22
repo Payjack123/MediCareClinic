@@ -7,6 +7,7 @@ import {
    Search, Filter, Plus, Calendar, User, FileText, ChevronRight, MoreVertical, Eye, Stethoscope, Pill, FlaskConical, Bell
 } from 'lucide-react';
 import DoctorSidebar from "@/app/doctor/Sidebar";
+import DoctorAccount from "@/components/DoctorAccount";
 import { getDoctorMedicalRecords } from './actions';
 
 export default function DoctorMedicalRecordsPage() {
@@ -46,25 +47,17 @@ export default function DoctorMedicalRecordsPage() {
 
          <main className="flex-1 flex flex-col h-screen overflow-hidden">
             {/* HEADER */}
-            <header className="bg-white border-b border-gray-100 px-8 h-20 shrink-0 flex items-center justify-between sticky top-0 z-10">
+            <header className="bg-white border-b border-gray-100 px-8 h-20 shrink-0 flex items-center justify-between sticky top-0 z-30">
                <div>
                   <h1 className="text-xl font-bold text-gray-900 leading-none mb-1.5">Hồ sơ bệnh án</h1>
                   <div className="text-[13px] text-gray-500 flex items-center gap-1.5">
                      <span>Danh sách hồ sơ bệnh án của bác sĩ</span>
                   </div>
                </div>
-               <div className="flex items-center gap-5">
-                  <button className="relative p-2 text-gray-400 hover:bg-gray-50 rounded-full transition-colors">
-                     <Bell size={20} />
-                     <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full border border-white"></span>
-                  </button>
-                  <div className="flex items-center gap-3 pl-5 border-l border-gray-100">
-                     <div className="text-right">
-                        <p className="text-sm font-bold text-gray-900 leading-tight">BS. {doctorInfo?.name || '...'}</p>
-                     </div>
-                     <img src={doctorInfo?.avatar || `https://ui-avatars.com/api/?name=BS&background=E0E7FF&color=2563EB`} alt="Doctor" className="w-10 h-10 rounded-full border border-gray-200 object-cover" />
-                  </div>
-               </div>
+               <DoctorAccount
+                  fullName={doctorInfo?.name}
+                  avatar={doctorInfo?.avatar}
+               />
             </header>
 
             <div className="flex-1 overflow-y-auto p-8 custom-scrollbar">

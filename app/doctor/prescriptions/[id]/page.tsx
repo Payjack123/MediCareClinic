@@ -7,6 +7,8 @@ import {
   User, Stethoscope, FileText, CalendarClock, Trash2, Plus, Loader2, XCircle
 } from 'lucide-react';
 import DoctorSidebar from '@/app/doctor/Sidebar';
+import DoctorAccount from '@/components/DoctorAccount';
+import { notifyNotificationsUpdated } from '@/lib/notifications-client';
 import { getPrescriptionById, updatePrescription, publishPrescription, cancelPrescription } from '../actions';
 
 export default function DoctorPrescriptionDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -87,6 +89,7 @@ export default function DoctorPrescriptionDetailPage({ params }: { params: Promi
       await updatePrescription(id, { diagnosis, notes, status: 'Nháp', items });
       const res = await publishPrescription(id);
       if (res.success) {
+        notifyNotificationsUpdated();
         window.location.reload();
       } else {
         alert(res.message);
@@ -125,7 +128,7 @@ export default function DoctorPrescriptionDetailPage({ params }: { params: Promi
       <DoctorSidebar activePage="prescriptions-list" />
       <main className="flex-1 flex flex-col h-screen overflow-hidden">
         
-        <header className="bg-white border-b border-gray-100 shrink-0 z-10 px-8 py-4 flex items-center justify-between sticky top-0">
+        <header className="bg-white border-b border-gray-100 shrink-0 z-30 px-8 py-4 flex items-center justify-between sticky top-0">
           <div className="flex items-center gap-4">
             <button onClick={() => router.push("/doctor/prescriptions")} className="p-2 hover:bg-gray-50 rounded-full transition-colors text-gray-500">
               <ArrowLeft size={20} />
@@ -142,7 +145,7 @@ export default function DoctorPrescriptionDetailPage({ params }: { params: Promi
             </div>
           </div>
           
-          <div className="flex gap-3">
+          <div className="flex items-center gap-3">
              {prescription.status !== 'Đã hủy' && (
                <>
                 <button className="flex items-center gap-2 px-4 py-2 border border-gray-200 text-gray-700 hover:border-[#2563EB] hover:text-[#2563EB] bg-white rounded-xl text-sm font-bold transition shadow-sm">
@@ -153,6 +156,7 @@ export default function DoctorPrescriptionDetailPage({ params }: { params: Promi
                 </button>
                </>
              )}
+             <DoctorAccount showDivider={prescription.status !== 'Đã hủy'} />
           </div>
         </header>
 

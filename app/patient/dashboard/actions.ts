@@ -41,7 +41,7 @@ export async function getPatientDashboardData() {
       }),
       
       prisma.prescription.findFirst({ 
-        where: { patientId: userId }, 
+        where: { patientId: userId, status: { notIn: ['Nháp', 'Đã hủy'] } }, 
         orderBy: { createdAt: 'desc' },
         include: { items: true, doctor: { select: { fullName: true } } } 
       }),
@@ -55,7 +55,7 @@ export async function getPatientDashboardData() {
       prisma.notification.findMany({
         where: { userId: userId },
         orderBy: { createdAt: 'desc' },
-        take: 4
+        take: 6
       }),
 
       prisma.examination.findFirst({

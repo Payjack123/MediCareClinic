@@ -1,6 +1,7 @@
 "use server";
 
 import prisma from "@/lib/prisma";
+import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { createNotification } from "@/app/actions/notifications";
 import { syncPatientInvoices } from "@/lib/billing";
@@ -86,8 +87,33 @@ export async function getLabResults() {
 
 export async function evaluateLabResult(dbId: number, evaluation: string, doctorNote: string) {
   try {
-    const order = await prisma.labTest.findUnique({ where: { id: dbId } });
+    const order = await prisma.labTest.findUnique({
+      where: { id: dbId },
+      include: { patient: { select: { fullName: true } } },
+    });
     if (!order) return { success: false, message: "Không tìm thấy xét nghiệm" };
+
+    const cookieStore = await cookies();
+    const userIdStr = cookieStore.get("user_id")?.value;
+    const doctorId = userIdStr ? parseInt(userIdStr, 10) : null;
+    const doctorUser =
+      doctorId && Number.isSafeInteger(doctorId)
+        ? await prisma.user.findUnique({ where: { id: doctorId }, select: { id: true, fullName: true } })
+        : null;
+
+    const doctorDisplayName = (doctorUser?.fullName || order.doctorName || "Bác sĩ")
+      .replace(/^BS\.?\s*/i, "")
+      .trim();
+    const patientName = order.patient?.fullName || "bệnh nhân";
+
+    const evaluationLabel =
+      evaluation === "normal"
+        ? "Bình thường"
+        : evaluation === "monitor"
+        ? "Cần theo dõi"
+        : evaluation === "abnormal"
+        ? "Bất thường"
+        : evaluation;
 
     let notesData: any = {};
     try {
@@ -101,6 +127,7 @@ export async function evaluateLabResult(dbId: number, evaluation: string, doctor
       where: { id: dbId },
       data: {
         statusType: "evaluated",
+        result: evaluationLabel,
         notes: JSON.stringify(notesData),
       },
     });
@@ -111,13 +138,26 @@ export async function evaluateLabResult(dbId: number, evaluation: string, doctor
     // Gửi thông báo đến bệnh nhân khi bác sĩ đã đánh giá xong kết quả xét nghiệm
     await createNotification(
       order.patientId,
-      "Đã có kết quả xét nghiệm",
-      `Kết quả xét nghiệm "${order.testName}" đã được bác sĩ xác nhận và đánh giá.`,
-      "SUCCESS",
+      `BS. ${doctorDisplayName} đã đánh giá kết quả xét nghiệm`,
+      `Kết quả xét nghiệm "${order.testName}" đã được bác sĩ xác nhận (${evaluationLabel}).${doctorNote ? ` Nhận xét: ${doctorNote}` : ""} Nhấn để xem chi tiết.`,
+      "LAB",
       `/patient/test-results/${dbId}`
     );
 
+    // Gửi thông báo xác nhận cho bác sĩ
+    if (doctorUser?.id) {
+      await createNotification(
+        doctorUser.id,
+        "Đã hoàn tất đánh giá kết quả xét nghiệm",
+        `Đã đánh giá kết quả xét nghiệm "${order.testName}" cho bệnh nhân ${patientName} (${evaluationLabel}). Bạn có thể tiến hành kê đơn thuốc.`,
+        "LAB",
+        "/doctor/prescriptions/create"
+      );
+    }
+
     revalidatePath("/doctor/test-results");
+    revalidatePath("/patient/dashboard");
+    revalidatePath("/patient/test-results");
     revalidatePath("/patient/payments/history");
     revalidatePath("/patient/payments/invoices/pending");
     return { success: true };

@@ -25,7 +25,14 @@ export async function GET() {
         phone: true,
         role: true,
         status: true,
-        avatar: true
+        avatar: true,
+        doctorProfile: {
+          select: {
+            specialty: {
+              select: { name: true }
+            }
+          }
+        }
       }
     });
 
@@ -42,6 +49,7 @@ export async function GET() {
         phone: user.phone,
         role: user.role,
         avatar: user.avatar,
+        specialty: user.doctorProfile?.specialty?.name || null,
       }
     });
   } catch (error) {

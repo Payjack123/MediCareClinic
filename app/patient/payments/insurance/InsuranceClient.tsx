@@ -124,12 +124,13 @@ export default function InsuranceClient({ initialResult }: { initialResult: Insu
     <div className="flex min-h-screen overflow-hidden bg-[#F8FAFC] font-sans text-gray-800">
       <PatientSidebar activePage="insurance" />
       <main className="flex h-screen min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="flex h-20 shrink-0 items-center justify-end gap-5 border-b border-gray-200 bg-white px-4 sm:px-8 z-30">
-          {/* Nút chuông thông báo và bảng danh sách thông báo */}
-          <NotificationBell />
-          {data && (
-            <PatientAccount fullName={data.patientInfo.name} />
-          )}
+        <header className="flex h-20 shrink-0 items-center justify-between border-b border-gray-200 bg-white px-4 sm:px-8 z-30">
+          <div className="ml-auto flex items-center gap-5">
+            <NotificationBell />
+            {data && (
+              <PatientAccount fullName={data.patientInfo.name} />
+            )}
+          </div>
         </header>
 
         <div aria-busy={isLoading} className="flex-1 overflow-y-auto p-4 sm:p-8">

@@ -144,7 +144,10 @@ export async function searchAppointment(query: string, searchType?: string) {
 
 export async function confirmCheckIn(appointmentId: number) {
   try {
-    const app = await prisma.appointment.findUnique({ where: { id: appointmentId } });
+    const app = await prisma.appointment.findUnique({
+      where: { id: appointmentId },
+      include: { patient: { select: { fullName: true } } },
+    });
     if (!app) return { success: false, error: "Lịch hẹn không tồn tại." };
     if (app.status !== 'CHỜ XÁC NHẬN') return { success: false, error: "Lịch hẹn đã được xử lý." };
 
@@ -167,6 +170,16 @@ export async function confirmCheckIn(appointmentId: number) {
       '/patient/my-appointments'
     );
 
+    if (app.doctorId) {
+      await createNotification(
+        app.doctorId,
+        'Bệnh nhân đã check-in chờ khám',
+        `Bệnh nhân ${app.patient?.fullName || 'bệnh nhân'} đã hoàn tất check-in cho lịch hẹn ${app.appointmentCode || `#${app.id}`} (${app.bookingDate} lúc ${app.bookingTime}).`,
+        'APPOINTMENT',
+        '/doctor/today-appointments'
+      );
+    }
+
     return { success: true };
   } catch (error) {
     console.error("Error confirming check-in:", error);
@@ -176,7 +189,10 @@ export async function confirmCheckIn(appointmentId: number) {
 
 export async function confirmPayment(appointmentId: number) {
   try {
-    const app = await prisma.appointment.findUnique({ where: { id: appointmentId } });
+    const app = await prisma.appointment.findUnique({
+      where: { id: appointmentId },
+      include: { patient: { select: { fullName: true } } },
+    });
     if (!app) return { success: false, error: "Lịch hẹn không tồn tại." };
 
     await prisma.appointment.update({

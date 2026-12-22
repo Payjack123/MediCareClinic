@@ -10,6 +10,8 @@ import {
   Microscope, HeartPulse, ArrowLeftToLine, Shield
 } from 'lucide-react';
 import { performLogout } from '@/lib/auth-client';
+import DoctorAvatar from '@/components/DoctorAvatar';
+import { useCurrentDoctor } from '@/components/DoctorAccount';
 
 type SubItem = {
   name: string;
@@ -35,6 +37,7 @@ type NavGroup = {
 
 export default function DoctorSidebar({ activePage }: { activePage: string }) {
   const router = useRouter();
+  const currentDoctor = useCurrentDoctor();
   const [isMenuOpen, setIsMenuOpen] = useState<string>(
     activePage.startsWith('prescriptions') ? 'prescriptions' : ''
   );
@@ -220,9 +223,17 @@ export default function DoctorSidebar({ activePage }: { activePage: string }) {
 
       {/* Footer / Logout */}
       <div className="p-4 border-t border-gray-100 flex items-center justify-between gap-3 shrink-0">
-        <div className="w-11 h-11 rounded-full bg-[#2a2a2a] text-white flex items-center justify-center font-bold text-lg shrink-0">
-          N
-        </div>
+        <Link
+          href="/doctor/settings/profile"
+          title={currentDoctor?.fullName ? `BS. ${currentDoctor.fullName}` : 'Hồ sơ bác sĩ'}
+          className="shrink-0 rounded-full transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+        >
+          <DoctorAvatar
+            fullName={currentDoctor?.fullName}
+            avatar={currentDoctor?.avatar}
+            size="md"
+          />
+        </Link>
         <button
           onClick={handleLogout}
           className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 bg-red-50/80 text-red-600 hover:bg-red-100 rounded-xl transition-all duration-200 text-sm font-bold"

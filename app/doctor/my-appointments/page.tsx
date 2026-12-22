@@ -9,6 +9,8 @@ import {
 } from 'lucide-react';
 import { getAllDoctorAppointments } from '@/app/doctor/my-appointments/actions';
 import DoctorSidebar from '@/app/doctor/Sidebar';
+import DoctorAccount from '@/components/DoctorAccount';
+import PatientAvatar from '@/components/PatientAvatar';
 
 export default function MyAppointmentsPage() {
   const router = useRouter();
@@ -105,13 +107,15 @@ export default function MyAppointmentsPage() {
       <DoctorSidebar activePage="my-appointments" />
 
       <main className="flex-1 flex flex-col h-screen overflow-hidden">
-        
-        <div className="flex-1 overflow-y-auto p-8 custom-scrollbar">
-          {/* Page Header */}
-          <div className="mb-6">
-            <h1 className="text-2xl font-black text-gray-900 tracking-tight">Lịch hẹn của tôi</h1>
-            <p className="text-sm text-gray-500 mt-1">Quản lý và theo dõi tất cả lịch hẹn khám bệnh của bạn.</p>
+        <header className="bg-white border-b border-gray-100 px-8 h-20 shrink-0 flex items-center justify-between sticky top-0 z-30">
+          <div>
+            <h1 className="text-xl font-black text-gray-900 tracking-tight">Lịch hẹn của tôi</h1>
+            <p className="text-sm text-gray-500">Quản lý và theo dõi tất cả lịch hẹn khám bệnh của bạn.</p>
           </div>
+          <DoctorAccount showDivider={false} />
+        </header>
+
+        <div className="flex-1 overflow-y-auto p-8 custom-scrollbar">
 
           {/* Stats Cards */}
           <div className="grid grid-cols-4 gap-4 mb-8">
@@ -294,7 +298,7 @@ export default function MyAppointmentsPage() {
                         <td className="py-4 px-4 text-sm font-bold text-gray-900 text-center">{idx + 1}</td>
                         <td className="py-4 px-4">
                           <div className="flex items-center gap-3">
-                            <img src={apt.avatar} alt="Avatar" className="w-10 h-10 rounded-full object-cover" />
+                            <PatientAvatar fullName={apt.patientName} size="base" />
                             <div>
                               <p className="text-sm font-bold text-gray-900">{apt.patientName}</p>
                               <p className="text-xs text-gray-500 mt-0.5">{apt.gender}</p>

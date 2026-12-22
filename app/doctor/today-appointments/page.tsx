@@ -9,6 +9,8 @@ import {
 } from 'lucide-react';
 import { getDoctorAppointmentsData } from '@/app/doctor/today-appointments/actions';
 import DoctorSidebar from '@/app/doctor/Sidebar';
+import DoctorAccount from '@/components/DoctorAccount';
+import PatientAvatar from '@/components/PatientAvatar';
 
 export default function TodayAppointmentsPage() {
   const router = useRouter();
@@ -126,16 +128,17 @@ export default function TodayAppointmentsPage() {
       <DoctorSidebar activePage="today-appointments" />
 
       <main className="flex-1 flex flex-col h-screen overflow-hidden">
-        {/* Header (Mô phỏng topbar nhỏ nếu cần, ở đây ghép vào body luôn cho giống thiết kế) */}
+        <header className="bg-white border-b border-gray-100 px-8 h-20 shrink-0 flex items-center justify-between sticky top-0 z-30">
+          <div>
+            <h1 className="text-xl font-black text-gray-900 tracking-tight">Lịch hẹn hôm nay của tôi</h1>
+            <p className="text-sm text-gray-500">Danh sách các lịch hẹn của bạn trong ngày hôm nay.</p>
+          </div>
+          <DoctorAccount showDivider={false} />
+        </header>
         
         <div className="flex-1 overflow-y-auto p-8 custom-scrollbar">
-          {/* Page Header */}
-          <div className="flex items-center justify-between mb-8">
-            <div>
-              <h1 className="text-2xl font-black text-gray-900 tracking-tight">Lịch hẹn hôm nay của tôi</h1>
-              <p className="text-sm text-gray-500 mt-1">Danh sách các lịch hẹn của bạn trong ngày hôm nay.</p>
-            </div>
-            
+          {/* Page Toolbar */}
+          <div className="flex items-center justify-end mb-6">
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-3 bg-white border border-gray-200 rounded-lg px-3 py-2 shadow-sm">
                 <button className="text-gray-400 hover:text-gray-700"><ChevronLeft size={18} /></button>
@@ -336,7 +339,7 @@ export default function TodayAppointmentsPage() {
                       <td className="py-4 px-6 text-sm font-bold text-gray-900">{apt.time}</td>
                       <td className="py-4 px-6">
                         <div className="flex items-center gap-3">
-                          <img src={apt.avatar} alt="Avatar" className="w-10 h-10 rounded-full object-cover border border-gray-100" />
+                          <PatientAvatar fullName={apt.patientName} size="base" />
                           <div>
                             <p className="text-sm font-bold text-gray-900">{apt.patientName}</p>
                             <p className="text-xs text-gray-500 mt-0.5">{apt.gender}</p>

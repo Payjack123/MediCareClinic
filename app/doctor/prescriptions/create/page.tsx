@@ -8,6 +8,8 @@ import {
   Save, Send, User, Stethoscope, Loader2, X
 } from 'lucide-react';
 import DoctorSidebar from "@/app/doctor/Sidebar";
+import DoctorAccount from "@/components/DoctorAccount";
+import { notifyNotificationsUpdated } from "@/lib/notifications-client";
 import { getDoctorPrescriptionsData, createFullPrescription } from '@/app/doctor/prescriptions/actions';
 
 function CreatePrescriptionContent() {
@@ -143,6 +145,7 @@ function CreatePrescriptionContent() {
     });
 
     if (res.success) {
+      notifyNotificationsUpdated();
       router.push(`/doctor/prescriptions/${res.id}`);
     } else {
       setErrorMsg(res.message);
@@ -161,14 +164,22 @@ function CreatePrescriptionContent() {
       <DoctorSidebar activePage="prescriptions-create" />
       <main className="flex-1 flex flex-col h-screen overflow-y-auto">
 
-        <header className="bg-white border-b border-gray-200 px-8 py-4 flex items-center gap-4 sticky top-0 z-10 shadow-sm">
-          <button onClick={() => router.back()} className="p-2 hover:bg-gray-100 rounded-full transition-colors text-gray-500">
-            <ArrowLeft size={20} />
-          </button>
-          <div>
-            <h1 className="text-xl font-bold text-gray-900 leading-none mb-1">Tạo đơn thuốc mới</h1>
-            <p className="text-[13px] text-gray-500">Quy trình: Chọn bệnh nhân → Chọn lần khám → Thêm thuốc → Phát hành</p>
+        <header className="bg-white border-b border-gray-200 px-8 h-20 shrink-0 flex items-center justify-between gap-4 sticky top-0 z-30 shadow-sm">
+          <div className="flex items-center gap-4">
+            <button onClick={() => router.back()} className="p-2 hover:bg-gray-100 rounded-full transition-colors text-gray-500">
+              <ArrowLeft size={20} />
+            </button>
+            <div>
+              <h1 className="text-xl font-bold text-gray-900 leading-none mb-1">Tạo đơn thuốc mới</h1>
+              <p className="text-[13px] text-gray-500">Quy trình: Chọn bệnh nhân → Chọn lần khám → Thêm thuốc → Phát hành</p>
+            </div>
           </div>
+          <DoctorAccount
+            fullName={data?.doctorInfo?.name}
+            specialty={data?.doctorInfo?.specialty}
+            avatar={data?.doctorInfo?.avatar}
+            showDivider={false}
+          />
         </header>
 
         <div className="p-8 max-w-5xl mx-auto w-full space-y-8">
@@ -235,7 +246,7 @@ function CreatePrescriptionContent() {
                         <X className="w-5 h-5" />
                       </button>
                     </div>
-                    
+
                     {activePatient?.healthMetric?.allergies && activePatient.healthMetric.allergies !== "Không có" && (
                       <div className="mt-3 bg-red-50 text-red-600 text-xs px-3 py-2 rounded-lg border border-red-100 font-medium">
                         <span className="font-bold">⚠️ Tiền sử dị ứng: </span> {activePatient.healthMetric.allergies}

@@ -186,17 +186,35 @@ export async function createFullPrescription(data: { patientId: number, diagnosi
       });
     }
 
-    // Khi phát hành đơn thuốc: gom toàn bộ (phí khám + xét nghiệm + thuốc), đối chiếu BHYT vào hóa đơn và báo cho bệnh nhân
+    // Khi phát hành đơn thuốc: gom toàn bộ (phí khám + xét nghiệm + thuốc), đối chiếu BHYT vào hóa đơn và báo cho bệnh nhân & bác sĩ
     if (isPublishing) {
-      const syncedInvoice = await syncPatientInvoices(data.patientId);
+      const [syncedInvoice, doctorUser, patientUser] = await Promise.all([
+        syncPatientInvoices(data.patientId),
+        doctorId ? prisma.user.findUnique({ where: { id: doctorId }, select: { fullName: true } }) : Promise.resolve(null),
+        prisma.user.findUnique({ where: { id: data.patientId }, select: { fullName: true } }),
+      ]);
+
+      const doctorName = (doctorUser?.fullName || 'Bác sĩ').replace(/^BS\.?\s*/i, '').trim();
+      const patientName = patientUser?.fullName || 'bệnh nhân';
+      const itemCount = data.items?.length || 0;
 
       await createNotification(
         data.patientId,
-        'Bạn có đơn thuốc mới',
-        `Đơn thuốc mã ${code} đã được bác sĩ kê${data.diagnosis ? ` (Chẩn đoán: ${data.diagnosis})` : ''}.`,
-        'INFO',
+        `BS. ${doctorName} đã kê đơn thuốc mới`,
+        `BS. ${doctorName} đã hoàn tất kết quả xét nghiệm và kê đơn thuốc mã ${code} (${itemCount} loại thuốc)${data.diagnosis ? ` - Chẩn đoán: ${data.diagnosis}` : ''}. Nhấn để xem hướng dẫn sử dụng thuốc.`,
+        'PRESCRIPTION',
         `/patient/prescriptions/${newPre.id}`
       );
+
+      if (doctorId) {
+        await createNotification(
+          doctorId,
+          'Đã phát hành đơn thuốc',
+          `Đã kê và phát hành đơn thuốc mã ${code} (${itemCount} loại thuốc) cho bệnh nhân ${patientName}${data.diagnosis ? ` (Chẩn đoán: ${data.diagnosis})` : ''}.`,
+          'PRESCRIPTION',
+          `/doctor/prescriptions/${newPre.id}`
+        );
+      }
 
       if (syncedInvoice) {
         const bhytText = syncedInvoice.insuranceAmount > 0
@@ -211,8 +229,11 @@ export async function createFullPrescription(data: { patientId: number, diagnosi
         );
       }
 
+      revalidatePath('/patient/dashboard');
+      revalidatePath('/patient/prescriptions');
       revalidatePath('/patient/payments/history');
       revalidatePath('/patient/payments/invoices/pending');
+      revalidatePath('/doctor/prescriptions');
     }
 
     return { success: true, message: 'Lưu đơn thuốc thành công!', id: newPre.id };
@@ -316,19 +337,37 @@ export async function publishPrescription(id: number) {
 
     const published = await prisma.prescription.update({
       where: { id },
-      data: { status: 'Đã kê' }
+      data: { status: 'Đã kê' },
+      include: {
+        items: true,
+        doctor: { select: { id: true, fullName: true } },
+        patient: { select: { fullName: true } },
+      },
     });
 
     // Gom toàn bộ phí khám + xét nghiệm + đơn thuốc và đối chiếu BHYT vào hóa đơn
     const syncedInvoice = await syncPatientInvoices(published.patientId);
+    const doctorName = (published.doctor?.fullName || 'Bác sĩ').replace(/^BS\.?\s*/i, '').trim();
+    const patientName = published.patient?.fullName || 'bệnh nhân';
+    const itemCount = published.items?.length || 0;
 
     await createNotification(
       published.patientId,
-      'Đơn thuốc của bạn đã được phát hành',
-      `Đơn thuốc mã ${published.code} đã sẵn sàng. Nhấn để xem hướng dẫn sử dụng thuốc.`,
-      'SUCCESS',
+      `BS. ${doctorName} đã kê đơn thuốc mới`,
+      `BS. ${doctorName} đã hoàn tất kết quả xét nghiệm và phát hành đơn thuốc mã ${published.code} (${itemCount} loại thuốc)${published.diagnosis ? ` - Chẩn đoán: ${published.diagnosis}` : ''}. Nhấn để xem hướng dẫn sử dụng thuốc.`,
+      'PRESCRIPTION',
       `/patient/prescriptions/${published.id}`
     );
+
+    if (published.doctorId) {
+      await createNotification(
+        published.doctorId,
+        'Đã phát hành đơn thuốc',
+        `Đã phát hành đơn thuốc mã ${published.code} (${itemCount} loại thuốc) cho bệnh nhân ${patientName}${published.diagnosis ? ` (Chẩn đoán: ${published.diagnosis})` : ''}.`,
+        'PRESCRIPTION',
+        `/doctor/prescriptions/${published.id}`
+      );
+    }
 
     if (syncedInvoice) {
       const bhytText = syncedInvoice.insuranceAmount > 0
@@ -343,8 +382,11 @@ export async function publishPrescription(id: number) {
       );
     }
 
+    revalidatePath('/patient/dashboard');
+    revalidatePath('/patient/prescriptions');
     revalidatePath('/patient/payments/history');
     revalidatePath('/patient/payments/invoices/pending');
+    revalidatePath('/doctor/prescriptions');
     return { success: true, message: 'Đã phát hành đơn thuốc và tổng hợp hóa đơn' };
   } catch (error) {
     return { success: false, message: 'Lỗi khi phát hành' };

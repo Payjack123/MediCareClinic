@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache';
 import { bookAppointments, BookingError, getBookableSchedules } from '@/lib/booking';
 import { bookingDateAliases, RELEASED_APPOINTMENT_STATUSES } from '@/lib/booking-utils';
 import { createNotification } from '@/app/actions/notifications';
+import { notifyDoctorOfNewBooking } from '@/lib/notification-helpers';
 
 // 1. Lấy dữ liệu khởi tạo cho trang Đặt lịch Bệnh nhân
 export async function getPatientAppointmentData() {
@@ -164,6 +165,15 @@ export async function createAppointments(data: PatientBookingInput[]) {
         if (appointment.patientId !== userId) {
           await createNotification(appointment.patientId, 'Bạn có lịch khám mới', message, 'APPOINTMENT', '/patient/my-appointments');
         }
+        await notifyDoctorOfNewBooking({
+          doctorId: appointment.doctorId,
+          patientName: appointment.patient.fullName,
+          bookingDate: appointment.bookingDate,
+          bookingTime: appointment.bookingTime,
+          appointmentCode: appointment.appointmentCode,
+          reason: appointment.reason,
+          room: appointment.room,
+        });
       }
     } catch (notifyError) {
       console.warn('Không thể tạo thông báo đặt lịch:', notifyError);

@@ -1,10 +1,12 @@
 interface PatientAvatarProps {
   fullName?: string | null;
-  size?: 'sm' | 'md' | 'lg' | 'xl';
+  size?: 'xs' | 'base' | 'sm' | 'md' | 'lg' | 'xl';
   className?: string;
 }
 
 const sizes = {
+  xs: 'h-8 w-8 text-xs',
+  base: 'h-10 w-10 text-sm',
   sm: 'h-12 w-12 text-lg',
   md: 'h-20 w-20 text-3xl',
   lg: 'h-24 w-24 text-3xl',

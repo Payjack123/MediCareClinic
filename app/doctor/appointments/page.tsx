@@ -7,6 +7,7 @@ import {
   Calendar, Clock, CheckCircle2, User, Users, FileText
 } from 'lucide-react';
 import DoctorSidebar from '@/app/doctor/Sidebar';
+import DoctorAccount from '@/components/DoctorAccount';
 import { getMySchedules } from './actions';
 
 export default function DoctorSchedulesPage() {
@@ -175,7 +176,7 @@ export default function DoctorSchedulesPage() {
 
       <main className="flex-1 flex flex-col h-screen overflow-hidden">
         {/* HEADER */}
-        <header className="bg-white border-b border-gray-100 px-8 h-20 shrink-0 flex items-center justify-between sticky top-0 z-10">
+        <header className="bg-white border-b border-gray-100 px-8 h-20 shrink-0 flex items-center justify-between sticky top-0 z-30">
           <div>
             <h1 className="text-xl font-black text-gray-900">Lịch khám của Bác sĩ</h1>
             <p className="text-sm text-gray-500">Quản lý các ca khám được phân công</p>
@@ -203,7 +204,7 @@ export default function DoctorSchedulesPage() {
               </button>
             </div>
             
-            <div className="flex items-center bg-white border border-gray-200 rounded-lg p-1 shadow-sm ml-4">
+            <div className="flex items-center bg-white border border-gray-200 rounded-lg p-1 shadow-sm ml-2">
               <button onClick={handlePrev} className="p-1.5 text-gray-500 hover:text-gray-900 hover:bg-gray-50 rounded"><ChevronLeft size={18} /></button>
               <div className="px-4 text-sm font-bold w-32 text-center uppercase">
                 {viewMode === 'month' 
@@ -212,6 +213,8 @@ export default function DoctorSchedulesPage() {
               </div>
               <button onClick={handleNext} className="p-1.5 text-gray-500 hover:text-gray-900 hover:bg-gray-50 rounded"><ChevronRight size={18} /></button>
             </div>
+
+            <DoctorAccount />
           </div>
         </header>
 

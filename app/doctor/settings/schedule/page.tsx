@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { CalendarDays, Clock, MapPin, Loader2, ArrowRight } from 'lucide-react';
 import DoctorSidebar from '@/app/doctor/Sidebar';
+import DoctorAccount from '@/components/DoctorAccount';
 import { getMySchedules } from './actions';
 
 export default function DoctorSchedulesPage() {
@@ -26,13 +27,13 @@ export default function DoctorSchedulesPage() {
 
       <main className="flex-1 flex flex-col h-screen overflow-hidden">
         {/* HEADER */}
-        <header className="bg-white border-b border-gray-100 px-8 h-20 shrink-0 flex items-center justify-between sticky top-0 z-10">
+        <header className="bg-white border-b border-gray-100 px-8 h-20 shrink-0 flex items-center justify-between sticky top-0 z-30">
           <div>
             <h1 className="text-xl font-bold text-gray-900">Quản lý Lịch Trực</h1>
             <p className="text-sm text-gray-500">Lịch làm việc của bạn trong tháng</p>
           </div>
           <div className="flex items-center gap-4">
-             {/* Header icons can go here */}
+            <DoctorAccount showDivider={false} />
           </div>
         </header>
 

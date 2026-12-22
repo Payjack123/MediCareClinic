@@ -4,6 +4,7 @@ import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { bookAppointment, BookingError, getBookableSchedules } from '@/lib/booking';
+import { notifyDoctorOfNewBooking } from '@/lib/notification-helpers';
 
 export interface BookingPayload {
   facilityId: number;
@@ -58,6 +59,15 @@ export async function createLandingAppointment(payload: BookingPayload) {
           userId, title: 'Đặt lịch khám thành công', type: 'APPOINTMENT', link: '/patient/my-appointments',
           message: `Mã lịch hẹn: ${appointment.appointmentCode}. Người khám: ${appointment.patient.fullName}. Ngày ${appointment.bookingDate}, lúc ${appointment.bookingTime}. Bác sĩ: ${appointment.doctor.fullName}. ${appointment.room || ''}`,
         },
+      });
+      await notifyDoctorOfNewBooking({
+        doctorId: appointment.doctorId,
+        patientName: appointment.patient.fullName,
+        bookingDate: appointment.bookingDate,
+        bookingTime: appointment.bookingTime,
+        appointmentCode: appointment.appointmentCode,
+        reason: appointment.reason,
+        room: appointment.room,
       });
     } catch (error) { console.warn('Không thể tạo thông báo đặt lịch:', error); }
 

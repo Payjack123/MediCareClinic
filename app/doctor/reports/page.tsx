@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 
 import DoctorSidebar from "@/app/doctor/Sidebar";
+import DoctorAccount from "@/components/DoctorAccount";
 
 export default function ReportsPage() {
   const router = useRouter(); // <-- Khởi tạo router
@@ -35,7 +36,7 @@ export default function ReportsPage() {
       <main className="flex-1 flex flex-col h-screen overflow-hidden">
 
         {/* TOP HEADER */}
-        <header className="h-20 bg-white border-b border-gray-200 flex items-center justify-between px-8 shrink-0 z-10">
+        <header className="h-20 bg-white border-b border-gray-200 flex items-center justify-between px-8 shrink-0 relative z-30">
           <div>
             <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">Báo cáo & Thống kê</h1>
             <p className="text-sm text-gray-500">Theo dõi hoạt động phòng khám bằng biểu đồ trực quan</p>
@@ -45,15 +46,7 @@ export default function ReportsPage() {
               <input type="text" placeholder="Tìm kiếm báo cáo..." className="pl-10 pr-4 py-2 bg-gray-100 border-none rounded-full text-sm focus:ring-2 focus:ring-[#2563EB] w-64 outline-none transition" />
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
             </div>
-            <div className="flex items-center gap-3 pl-6 border-l border-gray-200">
-              <div className="text-right hidden md:block">
-                <p className="text-sm font-bold text-gray-900">BS. Nguyễn Văn Bình</p>
-                <div className="flex text-yellow-400 text-xs justify-end">
-                  <Star fill="currentColor" size={12} /><Star fill="currentColor" size={12} /><Star fill="currentColor" size={12} /><Star fill="currentColor" size={12} /><Star fill="currentColor" size={12} />
-                </div>
-              </div>
-              <img src="https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=150&h=150&fit=crop" alt="Doctor" className="w-10 h-10 rounded-full border-2 border-white shadow-sm object-cover" />
-            </div>
+            <DoctorAccount />
           </div>
         </header>
 

@@ -8,6 +8,8 @@ import {
    Clock, FileText, Pill, FlaskConical, Stethoscope, Eye
 } from 'lucide-react';
 import DoctorSidebar from "@/app/doctor/Sidebar";
+import DoctorAccount from "@/components/DoctorAccount";
+import PatientAvatar from "@/components/PatientAvatar";
 import { getPatientDetailForDoctor } from '@/app/doctor/patients/actions';
 
 export default function PatientDetailPage() {
@@ -62,7 +64,7 @@ export default function PatientDetailPage() {
 
          <main className="flex-1 flex flex-col h-screen overflow-hidden bg-white">
             {/* HEADER */}
-            <header className="bg-white border-b border-gray-100 px-8 h-20 shrink-0 flex items-center justify-between sticky top-0 z-10">
+            <header className="bg-white border-b border-gray-100 px-8 h-20 shrink-0 flex items-center justify-between sticky top-0 z-30">
                <div className="flex items-center gap-4">
                   <button onClick={() => router.push('/doctor/patients')} className="w-8 h-8 flex items-center justify-center rounded-full bg-gray-50 text-gray-500 hover:bg-gray-100 transition-colors">
                      <ChevronLeft size={20} />
@@ -71,13 +73,12 @@ export default function PatientDetailPage() {
                      Chi tiết bệnh nhân <span className="text-gray-400 font-normal">|</span> <span className="text-[#2563EB]">{patientData.code}</span>
                   </h1>
                </div>
-               <div className="flex items-center gap-3">
-                  <div className="text-right">
-                     <p className="text-sm font-bold text-gray-900">BS. {doctorInfo?.name}</p>
-                     <p className="text-xs text-gray-500">Khoa Nội tổng quát</p>
-                  </div>
-                  <img src={doctorInfo?.avatar} alt="Doctor" className="w-10 h-10 rounded-full border border-gray-200 object-cover" />
-               </div>
+               <DoctorAccount
+                  fullName={doctorInfo?.name}
+                  specialty={doctorInfo?.specialty}
+                  avatar={doctorInfo?.avatar}
+                  showDivider={false}
+               />
             </header>
 
             <div className="flex-1 overflow-y-auto custom-scrollbar bg-gray-50/30">
@@ -86,7 +87,7 @@ export default function PatientDetailPage() {
                <div className="bg-white border-b border-gray-200">
                   <div className="max-w-6xl mx-auto px-8 py-6">
                      <div className="flex items-start gap-6">
-                        <img src={`https://ui-avatars.com/api/?name=${encodeURIComponent(patientData.name)}&background=random`} alt={patientData.name} className="w-24 h-24 rounded-2xl border-4 border-white shadow-sm object-cover" />
+                        <PatientAvatar fullName={patientData.name} size="lg" className="border-4 border-white shadow-sm" />
                         <div className="flex-1">
                            <div className="flex justify-between items-start">
                               <div>
@@ -230,20 +231,32 @@ export default function PatientDetailPage() {
                               </tr>
                            </thead>
                            <tbody className="divide-y divide-gray-50">
-                              {patientData.appointments.length > 0 ? patientData.appointments.filter((a: any) => new Date(a.date.split('/').reverse().join('-')) <= new Date()).map((apt: any) => (
-                                 <tr key={apt.id} className="hover:bg-gray-50/50">
-                                    <td className="px-6 py-4 font-medium">{apt.date} - {apt.time}</td>
-                                    <td className="px-6 py-4 text-gray-600 truncate max-w-[250px]">{apt.reason}</td>
-                                    <td className="px-6 py-4 text-gray-900">BS. {apt.doctor}</td>
-                                    <td className="px-6 py-4">
-                                       <span className={`px-2.5 py-1 text-[11px] font-bold rounded-md ${apt.status === 'HOÀN THÀNH' ? 'bg-green-50 text-green-600' : 'bg-blue-50 text-blue-600'}`}>
-                                          {apt.status}
-                                       </span>
-                                    </td>
-                                 </tr>
-                              )) : (
-                                 <tr><td colSpan={4} className="px-6 py-8 text-center text-gray-500">Chưa có lịch sử khám</td></tr>
-                              )}
+                              {(() => {
+                                 const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
+                                 const historyAppointments = patientData.appointments.filter((a: any) =>
+                                    a.isoDate ? a.isoDate <= todayIso : true
+                                 );
+                                 return historyAppointments.length > 0 ? historyAppointments.map((apt: any) => (
+                                    <tr key={apt.id} className="hover:bg-gray-50/50">
+                                       <td className="px-6 py-4 font-medium">{apt.date} - {apt.time}</td>
+                                       <td className="px-6 py-4 text-gray-600 truncate max-w-[250px]">{apt.reason}</td>
+                                       <td className="px-6 py-4 text-gray-900">BS. {apt.doctor}</td>
+                                       <td className="px-6 py-4">
+                                          <span className={`px-2.5 py-1 text-[11px] font-bold rounded-md ${
+                                             apt.status === 'HOÀN THÀNH' || apt.status === 'Hoàn thành' || apt.status === 'Đã khám'
+                                                ? 'bg-green-50 text-green-600'
+                                                : apt.status === 'ĐÃ HỦY' || apt.status === 'Đã hủy'
+                                                ? 'bg-red-50 text-red-600'
+                                                : 'bg-blue-50 text-blue-600'
+                                          }`}>
+                                             {apt.status}
+                                          </span>
+                                       </td>
+                                    </tr>
+                                 )) : (
+                                    <tr><td colSpan={4} className="px-6 py-8 text-center text-gray-500">Chưa có lịch sử khám</td></tr>
+                                 );
+                              })()}
                            </tbody>
                         </table>
                      </div>
@@ -300,7 +313,7 @@ export default function PatientDetailPage() {
                            <tbody className="divide-y divide-gray-50">
                               {patientData.appointments && patientData.appointments.length > 0 ? patientData.appointments.map((apt: any) => (
                                  <tr key={apt.id} className="hover:bg-gray-50/50 transition-colors">
-                                    <td className="px-4 py-2.5 font-medium">{new Date(apt.date).toLocaleDateString('vi-VN')}</td>
+                                    <td className="px-4 py-2.5 font-medium">{apt.date}</td>
                                     <td className="px-4 py-2.5 text-[#2563EB] font-bold">{apt.time}</td>
                                     <td className="px-4 py-2.5">
                                        <p className="font-bold text-gray-900">BS. {apt.doctor}</p>
@@ -308,11 +321,13 @@ export default function PatientDetailPage() {
                                     </td>
                                     <td className="px-4 py-2.5 text-gray-700">{apt.reason}</td>
                                     <td className="px-4 py-2.5 text-center">
-                                       <span className={`px-2.5 py-1 rounded-full text-[11px] whitespace-nowrap font-bold ${apt.status === 'Đã khám' || apt.status === 'Hoàn thành' ? 'bg-green-50 text-green-700' :
-                                             apt.status === 'Chờ khám' || apt.status === 'Đã xác nhận' ? 'bg-blue-50 text-blue-700' :
-                                                apt.status === 'Đã hủy' ? 'bg-red-50 text-red-700' :
-                                                   'bg-gray-100 text-gray-700'
-                                          }`}>
+                                       <span className={`px-2.5 py-1 rounded-full text-[11px] whitespace-nowrap font-bold ${
+                                          apt.status === 'Đã khám' || apt.status === 'Hoàn thành' || apt.status === 'HOÀN THÀNH'
+                                             ? 'bg-green-50 text-green-700'
+                                             : apt.status === 'Đã hủy' || apt.status === 'ĐÃ HỦY'
+                                             ? 'bg-red-50 text-red-700'
+                                             : 'bg-blue-50 text-blue-700'
+                                       }`}>
                                           {apt.status}
                                        </span>
                                     </td>

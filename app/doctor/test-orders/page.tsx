@@ -1,8 +1,11 @@
 "use client";
 import React, { useState, useEffect } from 'react';
 import DoctorSidebar from "@/app/doctor/Sidebar";
-import { 
-  TestTube, Plus, Search, FileText, Clock, AlertTriangle, 
+import DoctorAccount from "@/components/DoctorAccount";
+import PatientAvatar from "@/components/PatientAvatar";
+import { notifyNotificationsUpdated } from "@/lib/notifications-client";
+import {
+  TestTube, Plus, Search, FileText, Clock, AlertTriangle,
   CheckCircle, X, Check, FileSignature, Save, ChevronRight, Filter, User,
   Phone, Calendar, CreditCard, Hash, Eye
 } from 'lucide-react';
@@ -80,12 +83,12 @@ export default function TestOrdersPage() {
   const handleSearchPatient = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!patientSearch.trim()) return;
-    
+
     setIsSearching(true);
     setSearchError('');
     const res = await searchPatients(patientSearch.trim());
     setIsSearching(false);
-    
+
     if (res.success && res.data) {
       setSelectedPatient(res.data);
     } else {
@@ -126,13 +129,13 @@ export default function TestOrdersPage() {
     });
     const totalPrice = testsData.reduce((sum, t) => sum + t.price, 0);
     const testNames = testsData.map(t => t.name);
-    
+
     const res = await createTestOrder({
       patientId: selectedPatient.id,
       testNames,
       tests: testsData,
       totalPrice,
-      doctorName: "BS. Nguyễn Văn Bình", // Mock doctor
+      doctorName: "",
       priority,
       reason,
       instructions,
@@ -140,6 +143,7 @@ export default function TestOrdersPage() {
     });
 
     if (res.success) {
+      notifyNotificationsUpdated();
       alert("Tạo phiếu chỉ định thành công!");
       fetchOrders();
       setIsCreating(false);
@@ -152,9 +156,9 @@ export default function TestOrdersPage() {
   let filteredOrders = orders.filter(o => {
     if (orderSearch) {
       const q = orderSearch.toLowerCase();
-      if (!o.patientName.toLowerCase().includes(q) && 
-          !o.patientProfile?.patientCode.toLowerCase().includes(q) &&
-          !o.id.toLowerCase().includes(q)) {
+      if (!o.patientName.toLowerCase().includes(q) &&
+        !o.patientProfile?.patientCode.toLowerCase().includes(q) &&
+        !o.id.toLowerCase().includes(q)) {
         return false;
       }
     }
@@ -176,7 +180,7 @@ export default function TestOrdersPage() {
             const formattedOrderDate = `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
             if (formattedOrderDate !== dateFilter) return false;
           }
-        } catch(e) {}
+        } catch (e) { }
       }
     }
     return true;
@@ -188,10 +192,10 @@ export default function TestOrdersPage() {
   return (
     <div className="flex h-screen bg-slate-50 font-sans">
       <DoctorSidebar activePage="test-orders" />
-      
+
       <main className="flex-1 flex flex-col h-screen overflow-hidden relative">
         {/* Header */}
-        <header className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between z-10 shrink-0 shadow-sm relative">
+        <header className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between z-30 shrink-0 shadow-sm relative">
           <div>
             <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
               <FileSignature className="w-7 h-7 text-blue-600" />
@@ -199,19 +203,22 @@ export default function TestOrdersPage() {
             </h1>
             <p className="text-sm text-gray-500 mt-1">Danh sách các phiếu xét nghiệm đã được chỉ định</p>
           </div>
-          {!isCreating && (
-            <button 
-              onClick={handleStartCreate}
-              className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-lg shadow-blue-500/30 flex items-center gap-2 transition-all hover:scale-105 active:scale-95"
-            >
-              <Plus size={20} /> Tạo chỉ định mới
-            </button>
-          )}
+          <div className="flex items-center gap-4">
+            {!isCreating && (
+              <button
+                onClick={handleStartCreate}
+                className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-lg shadow-blue-500/30 flex items-center gap-2 transition-all hover:scale-105 active:scale-95"
+              >
+                <Plus size={20} /> Tạo chỉ định mới
+              </button>
+            )}
+            <DoctorAccount showDivider={!isCreating} />
+          </div>
         </header>
 
         {/* Content Area */}
         <div className="flex-1 overflow-y-auto p-6 relative">
-          
+
           {/* MAIN PAGE: ORDERS TABLE */}
           {!isCreating && (
             <div className="max-w-7xl mx-auto flex-1 flex flex-col h-full animate-in fade-in duration-300">
@@ -220,16 +227,16 @@ export default function TestOrdersPage() {
                 <div className="p-4 border-b border-gray-100 flex flex-wrap items-center gap-4 bg-gray-50/50 rounded-t-2xl shrink-0">
                   <div className="relative flex-1 min-w-[300px]">
                     <Search className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
-                    <input 
-                      type="text" 
-                      placeholder="Nhập tên BN, mã BN, mã phiếu..." 
+                    <input
+                      type="text"
+                      placeholder="Nhập tên BN, mã BN, mã phiếu..."
                       className="w-full pl-11 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all font-medium"
                       value={orderSearch}
                       onChange={(e) => setOrderSearch(e.target.value)}
                     />
                   </div>
-                  
-                  <select 
+
+                  <select
                     className="py-2.5 px-4 bg-white border border-gray-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-700 min-w-[150px]"
                     value={genderFilter}
                     onChange={(e) => setGenderFilter(e.target.value)}
@@ -241,8 +248,8 @@ export default function TestOrdersPage() {
 
                   <div className="flex items-center gap-2 bg-white border border-gray-200 rounded-xl px-4 py-2.5">
                     <span className="text-sm font-medium text-gray-500 whitespace-nowrap">Ngày chỉ định:</span>
-                    <input 
-                      type="date" 
+                    <input
+                      type="date"
                       className="text-sm font-medium focus:outline-none text-gray-700 cursor-pointer bg-transparent min-w-[130px]"
                       value={dateFilter}
                       onChange={(e) => setDateFilter(e.target.value)}
@@ -276,13 +283,7 @@ export default function TestOrdersPage() {
                           </td>
                           <td className="px-6 py-4">
                             <div className="flex items-center gap-3">
-                              {order.avatar ? (
-                                <img src={order.avatar} alt="Avatar" className="w-10 h-10 rounded-full object-cover shadow-sm shrink-0 ring-2 ring-white" />
-                              ) : (
-                                <div className="w-10 h-10 bg-gradient-to-br from-emerald-500 to-green-600 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-sm shrink-0 ring-2 ring-white">
-                                  {order.patientName.split(' ').slice(-2).map((n: string) => n[0]).join('').toUpperCase()}
-                                </div>
-                              )}
+                              <PatientAvatar fullName={order.patientName} size="base" />
                               <div>
                                 <div className="font-bold text-gray-900 group-hover:text-blue-700 transition-colors">
                                   {order.patientName}
@@ -290,42 +291,41 @@ export default function TestOrdersPage() {
                               </div>
                             </div>
                           </td>
-                          <td className="px-6 py-4 text-sm font-bold text-gray-600">
-                            {order.patientProfile?.patientCode}
-                          </td>
-                          <td className="px-6 py-4 text-sm text-gray-600 text-center font-medium">
-                            {order.dob}
-                          </td>
-                          <td className="px-6 py-4 text-center">
-                            <span className={`inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold ${
-                              order.gender === 'Nam' ? 'bg-blue-50 text-blue-600 border border-blue-100' : 
-                              order.gender === 'Nữ' ? 'bg-pink-50 text-pink-600 border border-pink-100' : 'bg-gray-50 text-gray-600 border border-gray-200'
-                            }`}>
-                              {order.gender}
-                            </span>
-                          </td>
-                          <td className="px-6 py-4 text-sm font-medium text-gray-700">
-                            {order.phone}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <div className="text-sm font-bold text-gray-900 mb-0.5 flex items-center gap-1.5"><Clock className="w-4 h-4 text-gray-400"/> {order.time}</div>
-                            <div className="text-xs text-gray-500 flex items-center gap-1"><FileText className="w-3 h-3"/> {order.tests.length} dịch vụ</div>
-                          </td>
-                          <td className="px-6 py-4 text-center whitespace-nowrap">
-                            <span className={`px-2.5 py-1 text-xs font-bold rounded-md border inline-block ${statusCfg.color}`}>
-                              {statusCfg.label}
-                            </span>
-                          </td>
-                          <td className="px-6 py-4 text-right whitespace-nowrap">
-                            <button 
-                              onClick={() => setViewingOrder(order)}
-                              className="px-4 py-2 bg-white text-blue-600 hover:bg-blue-50 font-bold text-sm rounded-xl transition-all shadow-sm border border-blue-200 inline-flex items-center justify-center gap-1.5 ml-auto min-w-[130px]"
-                            >
-                              <Eye className="w-4 h-4"/> Xem chi tiết
-                            </button>
-                          </td>
-                        </tr>
-                      )
+                            <td className="px-6 py-4 text-sm font-bold text-gray-600">
+                              {order.patientProfile?.patientCode}
+                            </td>
+                            <td className="px-6 py-4 text-sm text-gray-600 text-center font-medium">
+                              {order.dob}
+                            </td>
+                            <td className="px-6 py-4 text-center">
+                              <span className={`inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold ${order.gender === 'Nam' ? 'bg-blue-50 text-blue-600 border border-blue-100' :
+                                order.gender === 'Nữ' ? 'bg-pink-50 text-pink-600 border border-pink-100' : 'bg-gray-50 text-gray-600 border border-gray-200'
+                                }`}>
+                                {order.gender}
+                              </span>
+                            </td>
+                            <td className="px-6 py-4 text-sm font-medium text-gray-700">
+                              {order.phone}
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap">
+                              <div className="text-sm font-bold text-gray-900 mb-0.5 flex items-center gap-1.5"><Clock className="w-4 h-4 text-gray-400" /> {order.time}</div>
+                              <div className="text-xs text-gray-500 flex items-center gap-1"><FileText className="w-3 h-3" /> {order.tests.length} dịch vụ</div>
+                            </td>
+                            <td className="px-6 py-4 text-center whitespace-nowrap">
+                              <span className={`px-2.5 py-1 text-xs font-bold rounded-md border inline-block ${statusCfg.color}`}>
+                                {statusCfg.label}
+                              </span>
+                            </td>
+                            <td className="px-6 py-4 text-right whitespace-nowrap">
+                              <button
+                                onClick={() => setViewingOrder(order)}
+                                className="px-4 py-2 bg-white text-blue-600 hover:bg-blue-50 font-bold text-sm rounded-xl transition-all shadow-sm border border-blue-200 inline-flex items-center justify-center gap-1.5 ml-auto min-w-[130px]"
+                              >
+                                <Eye className="w-4 h-4" /> Xem chi tiết
+                              </button>
+                            </td>
+                          </tr>
+                        )
                       }) : (
                         <tr>
                           <td colSpan={9} className="px-6 py-16 text-center text-gray-500 bg-gray-50/50">
@@ -351,7 +351,7 @@ export default function TestOrdersPage() {
                 <div className="p-4 border-t border-gray-100 flex items-center justify-between shrink-0 bg-white rounded-b-2xl">
                   <div className="flex items-center gap-2 text-sm text-gray-600 font-medium">
                     <span>Hiển thị</span>
-                    <select 
+                    <select
                       className="border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50"
                       value={itemsPerPage}
                       onChange={(e) => {
@@ -367,7 +367,7 @@ export default function TestOrdersPage() {
                   </div>
 
                   <div className="flex items-center gap-1.5">
-                    <button 
+                    <button
                       disabled={currentPage === 1}
                       onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
                       className="p-1.5 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
@@ -378,16 +378,15 @@ export default function TestOrdersPage() {
                       <button
                         key={idx}
                         onClick={() => setCurrentPage(idx + 1)}
-                        className={`w-8 h-8 rounded-lg text-sm font-bold flex items-center justify-center transition-colors ${
-                          currentPage === idx + 1 
-                            ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20' 
-                            : 'text-gray-600 hover:bg-gray-100 border border-transparent hover:border-gray-200'
-                        }`}
+                        className={`w-8 h-8 rounded-lg text-sm font-bold flex items-center justify-center transition-colors ${currentPage === idx + 1
+                          ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20'
+                          : 'text-gray-600 hover:bg-gray-100 border border-transparent hover:border-gray-200'
+                          }`}
                       >
                         {idx + 1}
                       </button>
                     ))}
-                    <button 
+                    <button
                       disabled={currentPage === totalPages || totalPages === 0}
                       onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
                       className="p-1.5 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
@@ -419,7 +418,7 @@ export default function TestOrdersPage() {
                     <X size={20} className="text-gray-500" />
                   </button>
                 </div>
-                
+
                 {/* Body */}
                 <div className="p-6 overflow-y-auto flex-1 space-y-8">
                   {/* Info Section */}
@@ -428,13 +427,7 @@ export default function TestOrdersPage() {
                     <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm">
                       <h4 className="text-sm font-bold text-gray-500 uppercase tracking-wider mb-4 border-b pb-2">Thông tin Bệnh nhân</h4>
                       <div className="flex gap-4 items-center mb-4">
-                        {viewingOrder.avatar ? (
-                          <img src={viewingOrder.avatar} alt="Avatar" className="w-12 h-12 rounded-full object-cover shadow-sm ring-2 ring-gray-100" />
-                        ) : (
-                          <div className="w-12 h-12 bg-blue-100 text-blue-700 font-bold rounded-full flex items-center justify-center shadow-sm">
-                            {viewingOrder.patientName.split(' ').slice(-2).map((n: string) => n[0]).join('').toUpperCase()}
-                          </div>
-                        )}
+                        <PatientAvatar fullName={viewingOrder.patientName} size="sm" />
                         <div>
                           <p className="text-lg font-black text-gray-900">{viewingOrder.patientName}</p>
                           <p className="text-sm text-gray-600 font-medium">{viewingOrder.patientProfile?.patientCode}</p>
@@ -448,7 +441,7 @@ export default function TestOrdersPage() {
                         <div className="col-span-2"><span className="text-gray-500">Địa chỉ:</span> <span className="font-bold text-gray-900 ml-1">{viewingOrder.address}</span></div>
                       </div>
                     </div>
-                    
+
                     {/* Order Info */}
                     <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm">
                       <h4 className="text-sm font-bold text-gray-500 uppercase tracking-wider mb-4 border-b pb-2">Thông tin Chỉ định</h4>
@@ -476,7 +469,7 @@ export default function TestOrdersPage() {
                       </div>
                     </div>
                   </div>
-                  
+
                   {/* Medical Details */}
                   <div className="bg-blue-50/50 border border-blue-100 rounded-2xl p-5">
                     <h4 className="text-sm font-bold text-blue-800 uppercase tracking-wider mb-3">Chẩn đoán / Yêu cầu</h4>
@@ -531,7 +524,7 @@ export default function TestOrdersPage() {
           {isCreating && (
             <div className="absolute inset-0 z-50 bg-slate-50 flex flex-col p-6 overflow-y-auto animate-in fade-in slide-in-from-right-8 duration-300">
               <div className="max-w-7xl w-full mx-auto space-y-6 pb-20">
-                
+
                 <div className="flex justify-between items-center mb-2">
                   <div>
                     <h2 className="text-2xl font-black text-gray-900 flex items-center gap-3">
@@ -546,7 +539,7 @@ export default function TestOrdersPage() {
 
                 <div className="bg-white rounded-2xl shadow-sm border border-blue-200 overflow-hidden">
                   <div className="p-8 grid grid-cols-1 lg:grid-cols-2 gap-10">
-                    
+
                     {/* Left Col: Patient & Test Selection */}
                     <div className="space-y-8">
                       {/* Patient Search Section */}
@@ -556,18 +549,17 @@ export default function TestOrdersPage() {
                           <User className="w-5 h-5 text-blue-600" />
                           Thông tin bệnh nhân
                         </h3>
-                        
+
                         {!selectedPatient ? (
                           <div className="space-y-3">
                             <form onSubmit={handleSearchPatient} className="flex gap-2">
                               <div className="relative flex-1">
                                 <Search className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
-                                <input 
-                                  type="text" 
-                                  placeholder="Nhập mã bệnh nhân để tìm kiếm..." 
-                                  className={`w-full pl-10 pr-4 py-2.5 bg-gray-50 border rounded-xl text-base focus:outline-none focus:ring-2 transition-all font-bold text-gray-900 placeholder-gray-500 ${
-                                    searchError ? 'border-red-300 focus:ring-red-500' : 'border-gray-300 focus:ring-blue-500'
-                                  }`}
+                                <input
+                                  type="text"
+                                  placeholder="Nhập mã bệnh nhân để tìm kiếm..."
+                                  className={`w-full pl-10 pr-4 py-2.5 bg-gray-50 border rounded-xl text-base focus:outline-none focus:ring-2 transition-all font-bold text-gray-900 placeholder-gray-500 ${searchError ? 'border-red-300 focus:ring-red-500' : 'border-gray-300 focus:ring-blue-500'
+                                    }`}
                                   value={patientSearch}
                                   onChange={(e) => {
                                     setPatientSearch(e.target.value);
@@ -575,7 +567,7 @@ export default function TestOrdersPage() {
                                   }}
                                 />
                               </div>
-                              <button 
+                              <button
                                 type="submit"
                                 disabled={isSearching}
                                 className="px-4 py-2.5 bg-blue-100 text-blue-700 font-bold rounded-xl hover:bg-blue-200 transition-colors"
@@ -583,7 +575,7 @@ export default function TestOrdersPage() {
                                 {isSearching ? "Đang tìm..." : "Tìm kiếm"}
                               </button>
                             </form>
-                            
+
                             {searchError && (
                               <div className="flex items-center gap-2 text-red-600 bg-red-50 p-3 rounded-xl border border-red-100 text-sm font-medium animate-in fade-in zoom-in-95">
                                 <AlertTriangle className="w-5 h-5 shrink-0" />
@@ -594,14 +586,8 @@ export default function TestOrdersPage() {
                         ) : (
                           <div className="flex items-center gap-5 bg-gray-50/50 p-4 rounded-xl border border-gray-100">
                             {/* Avatar */}
-                            {selectedPatient.avatar ? (
-                              <img src={selectedPatient.avatar} alt="Avatar" className="w-14 h-14 rounded-full object-cover shadow-sm shrink-0 ring-2 ring-white" />
-                            ) : (
-                              <div className="w-14 h-14 bg-blue-100/50 rounded-full flex items-center justify-center text-blue-600 text-xl font-bold shrink-0">
-                                {selectedPatient.fullName.split(' ').slice(-2).map((n: string) => n[0]).join('').toUpperCase()}
-                              </div>
-                            )}
-                            
+                            <PatientAvatar fullName={selectedPatient.fullName} size="sm" className="h-14 w-14 text-lg" />
+
                             {/* Info */}
                             <div className="flex-1">
                               <div className="flex items-center justify-between mb-1.5">
@@ -618,8 +604,8 @@ export default function TestOrdersPage() {
                                 <div className="col-span-2 mt-0.5">Địa chỉ: <span className="font-bold text-gray-900">{selectedPatient.address || 'Chưa cập nhật'}</span></div>
                               </div>
                             </div>
-                            
-                            <button 
+
+                            <button
                               onClick={() => setSelectedPatient(null)}
                               className="text-gray-400 hover:text-red-500 transition-colors self-start p-1"
                               title="Chọn bệnh nhân khác"
@@ -636,12 +622,12 @@ export default function TestOrdersPage() {
                           <label className="block text-base font-bold text-gray-800">Danh mục xét nghiệm <span className="text-red-500">*</span></label>
                           <span className="text-sm font-bold bg-blue-50 text-blue-600 px-3 py-1 rounded-full border border-blue-100">Đã chọn {selectedTests.length}</span>
                         </div>
-                        
+
                         <div className="border border-gray-200 rounded-2xl overflow-hidden bg-gray-50 shadow-inner max-h-[380px] overflow-y-auto">
                           <div className="divide-y divide-gray-200">
                             {AVAILABLE_TESTS.map(test => (
-                              <label 
-                                key={test.id} 
+                              <label
+                                key={test.id}
                                 onClick={(e) => {
                                   e.preventDefault();
                                   handleToggleTest(test.id);
@@ -675,17 +661,16 @@ export default function TestOrdersPage() {
                         <label className="block text-sm font-black text-gray-900 mb-3">Mức độ ưu tiên</label>
                         <div className="grid grid-cols-3 gap-3">
                           {['normal', 'urgent', 'emergency'].map(type => (
-                            <label key={type} className={`border p-3 rounded-xl cursor-pointer text-center font-bold text-sm transition-all shadow-sm ${
-                              priority === type 
-                                ? (type === 'normal' ? 'border-blue-500 bg-blue-50 text-blue-800 ring-2 ring-blue-500/30' : 
-                                  type === 'urgent' ? 'border-amber-500 bg-amber-50 text-amber-800 ring-2 ring-amber-500/30' : 
+                            <label key={type} className={`border p-3 rounded-xl cursor-pointer text-center font-bold text-sm transition-all shadow-sm ${priority === type
+                              ? (type === 'normal' ? 'border-blue-500 bg-blue-50 text-blue-800 ring-2 ring-blue-500/30' :
+                                type === 'urgent' ? 'border-amber-500 bg-amber-50 text-amber-800 ring-2 ring-amber-500/30' :
                                   'border-red-500 bg-red-50 text-red-800 ring-2 ring-red-500/30')
-                                : 'border-gray-300 bg-white text-gray-700 hover:border-gray-400 hover:bg-gray-50'
-                            }`}>
-                              <input 
-                                type="radio" 
-                                name="priority" 
-                                className="hidden" 
+                              : 'border-gray-300 bg-white text-gray-700 hover:border-gray-400 hover:bg-gray-50'
+                              }`}>
+                              <input
+                                type="radio"
+                                name="priority"
+                                className="hidden"
                                 checked={priority === type}
                                 onChange={() => setPriority(type)}
                               />
@@ -697,8 +682,8 @@ export default function TestOrdersPage() {
 
                       <div>
                         <label className="block text-sm font-black text-gray-900 mb-2">Chẩn đoán sơ bộ / Yêu cầu lâm sàng <span className="text-red-500">*</span></label>
-                        <textarea 
-                          rows={3} 
+                        <textarea
+                          rows={3}
                           className="w-full p-4 bg-white border border-gray-300 rounded-xl text-base font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all resize-none shadow-sm text-gray-900 placeholder-gray-500"
                           placeholder="VD: Bệnh nhân sốt cao 3 ngày, nghi ngờ sốt xuất huyết..."
                           value={reason}
@@ -708,15 +693,15 @@ export default function TestOrdersPage() {
 
                       <div>
                         <label className="block text-sm font-black text-gray-900 mb-2">Ghi chú cho bộ phận Xét nghiệm (Tùy chọn)</label>
-                        <textarea 
-                          rows={2} 
+                        <textarea
+                          rows={2}
                           className="w-full p-4 bg-white border border-gray-300 rounded-xl text-base font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all resize-none shadow-sm text-gray-900 placeholder-gray-500"
                           placeholder="VD: Chú ý lấy ven khó..."
                           value={instructions}
                           onChange={(e) => setInstructions(e.target.value)}
                         />
                       </div>
-                      
+
                       {/* HÓA ĐƠN SUMMARY */}
                       <div className="bg-white border border-blue-100 rounded-xl p-5 mt-4 shadow-sm relative overflow-hidden">
                         <div className="absolute top-0 right-0 w-24 h-24 bg-blue-50 rounded-bl-full -z-0"></div>
@@ -752,13 +737,13 @@ export default function TestOrdersPage() {
                       </div>
 
                       <div className="pt-2 flex gap-4">
-                        <button 
+                        <button
                           onClick={() => handleSaveOrder('draft')}
                           className="flex-1 py-3.5 border border-gray-300 bg-white text-gray-700 font-bold rounded-xl hover:bg-gray-50 transition-colors shadow-sm"
                         >
                           Lưu nháp
                         </button>
-                        <button 
+                        <button
                           onClick={() => handleSaveOrder('ordered')}
                           className="flex-[2] py-3.5 bg-blue-600 hover:bg-blue-700 shadow-lg shadow-blue-500/30 text-white font-bold rounded-xl transition-all flex items-center justify-center gap-2 hover:-translate-y-0.5 active:translate-y-0"
                         >

@@ -11,6 +11,8 @@ import {
   AlertCircle,
   CalendarCheck,
   CreditCard,
+  TestTube,
+  Pill,
   X,
 } from 'lucide-react';
 import {
@@ -78,11 +80,18 @@ export default function NotificationBell() {
     window.addEventListener(NOTIFICATIONS_OPEN_EVENT, handleOpen);
     window.addEventListener('focus', handleRefresh);
 
+    const pollInterval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchNotifications(false);
+      }
+    }, 20000);
+
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
       window.removeEventListener(NOTIFICATIONS_REFRESH_EVENT, handleRefresh);
       window.removeEventListener(NOTIFICATIONS_OPEN_EVENT, handleOpen);
       window.removeEventListener('focus', handleRefresh);
+      window.clearInterval(pollInterval);
     };
   }, [fetchNotifications]);
 
@@ -125,6 +134,11 @@ export default function NotificationBell() {
     switch (type) {
       case 'APPOINTMENT':
         return <CalendarCheck size={18} className="text-blue-600" />;
+      case 'LAB':
+      case 'TEST':
+        return <TestTube size={18} className="text-teal-600" />;
+      case 'PRESCRIPTION':
+        return <Pill size={18} className="text-purple-600" />;
       case 'PAYMENT':
         return <CreditCard size={18} className="text-emerald-600" />;
       case 'WARNING':
@@ -157,7 +171,7 @@ export default function NotificationBell() {
 
       {/* Bảng danh sách thông báo */}
       {isOpen && (
-        <div className="absolute right-0 mt-3 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-gray-100 z-50 overflow-hidden origin-top-right animate-in fade-in zoom-in duration-200">
+        <div className="absolute right-0 mt-3 w-80 sm:w-96 max-w-[calc(100vw-2rem)] bg-white rounded-2xl shadow-2xl border border-gray-100 z-50 overflow-hidden origin-top-right animate-in fade-in zoom-in duration-200">
           <div className="bg-gray-50 border-b border-gray-100 px-4 py-3 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <h3 className="font-bold text-gray-800">Thông báo</h3>
