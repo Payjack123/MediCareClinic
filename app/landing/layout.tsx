@@ -1,5 +1,5 @@
 import React from 'react';
-import MiniAIChatbot from './components/MiniAIChatbot';
+import ReceptionistChatWidget from './components/ReceptionistChatWidget';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,7 +11,7 @@ export default function LandingLayout({
   return (
     <>
       {children}
-      <MiniAIChatbot />
+      <ReceptionistChatWidget />
     </>
   );
 }

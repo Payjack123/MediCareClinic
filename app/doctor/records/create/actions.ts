@@ -3,6 +3,7 @@
 import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
 import { createNotification } from '@/app/actions/notifications';
+import { completeExaminationByAppointmentOrPatient } from '@/lib/examination-completion';
 
 export async function getInitialCreateData(patientId: number) {
   try {
@@ -177,14 +178,13 @@ export async function createDoctorMedicalRecord(data: any) {
       }
     });
 
-    // 3. Cập nhật trạng thái Appointment
+    // 3. Cập nhật trạng thái Appointment sang HOÀN THÀNH, chốt hóa đơn & báo Lễ tân
     if (appointmentId) {
-      await prisma.appointment.update({
-        where: { id: appointmentId },
-        data: { 
-          status: 'HOÀN THÀNH',
-          reason: reason
-        }
+      await completeExaminationByAppointmentOrPatient({
+        appointmentId,
+        patientId,
+        doctorId,
+        reason,
       });
     }
 

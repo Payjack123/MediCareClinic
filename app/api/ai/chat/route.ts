@@ -315,7 +315,8 @@ export async function POST(req: Request) {
               {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(geminiPayload)
+                body: JSON.stringify(geminiPayload),
+                signal: AbortSignal.timeout(15000),
               }
             );
 

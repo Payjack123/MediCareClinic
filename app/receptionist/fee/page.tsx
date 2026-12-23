@@ -1,86 +1,101 @@
 'use client';
 
-import React, { useState } from 'react';
-import { 
-  Search, User, Phone, CreditCard, Banknote, QrCode, ShieldPlus, 
-  Receipt, CheckCircle2, Printer, AlertCircle, FileText, ArrowRight,
-  Wallet
+import React, { useState, useEffect, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import {
+  Search, CheckCircle2, AlertCircle, ArrowRight,
+  Wallet, Clock, AlertTriangle, RefreshCw, Loader2
 } from 'lucide-react';
-import { searchInvoice, payInvoice } from './actions';
+import { getUnpaidInvoices, searchInvoice } from './actions';
+import PatientAvatar from '@/components/PatientAvatar';
 
-export default function FeePage() {
-  const [searchQuery, setSearchQuery] = useState('');
+function FeeListContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const initialQuery = searchParams.get('q') || '';
+
+  const [searchQuery, setSearchQuery] = useState(initialQuery);
   const [isSearching, setIsSearching] = useState(false);
-  const [patientFound, setPatientFound] = useState(false);
-  const [invoiceData, setInvoiceData] = useState<any>(null);
   const [errorMessage, setErrorMessage] = useState('');
-  
-  const [paymentMethod, setPaymentMethod] = useState<string>('cash');
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [paymentSuccess, setPaymentSuccess] = useState(false);
-  const [successInvoiceCode, setSuccessInvoiceCode] = useState('');
+
+  const [unpaidInvoices, setUnpaidInvoices] = useState<any[]>([]);
+  const [isLoadingList, setIsLoadingList] = useState(true);
+  const [statusTab, setStatusTab] = useState<'ALL' | 'PENDING' | 'OVERDUE'>('ALL');
+
+  const loadUnpaidInvoices = async () => {
+    setIsLoadingList(true);
+    try {
+      const res = await getUnpaidInvoices();
+      if (res.success && res.data) {
+        setUnpaidInvoices(res.data);
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setIsLoadingList(false);
+    }
+  };
+
+  useEffect(() => {
+    loadUnpaidInvoices();
+  }, []);
+
+  const handleOpenFeeDetail = (invoiceCode: string) => {
+    router.push(`/receptionist/fee/${encodeURIComponent(invoiceCode)}`);
+  };
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!searchQuery.trim()) return;
-    
+    if (!searchQuery.trim()) {
+      setErrorMessage('');
+      return;
+    }
+
     setIsSearching(true);
     setErrorMessage('');
-    
+
     try {
       const res = await searchInvoice(searchQuery);
       if (res.success && res.data) {
-        setInvoiceData(res.data);
-        setPatientFound(true);
-        setPaymentSuccess(false);
+        handleOpenFeeDetail(res.data.invoiceCode);
       } else {
-        setErrorMessage(res.message || 'Không tìm thấy hóa đơn');
-        setPatientFound(false);
-        setInvoiceData(null);
+        setErrorMessage(res.message || 'Không tìm thấy hóa đơn chưa thanh toán phù hợp.');
       }
-    } catch (err) {
+    } catch {
       setErrorMessage('Có lỗi xảy ra. Vui lòng thử lại.');
-      setPatientFound(false);
     } finally {
       setIsSearching(false);
     }
   };
 
-  const handlePayment = async () => {
-    if (!invoiceData) return;
-    
-    setIsProcessing(true);
-    setErrorMessage('');
-    
-    try {
-      const res = await payInvoice(invoiceData.id, paymentMethod);
-      if (res.success) {
-        setPaymentSuccess(true);
-        setSuccessInvoiceCode(res.invoiceCode || '');
-      } else {
-        setErrorMessage(res.message || 'Thanh toán thất bại');
-      }
-    } catch (err) {
-      setErrorMessage('Có lỗi xảy ra khi thanh toán.');
-    } finally {
-      setIsProcessing(false);
-    }
-  };
+  const overdueCount = unpaidInvoices.filter((inv) => inv.isOverdue).length;
+  const pendingCount = unpaidInvoices.length - overdueCount;
 
-  const resetForm = () => {
-    setSearchQuery('');
-    setPatientFound(false);
-    setPaymentSuccess(false);
-    setInvoiceData(null);
-    setErrorMessage('');
-  };
+  const filteredUnpaidInvoices = unpaidInvoices.filter((inv) => {
+    const matchesTab =
+      statusTab === 'ALL' ||
+      (statusTab === 'OVERDUE' && inv.isOverdue) ||
+      (statusTab === 'PENDING' && !inv.isOverdue);
+
+    const q = searchQuery.trim().toLowerCase();
+    const matchesQuery =
+      !q ||
+      inv.invoiceCode.toLowerCase().includes(q) ||
+      inv.patient.name.toLowerCase().includes(q) ||
+      inv.patient.id.toLowerCase().includes(q) ||
+      inv.patient.phone.toLowerCase().includes(q);
+
+    return matchesTab && matchesQuery;
+  });
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
       <div className="flex justify-between items-center">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Thu Phí Bệnh Nhân</h1>
-          <p className="text-gray-500 mt-1">Xác nhận thanh toán và in biên lai cho bệnh nhân</p>
+          <p className="text-gray-500 mt-1">
+            Danh sách bệnh nhân chưa thanh toán hoặc quá hạn — chọn một bệnh nhân để tiến hành thu phí
+          </p>
         </div>
       </div>
 
@@ -95,15 +110,18 @@ export default function FeePage() {
               <input
                 type="text"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  if (errorMessage) setErrorMessage('');
+                }}
                 className="block w-full pl-12 pr-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-gray-50 transition-all text-gray-900"
-                placeholder="Nhập mã bệnh nhân, số điện thoại hoặc mã hóa đơn..."
+                placeholder="Tìm nhanh theo tên, mã bệnh nhân, SĐT hoặc mã hóa đơn..."
               />
             </div>
             <button
               type="submit"
               disabled={isSearching || !searchQuery.trim()}
-              className="px-8 py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white font-medium rounded-xl transition-colors flex items-center gap-2"
+              className="px-8 py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white font-medium rounded-xl transition-colors flex items-center gap-2 cursor-pointer"
             >
               {isSearching ? (
                 <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
@@ -120,225 +138,164 @@ export default function FeePage() {
         </form>
       </div>
 
-      {patientFound && invoiceData && !paymentSuccess && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-          
-          {/* Left Column: Patient & Invoice Details */}
-          <div className="lg:col-span-2 space-y-6">
-            
-            {/* Patient Info */}
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-              <div className="border-b border-gray-100 px-6 py-4 bg-gray-50/50">
-                <h3 className="font-bold text-gray-800 flex items-center gap-2">
-                  <User className="text-blue-600 h-5 w-5" />
-                  Thông Tin Bệnh Nhân
-                </h3>
-              </div>
-              <div className="p-6 flex flex-wrap gap-x-12 gap-y-4">
-                <div>
-                  <p className="text-sm text-gray-500 mb-1">Họ và tên</p>
-                  <p className="font-semibold text-gray-900 text-lg">{invoiceData.patient.name}</p>
-                </div>
-                <div>
-                  <p className="text-sm text-gray-500 mb-1">Mã bệnh nhân</p>
-                  <div className="flex items-center gap-1.5">
-                    <FileText className="h-4 w-4 text-gray-400" />
-                    <p className="font-medium text-gray-900">{invoiceData.patient.id}</p>
-                  </div>
-                </div>
-                <div>
-                  <p className="text-sm text-gray-500 mb-1">Số điện thoại</p>
-                  <div className="flex items-center gap-1.5">
-                    <Phone className="h-4 w-4 text-gray-400" />
-                    <p className="font-medium text-gray-900">{invoiceData.patient.phone}</p>
-                  </div>
-                </div>
-                {invoiceData.patient.insurance && (
-                  <div>
-                    <p className="text-sm text-gray-500 mb-1">Mã BHYT</p>
-                    <div className="flex items-center gap-1.5">
-                      <ShieldPlus className="h-4 w-4 text-green-500" />
-                      <p className="font-medium text-green-700">{invoiceData.patient.bhytCode}</p>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Invoice Details */}
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-              <div className="border-b border-gray-100 px-6 py-4 bg-gray-50/50 flex justify-between items-center">
-                <h3 className="font-bold text-gray-800 flex items-center gap-2">
-                  <Receipt className="text-blue-600 h-5 w-5" />
-                  Chi Tiết Hóa Đơn
-                </h3>
-                <span className="text-sm font-medium bg-blue-100 text-blue-700 px-2.5 py-1 rounded-md">
-                  #{invoiceData.invoiceCode}
-                </span>
-              </div>
-              <div className="p-0">
-                <table className="w-full">
-                  <thead className="bg-gray-50/50 text-xs uppercase text-gray-500">
-                    <tr>
-                      <th className="px-6 py-3 text-left font-medium">Khoản thu</th>
-                      <th className="px-6 py-3 text-center font-medium">Số lượng</th>
-                      <th className="px-6 py-3 text-right font-medium">Thành tiền</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {invoiceData.items.map((item: any) => (
-                      <tr key={item.id} className="hover:bg-gray-50/50 transition-colors">
-                        <td className="px-6 py-4 text-gray-800">{item.name}</td>
-                        <td className="px-6 py-4 text-center text-gray-600">{item.quantity}</td>
-                        <td className="px-6 py-4 text-right font-medium text-gray-900">
-                          {item.total.toLocaleString('vi-VN')} đ
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-            
-            {/* Payment Method Selection */}
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-              <div className="border-b border-gray-100 px-6 py-4 bg-gray-50/50">
-                <h3 className="font-bold text-gray-800 flex items-center gap-2">
-                  <Wallet className="text-blue-600 h-5 w-5" />
-                  Phương Thức Thanh Toán
-                </h3>
-              </div>
-              <div className="p-6 grid grid-cols-2 sm:grid-cols-4 gap-4">
-                <button
-                  onClick={() => setPaymentMethod('cash')}
-                  className={`flex flex-col items-center justify-center p-4 rounded-xl border-2 transition-all ${
-                    paymentMethod === 'cash' 
-                      ? 'border-blue-600 bg-blue-50 text-blue-700' 
-                      : 'border-gray-100 hover:border-gray-200 text-gray-600 hover:bg-gray-50'
-                  }`}
-                >
-                  <Banknote className="h-8 w-8 mb-2" />
-                  <span className="font-medium text-sm">Tiền mặt</span>
-                </button>
-                <button
-                  onClick={() => setPaymentMethod('transfer')}
-                  className={`flex flex-col items-center justify-center p-4 rounded-xl border-2 transition-all ${
-                    paymentMethod === 'transfer' 
-                      ? 'border-blue-600 bg-blue-50 text-blue-700' 
-                      : 'border-gray-100 hover:border-gray-200 text-gray-600 hover:bg-gray-50'
-                  }`}
-                >
-                  <ArrowRight className="h-8 w-8 mb-2" />
-                  <span className="font-medium text-sm">Chuyển khoản</span>
-                </button>
-                <button
-                  onClick={() => setPaymentMethod('qr')}
-                  className={`flex flex-col items-center justify-center p-4 rounded-xl border-2 transition-all ${
-                    paymentMethod === 'qr' 
-                      ? 'border-blue-600 bg-blue-50 text-blue-700' 
-                      : 'border-gray-100 hover:border-gray-200 text-gray-600 hover:bg-gray-50'
-                  }`}
-                >
-                  <QrCode className="h-8 w-8 mb-2" />
-                  <span className="font-medium text-sm">Quét QR</span>
-                </button>
-                <button
-                  onClick={() => setPaymentMethod('card')}
-                  className={`flex flex-col items-center justify-center p-4 rounded-xl border-2 transition-all ${
-                    paymentMethod === 'card' 
-                      ? 'border-blue-600 bg-blue-50 text-blue-700' 
-                      : 'border-gray-100 hover:border-gray-200 text-gray-600 hover:bg-gray-50'
-                  }`}
-                >
-                  <CreditCard className="h-8 w-8 mb-2" />
-                  <span className="font-medium text-sm">Thẻ POS</span>
-                </button>
-              </div>
-            </div>
-
+      {/* Unpaid & Overdue Patients Table */}
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+        <div className="px-6 py-4 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gray-50/40">
+          <div>
+            <h2 className="font-bold text-gray-900 flex items-center gap-2">
+              <Wallet className="h-5 w-5 text-blue-600" />
+              Danh sách bệnh nhân chưa thanh toán / quá hạn
+            </h2>
+            <p className="text-xs text-gray-500 mt-0.5">
+              Bấm vào một bệnh nhân để mở trang chi tiết thu phí và xác nhận thanh toán
+            </p>
           </div>
-
-          {/* Right Column: Total & Actions */}
-          <div className="space-y-6">
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden sticky top-28">
-              <div className="border-b border-gray-100 px-6 py-4 bg-gray-50/50">
-                <h3 className="font-bold text-gray-800">Tổng Thanh Toán</h3>
-              </div>
-              <div className="p-6 space-y-4">
-                <div className="flex justify-between items-center text-gray-600">
-                  <span>Tổng tiền dịch vụ:</span>
-                  <span className="font-medium text-gray-900">{invoiceData.totalAmount.toLocaleString('vi-VN')} đ</span>
-                </div>
-                
-                {invoiceData.insuranceAmount > 0 && (
-                  <div className="flex justify-between items-center text-green-600">
-                    <span className="flex items-center gap-1.5">
-                      <ShieldPlus className="h-4 w-4" />
-                      BHYT chi trả:
-                    </span>
-                    <span className="font-medium">- {invoiceData.insuranceAmount.toLocaleString('vi-VN')} đ</span>
-                  </div>
-                )}
-                
-                <div className="pt-4 border-t border-gray-200 border-dashed">
-                  <div className="flex justify-between items-end">
-                    <span className="text-gray-900 font-medium">Khách phải trả:</span>
-                    <span className="text-2xl font-bold text-blue-600">
-                      {invoiceData.finalAmount.toLocaleString('vi-VN')} đ
-                    </span>
-                  </div>
-                </div>
-
-                <div className="pt-6">
-                  <button
-                    onClick={handlePayment}
-                    disabled={isProcessing}
-                    className="w-full py-4 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white rounded-xl font-bold text-lg shadow-lg shadow-blue-200 transition-all flex items-center justify-center gap-2"
-                  >
-                    {isProcessing ? (
-                      <>
-                        <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-                        Đang xử lý...
-                      </>
-                    ) : (
-                      'Xác Nhận Đã Thu Tiền'
-                    )}
-                  </button>
-                  <p className="text-center text-xs text-gray-400 mt-3">
-                    Lưu ý: Chỉ xác nhận sau khi đã nhận đủ tiền từ bệnh nhân.
-                  </p>
-                </div>
-              </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center bg-gray-100 p-1 rounded-xl text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setStatusTab('ALL')}
+                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                  statusTab === 'ALL' ? 'bg-white text-blue-600 shadow-xs' : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                Tất cả ({unpaidInvoices.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setStatusTab('PENDING')}
+                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                  statusTab === 'PENDING' ? 'bg-white text-amber-600 shadow-xs' : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                Chờ thanh toán ({pendingCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setStatusTab('OVERDUE')}
+                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                  statusTab === 'OVERDUE' ? 'bg-white text-red-600 shadow-xs' : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                Quá hạn ({overdueCount})
+              </button>
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* Payment Success State */}
-      {paymentSuccess && (
-        <div className="bg-white rounded-2xl shadow-sm border border-green-100 p-8 text-center animate-in zoom-in-95 duration-500">
-          <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
-            <CheckCircle2 className="h-10 w-10 text-green-600" />
-          </div>
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">Thanh Toán Thành Công!</h2>
-          <p className="text-gray-500 mb-6">
-            Hóa đơn <span className="font-semibold text-gray-900">#{successInvoiceCode}</span> của bệnh nhân <span className="font-semibold text-gray-900">{invoiceData?.patient?.name}</span> đã được ghi nhận thanh toán.
-          </p>
-          
-          <div className="flex justify-center gap-4">
-            <button className="px-6 py-2.5 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 font-medium rounded-xl transition-colors flex items-center gap-2">
-              <Printer className="h-5 w-5 text-gray-500" />
-              In biên lai
-            </button>
-            <button 
-              onClick={resetForm}
-              className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl transition-colors"
+            <button
+              type="button"
+              onClick={loadUnpaidInvoices}
+              disabled={isLoadingList}
+              className="p-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-600 transition cursor-pointer disabled:opacity-50"
+              title="Làm mới danh sách"
             >
-              Thu phí bệnh nhân tiếp theo
+              <RefreshCw className={`h-4 w-4 ${isLoadingList ? 'animate-spin text-blue-600' : ''}`} />
             </button>
           </div>
         </div>
-      )}
+
+        <div className="overflow-x-auto">
+          {isLoadingList ? (
+            <div className="py-16 flex items-center justify-center gap-2 text-sm text-gray-500">
+              <Loader2 className="h-5 w-5 animate-spin text-blue-600" />
+              Đang tải danh sách chờ thu phí...
+            </div>
+          ) : filteredUnpaidInvoices.length === 0 ? (
+            <div className="py-16 text-center text-sm text-gray-500">
+              <CheckCircle2 className="h-10 w-10 text-emerald-400 mx-auto mb-2" />
+              Hiện không có hóa đơn chưa thanh toán hoặc quá hạn nào phù hợp.
+            </div>
+          ) : (
+            <table className="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr className="bg-gray-50/80 border-b border-gray-100 text-xs uppercase text-gray-500 font-semibold">
+                  <th className="px-6 py-3.5 whitespace-nowrap">Mã HĐ</th>
+                  <th className="px-6 py-3.5 whitespace-nowrap">Bệnh nhân</th>
+                  <th className="px-6 py-3.5 whitespace-nowrap">Ngày khám</th>
+                  <th className="px-6 py-3.5 whitespace-nowrap text-center">Trạng thái</th>
+                  <th className="px-6 py-3.5 whitespace-nowrap text-right">Khách phải trả</th>
+                  <th className="px-6 py-3.5 whitespace-nowrap text-right">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {filteredUnpaidInvoices.map((inv) => (
+                  <tr
+                    key={inv.id}
+                    onClick={() => handleOpenFeeDetail(inv.invoiceCode)}
+                    className="hover:bg-blue-50/50 cursor-pointer transition-colors group"
+                  >
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className="font-bold text-blue-600 group-hover:underline">
+                        #{inv.invoiceCode}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="flex items-center gap-3">
+                        <PatientAvatar fullName={inv.patient.name} size="xs" />
+                        <div>
+                          <div className="font-semibold text-gray-900">{inv.patient.name}</div>
+                          <div className="text-xs text-gray-500">
+                            {inv.patient.id} • {inv.patient.phone}
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-gray-600">
+                      <div>{inv.date}</div>
+                      <div className="text-xs text-gray-400">{inv.specialty}</div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-center">
+                      {inv.isOverdue ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-700 border border-red-200">
+                          <AlertTriangle className="h-3 w-3" /> Quá hạn
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                          <Clock className="h-3 w-3" /> Chờ thanh toán
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-right">
+                      <div className="font-bold text-blue-600">
+                        {inv.finalAmount.toLocaleString('vi-VN')} đ
+                      </div>
+                      {inv.insuranceAmount > 0 && (
+                        <div className="text-[11px] text-green-600">
+                          BHYT: -{inv.insuranceAmount.toLocaleString('vi-VN')} đ
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-right">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleOpenFeeDetail(inv.invoiceCode);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-600 hover:text-white transition cursor-pointer"
+                      >
+                        Thu phí <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
     </div>
+  );
+}
+
+export default function FeePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex h-64 items-center justify-center">
+          <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
+        </div>
+      }
+    >
+      <FeeListContent />
+    </Suspense>
   );
 }

@@ -8,6 +8,7 @@ import {
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import dayjs from "dayjs";
+import PatientAvatar from '@/components/PatientAvatar';
 import { getAppointments, updateAppointmentStatus } from './actions';
 
 export default function AppointmentsPage() {
@@ -191,7 +192,7 @@ export default function AppointmentsPage() {
                     
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
-                        <img src={`https://ui-avatars.com/api/?name=${encodeURIComponent(apt.patientName)}&background=eff6ff&color=2563eb`} className="w-9 h-9 rounded-full" alt="avatar" />
+                        <PatientAvatar fullName={apt.patientName} size="base" />
                         <div>
                           <div className="font-bold text-gray-900 text-sm">{apt.patientName}</div>
                           <div className="text-[11px] text-gray-500 flex items-center gap-1 mt-0.5"><Phone size={10}/> {apt.phone}</div>

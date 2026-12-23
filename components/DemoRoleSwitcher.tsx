@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { demoLogin, UserRole } from '@/app/(auth)/actions/auth';
 import { performLogout } from '@/lib/auth-client';
-import { getDashboardPath } from '@/lib/auth-navigation';
+import { getPostLoginPath } from '@/lib/auth-navigation';
 
 const SHOW_DEMO_SWITCHER =
   process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN === 'true' ||
@@ -245,7 +245,7 @@ export default function DemoRoleSwitcher() {
       if (res.success) {
         setIsOpen(false);
         // Điều hướng cứng để Middleware và toàn bộ layout nạp lại cookie phiên mới của vai trò vừa chọn
-        window.location.href = getDashboardPath(res.role);
+        window.location.href = getPostLoginPath(res.role);
       } else {
         setError(res.message || 'Không thể đăng nhập nhanh chế độ Demo.');
         setLoadingRole(null);

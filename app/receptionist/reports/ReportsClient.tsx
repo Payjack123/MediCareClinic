@@ -9,6 +9,8 @@ import {
   Sparkles, ArrowUpRight, BarChart3, AlertTriangle, Layers, Award
 } from 'lucide-react';
 import dayjs from 'dayjs';
+import DoctorAvatar from '@/components/DoctorAvatar';
+import PatientAvatar from '@/components/PatientAvatar';
 import { getReceptionistReportData, seedTodayDemoData, ReportFilterParams } from './actions';
 
 interface ReportsClientProps {
@@ -708,10 +710,8 @@ export default function ReportsClient({ initialData, initialOptions }: ReportsCl
               {(data?.doctorWorkload || []).length > 0 ? (
                 data.doctorWorkload.map((doc: any, idx: number) => (
                   <tr key={idx} className="hover:bg-gray-50/50 transition">
-                    <td className="py-3 px-4 font-bold text-gray-900 flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-[11px] font-black shrink-0">
-                        {doc.name.charAt(0)}
-                      </div>
+                    <td className="py-3 px-4 font-bold text-gray-900 flex items-center gap-2.5">
+                      <DoctorAvatar fullName={doc.name} avatar={doc.avatar} size="xs" />
                       {doc.name}
                     </td>
                     <td className="py-3 px-4 text-gray-600 font-medium">{doc.specialty}</td>
@@ -833,9 +833,14 @@ export default function ReportsClient({ initialData, initialOptions }: ReportsCl
                         {inv.invoiceCode}
                       </td>
                       <td className="py-3 px-4">
-                        <div className="font-bold text-gray-900">{inv.patientName}</div>
-                        <div className="text-[11px] text-gray-400 flex items-center gap-1">
-                          <span>{inv.patientCode}</span> • <span>{inv.phone}</span>
+                        <div className="flex items-center gap-2.5">
+                          <PatientAvatar fullName={inv.patientName} size="xs" />
+                          <div>
+                            <div className="font-bold text-gray-900">{inv.patientName}</div>
+                            <div className="text-[11px] text-gray-400 flex items-center gap-1">
+                              <span>{inv.patientCode}</span> • <span>{inv.phone}</span>
+                            </div>
+                          </div>
                         </div>
                       </td>
                       <td className="py-3 px-4">
@@ -913,9 +918,14 @@ export default function ReportsClient({ initialData, initialOptions }: ReportsCl
                         {apt.code}
                       </td>
                       <td className="py-3 px-4">
-                        <div className="font-bold text-gray-900">{apt.patientName}</div>
-                        <div className="text-[11px] text-gray-400 flex items-center gap-1">
-                          <span>{apt.patientCode}</span> • <span>{apt.phone}</span>
+                        <div className="flex items-center gap-2.5">
+                          <PatientAvatar fullName={apt.patientName} size="xs" />
+                          <div>
+                            <div className="font-bold text-gray-900">{apt.patientName}</div>
+                            <div className="text-[11px] text-gray-400 flex items-center gap-1">
+                              <span>{apt.patientCode}</span> • <span>{apt.phone}</span>
+                            </div>
+                          </div>
                         </div>
                       </td>
                       <td className="py-3 px-4">

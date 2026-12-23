@@ -4,7 +4,7 @@ import prisma from '@/lib/prisma';
 import { createNotification } from '@/app/actions/notifications';
 import { syncPatientInvoices } from '@/lib/billing';
 
-export async function searchAppointment(query: string, searchType?: string) {
+export async function searchAppointment(query: string, searchType?: string, appointmentId?: number) {
   try {
     const todayDate = new Date();
     const todayStr = `${String(todayDate.getDate()).padStart(2, '0')}/${String(todayDate.getMonth() + 1).padStart(2, '0')}/${todayDate.getFullYear()}`;
@@ -12,8 +12,9 @@ export async function searchAppointment(query: string, searchType?: string) {
     const cleanQuery = query.trim();
     let whereClause: any = {};
 
-    // Auto-detect query type if searchType is not explicitly provided
-    if (cleanQuery.startsWith('LH')) {
+    if (appointmentId && Number.isSafeInteger(appointmentId) && appointmentId > 0) {
+      whereClause = { id: appointmentId };
+    } else if (cleanQuery.startsWith('LH')) {
       whereClause = { appointmentCode: cleanQuery };
     } else if (cleanQuery.startsWith('BN')) {
       whereClause = {

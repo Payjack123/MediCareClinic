@@ -1,6 +1,8 @@
 'use server';
 
 import prisma from '@/lib/prisma';
+import { cookies } from 'next/headers';
+import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/session';
 
 export async function getDashboardData() {
   try {
@@ -34,10 +36,12 @@ export async function getDashboardData() {
     const totalAppointments = todayAppointments.length;
     
     const checkedInCount = todayAppointments.filter(
-      (a) => a.status === 'ĐÃ XÁC NHẬN' || a.status === 'ĐANG KHÁM' || a.status === 'HOÀN THÀNH'
+      (a) => a.status === 'ĐÃ XÁC NHẬN' || a.status === 'ĐÃ CẤP SỐ' || a.status === 'ĐANG KHÁM' || a.status === 'HOÀN THÀNH'
     ).length;
     
-    const waitingCount = todayAppointments.filter((a) => a.status === 'ĐÃ XÁC NHẬN').length;
+    const waitingCount = todayAppointments.filter(
+      (a) => a.status === 'ĐÃ XÁC NHẬN' || a.status === 'ĐÃ CẤP SỐ'
+    ).length;
     const examiningCount = todayAppointments.filter((a) => a.status === 'ĐANG KHÁM').length;
     const completedCount = todayAppointments.filter((a) => a.status === 'HOÀN THÀNH').length;
     const pendingCheckInCount = todayAppointments.filter((a) => a.status === 'CHỜ XÁC NHẬN').length;
@@ -45,15 +49,15 @@ export async function getDashboardData() {
 
     // 2. Current Queue (Exclude Completed and Cancelled)
     const currentQueue = todayAppointments.filter(
-      (a) => a.status === 'ĐÃ XÁC NHẬN' || a.status === 'ĐANG KHÁM' || a.status === 'CHỜ XÁC NHẬN'
+      (a) => a.status === 'ĐÃ XÁC NHẬN' || a.status === 'ĐÃ CẤP SỐ' || a.status === 'ĐANG KHÁM' || a.status === 'CHỜ XÁC NHẬN'
     );
 
     // 3. Active Rooms
-    // Group doctors and rooms that have active appointments ('ĐANG KHÁM' or 'ĐÃ XÁC NHẬN')
+    // Group doctors and rooms that have active appointments ('ĐANG KHÁM', 'ĐÃ CẤP SỐ', or 'ĐÃ XÁC NHẬN')
     const activeRoomsMap = new Map();
     
     todayAppointments.forEach(app => {
-      if (app.status === 'ĐANG KHÁM' || app.status === 'ĐÃ XÁC NHẬN') {
+      if (app.status === 'ĐANG KHÁM' || app.status === 'ĐÃ CẤP SỐ' || app.status === 'ĐÃ XÁC NHẬN') {
         const roomKey = app.room || 'Chưa xếp phòng';
         if (!activeRoomsMap.has(roomKey)) {
           activeRoomsMap.set(roomKey, {
@@ -72,13 +76,45 @@ export async function getDashboardData() {
             patientCode: app.patient.patientProfile?.patientCode,
             time: app.bookingTime
           };
-        } else if (app.status === 'ĐÃ XÁC NHẬN') {
+        } else if (app.status === 'ĐÃ XÁC NHẬN' || app.status === 'ĐÃ CẤP SỐ') {
           roomData.waitingCount += 1;
         }
       }
     });
 
     const activeRooms = Array.from(activeRoomsMap.values());
+
+    // 4. Lấy các thông báo gần nhất của lễ tân hiện tại (thanh toán viện phí, bác sĩ hoàn tất khám...)
+    const cookieStore = await cookies();
+    const signedToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+    const session = await verifySessionToken(signedToken);
+    const userIdFromCookie = cookieStore.get('user_id')?.value;
+    let receptionistUserId = session?.uid || (userIdFromCookie ? parseInt(userIdFromCookie, 10) : null);
+
+    if (!receptionistUserId || Number.isNaN(receptionistUserId)) {
+      const fallbackRec = await prisma.user.findFirst({
+        where: { role: 'RECEPTIONIST', status: 'Hoạt động' },
+        select: { id: true },
+      });
+      receptionistUserId = fallbackRec?.id ?? null;
+    }
+
+    const recentNotifications = receptionistUserId
+      ? await prisma.notification.findMany({
+          where: { userId: receptionistUserId },
+          orderBy: { createdAt: 'desc' },
+          take: 6,
+          select: {
+            id: true,
+            title: true,
+            message: true,
+            type: true,
+            link: true,
+            isRead: true,
+            createdAt: true,
+          },
+        })
+      : [];
 
     return {
       success: true,
@@ -95,6 +131,7 @@ export async function getDashboardData() {
         appointments: todayAppointments,
         queue: currentQueue,
         activeRooms: activeRooms,
+        notifications: recentNotifications,
         currentDate: today
       }
     };

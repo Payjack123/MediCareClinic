@@ -12,6 +12,7 @@ function MockPaymentContent() {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [receiptCode, setReceiptCode] = useState<string | null>(null);
 
   if (!code) {
     return <div className="p-8 text-center text-gray-500">Mã giao dịch không hợp lệ.</div>;
@@ -24,7 +25,19 @@ function MockPaymentContent() {
           <CheckCircle2 size={40} />
         </div>
         <h2 className="text-2xl font-black text-gray-900 mb-2">Thanh toán thành công!</h2>
-        <p className="text-gray-500 mb-8">Giao dịch đã được ghi nhận. Vui lòng xem màn hình máy tính để tiếp tục.</p>
+        <p className="text-gray-500 mb-6">Giao dịch đã được ghi nhận. Vui lòng xem màn hình máy tính để tiếp tục.</p>
+        <div className="w-full max-w-xs bg-white rounded-2xl border border-gray-200 p-4 mb-6 text-left space-y-2.5 shadow-xs text-sm">
+          <div className="flex justify-between items-center">
+            <span className="text-gray-500">Mã hóa đơn:</span>
+            <strong className="text-gray-900">{code}</strong>
+          </div>
+          {receiptCode && (
+            <div className="flex justify-between items-center pt-2 border-t border-gray-100">
+              <span className="text-gray-500">Mã biên lai:</span>
+              <strong className="text-emerald-700">{receiptCode}</strong>
+            </div>
+          )}
+        </div>
         <button
           onClick={() => window.close()}
           className="bg-gray-200 text-gray-800 font-bold py-3 px-8 rounded-xl"
@@ -90,6 +103,7 @@ function MockPaymentContent() {
             const res = await mockConfirmPayment(code);
             setIsSubmitting(false);
             if (res.success) {
+              setReceiptCode(res.data?.paymentRef || null);
               setIsSuccess(true);
             } else {
               alert("Có lỗi xảy ra: " + res.message);

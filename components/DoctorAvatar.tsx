@@ -5,11 +5,12 @@ import { useState } from 'react';
 interface DoctorAvatarProps {
   fullName?: string | null;
   avatar?: string | null;
-  size?: 'sm' | 'md' | 'lg' | 'xl';
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   className?: string;
 }
 
 const sizes = {
+  xs: 'h-8 w-8 text-xs',
   sm: 'h-10 w-10 text-sm',
   md: 'h-11 w-11 text-base',
   lg: 'h-24 w-24 text-3xl',

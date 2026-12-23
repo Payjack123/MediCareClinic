@@ -1,17 +1,24 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import { 
   Search, Calendar, Phone, Fingerprint, Activity, Users,
   Stethoscope, MapPin, Check, Info, CheckCircle2, Ticket,
   Printer, ArrowRight, RotateCw, Clock, User, Loader2
 } from 'lucide-react';
 import Link from 'next/link';
-import { searchAppointment, confirmCheckIn, getQueueAndHistory, confirmPayment, cancelNoShow } from './actions';
+import { useSearchParams } from 'next/navigation';
+import PatientAvatar from '@/components/PatientAvatar';
+import { searchAppointment, confirmCheckIn, getQueueAndHistory, cancelNoShow } from './actions';
 
-export default function CheckInPage() {
+function CheckInContent() {
+  const searchParams = useSearchParams();
+  const initialQuery = searchParams.get('q') || searchParams.get('search') || '';
+  const initialAppointmentIdParam = searchParams.get('appointmentId');
+  const initialAppointmentId = initialAppointmentIdParam ? parseInt(initialAppointmentIdParam, 10) : undefined;
+
   const [searchType, setSearchType] = useState('Mã lịch hẹn');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(initialQuery);
   
   const [appointments, setAppointments] = useState<any[]>([]);
   const [selectedAppId, setSelectedAppId] = useState<number | null>(null);
@@ -22,7 +29,6 @@ export default function CheckInPage() {
   const [successMsg, setSuccessMsg] = useState('');
   
   const [isCheckingIn, setIsCheckingIn] = useState(false);
-  const [isPaying, setIsPaying] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
   const [queueNumber, setQueueNumber] = useState<string | null>(null);
   
@@ -30,10 +36,48 @@ export default function CheckInPage() {
   const [history, setHistory] = useState<any[]>([]);
   const [isQueueLoading, setIsQueueLoading] = useState(true);
 
-  // Load queue on mount
+  // Load queue on mount and auto-load patient if navigated from dashboard/list
   useEffect(() => {
     loadSidebarData();
   }, []);
+
+  useEffect(() => {
+    const validAppointmentId =
+      initialAppointmentId && !Number.isNaN(initialAppointmentId) ? initialAppointmentId : undefined;
+    if (!initialQuery.trim() && !validAppointmentId) return;
+
+    let cancelled = false;
+    const autoLoadAppointment = async () => {
+      setIsLoading(true);
+      setError('');
+      setSuccessMsg('');
+      setAppointments([]);
+      setSelectedAppId(null);
+
+      const res = await searchAppointment(initialQuery, searchType, validAppointmentId);
+      if (cancelled) return;
+
+      if (res.success && res.data && res.data.length > 0) {
+        setAppointments(res.data);
+        const matched = validAppointmentId
+          ? res.data.find((a: any) => a.id === validAppointmentId)
+          : null;
+        const selected = matched || res.data[0];
+        setSelectedAppId(selected.id);
+        if (!initialQuery.trim() && selected.appointmentCode) {
+          setSearchQuery(selected.appointmentCode);
+        }
+      } else {
+        setError(res.error || 'Không tìm thấy lịch hẹn phù hợp.');
+      }
+      setIsLoading(false);
+    };
+
+    autoLoadAppointment();
+    return () => {
+      cancelled = true;
+    };
+  }, [initialQuery, initialAppointmentId]);
 
   const loadSidebarData = async () => {
     setIsQueueLoading(true);
@@ -88,21 +132,6 @@ export default function CheckInPage() {
     }
     
     setIsCheckingIn(false);
-  };
-
-  const handlePayment = async () => {
-    if (!appointment) return;
-    setIsPaying(true);
-    setError('');
-    
-    const res = await confirmPayment(appointment.id);
-    if (res.success) {
-      setSuccessMsg('Đã thu tiền thành công!');
-      setAppointments(appointments.map(a => a.id === appointment.id ? { ...a, paymentStatus: 'ĐÃ THANH TOÁN' } : a));
-    } else {
-      setError(res.error || 'Có lỗi xảy ra khi thu tiền.');
-    }
-    setIsPaying(false);
   };
 
   const handleNoShow = async () => {
@@ -222,9 +251,7 @@ export default function CheckInPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   {/* Cột 1: Thông tin bệnh nhân */}
                   <div className="flex items-start gap-4">
-                    <div className="w-14 h-14 rounded-full bg-blue-100 flex-shrink-0 flex items-center justify-center text-blue-600 font-bold text-xl border-2 border-white shadow-sm overflow-hidden">
-                      <img src={`https://ui-avatars.com/api/?name=${encodeURIComponent(appointment.patientName)}&background=eff6ff&color=2563eb`} alt="Avatar" className="w-full h-full object-cover" />
-                    </div>
+                    <PatientAvatar fullName={appointment.patientName} size="sm" />
                     <div>
                       <h4 className="font-bold text-xl text-gray-800 mb-1">{appointment.patientName}</h4>
                       <div className="text-sm text-gray-600 flex items-center gap-2">
@@ -252,14 +279,6 @@ export default function CheckInPage() {
                       <span className="text-gray-300 mx-1">|</span>
                       <Clock size={16} className="text-gray-400" />
                       <span className="text-sm text-gray-800 font-medium">Khung: {appointment.bookingTime}</span>
-                    </div>
-                    <div className="flex items-center gap-2 mt-2 pt-2 border-t border-gray-100">
-                      <span className={`text-xs font-bold px-2 py-1 rounded-md ${appointment.paymentMethod === 'CHUYỂN KHOẢN' ? 'bg-blue-100 text-blue-700' : 'bg-orange-100 text-orange-700'}`}>
-                        {appointment.paymentMethod}
-                      </span>
-                      <span className={`text-xs font-bold px-2 py-1 rounded-md ${appointment.paymentStatus === 'ĐÃ THANH TOÁN' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                        {appointment.paymentStatus}
-                      </span>
                     </div>
                   </div>
                 </div>
@@ -310,30 +329,13 @@ export default function CheckInPage() {
                     </button>
 
                     {appointment.status === 'CHỜ XÁC NHẬN' && (
-                      <p className="text-xs text-center text-gray-500">
-                        Xác nhận bệnh nhân đã đến sẽ ghi nhận phí khám (150.000đ) vào hóa đơn và tự động cộng gộp xét nghiệm, đơn thuốc, BHYT sau khi bác sĩ khám xong.
-                      </p>
-                    )}
-
-                    {appointment.paymentMethod === 'TẠI QUẦY' && appointment.paymentStatus !== 'ĐÃ THANH TOÁN' && appointment.status === 'ĐÃ XÁC NHẬN' && (
-                      <button 
-                        onClick={handlePayment}
-                        disabled={isPaying}
-                        className="flex items-center justify-center gap-2 px-6 py-3 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-xl text-md transition-all shadow-md w-full"
-                      >
-                        {isPaying ? <Loader2 size={20} className="animate-spin" /> : <Ticket size={20} />}
-                        THU TIỀN TẠI QUẦY
-                      </button>
-                    )}
-
-                    {appointment.status === 'CHỜ XÁC NHẬN' && (
                       <button 
                         onClick={handleNoShow}
                         disabled={isCancelling}
                         className="flex items-center justify-center gap-2 px-6 py-3 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 font-bold rounded-xl text-md transition-all w-full mt-2"
                       >
                         {isCancelling ? <Loader2 size={20} className="animate-spin" /> : <span className="text-lg leading-none">❌</span>}
-                        HỦY & ĐÁNH DẤU BÙNG KÈO
+                        HỦY
                       </button>
                     )}
                   </div>
@@ -439,5 +441,19 @@ export default function CheckInPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function CheckInPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex h-full items-center justify-center p-10">
+          <Loader2 className="w-10 h-10 text-blue-600 animate-spin" />
+        </div>
+      }
+    >
+      <CheckInContent />
+    </Suspense>
   );
 }

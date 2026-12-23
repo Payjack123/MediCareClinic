@@ -2,9 +2,30 @@
 
 import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
+import { revalidatePath } from 'next/cache';
 import { createNotification } from '@/app/actions/notifications';
+import { notifyReceptionistsOfPatientPayment } from '@/lib/notification-helpers';
 import { ARRIVED_APPOINTMENT_STATUSES, getPatientInsuranceCoverage, syncPatientInvoices } from '@/lib/billing';
 import { normalizeBookingDate, vietnamDateTime } from '@/lib/booking-utils';
+
+function generatePaymentReceiptCode(invoiceId: number): string {
+  const vn = vietnamDateTime();
+  const compactDate = vn.date.replace(/-/g, '').slice(2); // YYMMDD
+  const suffix = `${String(invoiceId).padStart(3, '0')}${Math.floor(100 + Math.random() * 900)}`;
+  return `BL-${compactDate}-${suffix}`;
+}
+
+function formatVietnamDateTime(date?: Date | null): string {
+  if (!date) return 'Chưa có';
+  return new Date(date).toLocaleString('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Asia/Ho_Chi_Minh',
+  });
+}
 
 // 1. TỔNG HỢP DANH SÁCH HÓA ĐƠN & CHI PHÍ TỪ TIDB
 export async function getPatientBillingData() {
@@ -101,8 +122,11 @@ export async function getPatientBillingData() {
           quantity: item.quantity || 1,
           total: (item.total || item.price * (item.quantity || 1)).toLocaleString('vi-VN'),
         })),
-        paymentDate: inv.status === 'Đã thanh toán' ? `${invoiceDate} - 10:30` : 'Chưa có',
-        paymentRef: inv.paymentRef || `VNPay-TXN${inv.id}9823`,
+        paymentDate: inv.status === 'Đã thanh toán'
+          ? (inv.paymentDate ? formatVietnamDateTime(inv.paymentDate) : invoiceDate)
+          : 'Chưa có',
+        paymentMethod: inv.paymentMethod || null,
+        paymentRef: inv.paymentRef || null,
       };
     });
 
@@ -145,6 +169,14 @@ export async function confirmInvoicePayment(rawId: number) {
 
     const invoice = await prisma.invoice.findUnique({
       where: { id: rawId },
+      include: {
+        patient: {
+          select: {
+            fullName: true,
+            patientProfile: { select: { patientCode: true } },
+          },
+        },
+      },
     });
 
     if (!invoice) {
@@ -155,9 +187,17 @@ export async function confirmInvoicePayment(rawId: number) {
       return { success: true, message: 'Thanh toán viện phí thành công!' };
     }
 
+    const paymentDate = new Date();
+    const paymentRef = invoice.paymentRef || generatePaymentReceiptCode(invoice.id);
+
     await prisma.invoice.update({
       where: { id: rawId },
-      data: { status: 'Đã thanh toán', paymentDate: new Date(), paymentMethod: 'Tiền mặt' },
+      data: {
+        status: 'Đã thanh toán',
+        paymentDate,
+        paymentMethod: 'Tiền mặt',
+        paymentRef,
+      },
     });
 
     if (invoice.appointmentId) {
@@ -167,16 +207,41 @@ export async function confirmInvoicePayment(rawId: number) {
       });
     }
 
-    // Gửi thông báo thanh toán viện phí thành công
-    await createNotification(
-      invoice.patientId,
-      'Thanh toán viện phí thành công',
-      `Hóa đơn ${invoice.invoiceCode} với số tiền ${invoice.finalAmount.toLocaleString('vi-VN')} ₫ đã được thanh toán.`,
-      'PAYMENT',
-      '/patient/payments/history'
-    );
+    // Gửi thông báo thanh toán viện phí thành công cho Bệnh nhân & Lễ tân
+    await Promise.all([
+      createNotification(
+        invoice.patientId,
+        'Thanh toán viện phí thành công',
+        `Hóa đơn ${invoice.invoiceCode} (Mã biên lai: ${paymentRef}) với số tiền ${invoice.finalAmount.toLocaleString('vi-VN')} ₫ đã được thanh toán.`,
+        'PAYMENT',
+        `/patient/payments/invoices/details?id=${invoice.invoiceCode}`
+      ),
+      notifyReceptionistsOfPatientPayment({
+        patientName: invoice.patient?.fullName || 'Bệnh nhân',
+        patientCode: invoice.patient?.patientProfile?.patientCode,
+        invoiceCode: invoice.invoiceCode,
+        paymentRef,
+        finalAmount: invoice.finalAmount,
+        paymentMethod: 'Tiền mặt',
+      }),
+    ]);
 
-    return { success: true, message: 'Thanh toán viện phí thành công!' };
+    revalidatePath('/receptionist/dashboard');
+    revalidatePath('/receptionist/fee');
+    revalidatePath('/receptionist/invoices');
+    revalidatePath('/receptionist/reports');
+
+    return {
+      success: true,
+      message: 'Thanh toán viện phí thành công!',
+      data: {
+        invoiceCode: invoice.invoiceCode,
+        paymentRef,
+        paymentDate: formatVietnamDateTime(paymentDate),
+        paymentMethod: 'Thanh toán tại quầy (Tiền mặt)',
+        finalAmount: invoice.finalAmount,
+      },
+    };
   } catch (error) {
     console.error('Lỗi thanh toán hóa đơn:', error);
     return { success: false, message: 'Không thể xác nhận giao dịch lúc này' };
@@ -186,14 +251,32 @@ export async function confirmInvoicePayment(rawId: number) {
 // 3. GIẢ LẬP THANH TOÁN HÓA ĐƠN THÀNH CÔNG (Dành cho mock payment)
 export async function mockConfirmPayment(paymentCode: string) {
   try {
-    const invoice = await prisma.invoice.findUnique({ where: { invoiceCode: paymentCode } });
+    const invoice = await prisma.invoice.findUnique({
+      where: { invoiceCode: paymentCode },
+      include: {
+        patient: {
+          select: {
+            fullName: true,
+            patientProfile: { select: { patientCode: true } },
+          },
+        },
+      },
+    });
     if (!invoice) {
       return { success: false, message: 'Không tìm thấy hóa đơn phù hợp' };
     }
 
+    const paymentDate = new Date();
+    const paymentRef = invoice.paymentRef || generatePaymentReceiptCode(invoice.id);
+
     await prisma.invoice.update({
       where: { id: invoice.id },
-      data: { status: 'Đã thanh toán', paymentDate: new Date(), paymentMethod: 'Chuyển khoản' }
+      data: {
+        status: 'Đã thanh toán',
+        paymentDate,
+        paymentMethod: 'Chuyển khoản',
+        paymentRef,
+      }
     });
     if (invoice.appointmentId) {
       await prisma.appointment.update({
@@ -202,16 +285,40 @@ export async function mockConfirmPayment(paymentCode: string) {
       });
     }
 
-    // Gửi thông báo thanh toán chuyển khoản thành công
-    await createNotification(
-      invoice.patientId,
-      'Thanh toán chuyển khoản thành công',
-      `Hóa đơn ${invoice.invoiceCode} với số tiền ${invoice.finalAmount.toLocaleString('vi-VN')} ₫ đã được xác nhận thanh toán.`,
-      'PAYMENT',
-      '/patient/payments/history'
-    );
+    // Gửi thông báo thanh toán chuyển khoản thành công cho Bệnh nhân & Lễ tân
+    await Promise.all([
+      createNotification(
+        invoice.patientId,
+        'Thanh toán chuyển khoản thành công',
+        `Hóa đơn ${invoice.invoiceCode} (Mã biên lai: ${paymentRef}) với số tiền ${invoice.finalAmount.toLocaleString('vi-VN')} ₫ đã được xác nhận thanh toán.`,
+        'PAYMENT',
+        `/patient/payments/invoices/details?id=${invoice.invoiceCode}`
+      ),
+      notifyReceptionistsOfPatientPayment({
+        patientName: invoice.patient?.fullName || 'Bệnh nhân',
+        patientCode: invoice.patient?.patientProfile?.patientCode,
+        invoiceCode: invoice.invoiceCode,
+        paymentRef,
+        finalAmount: invoice.finalAmount,
+        paymentMethod: 'Chuyển khoản',
+      }),
+    ]);
 
-    return { success: true };
+    revalidatePath('/receptionist/dashboard');
+    revalidatePath('/receptionist/fee');
+    revalidatePath('/receptionist/invoices');
+    revalidatePath('/receptionist/reports');
+
+    return {
+      success: true,
+      data: {
+        invoiceCode: invoice.invoiceCode,
+        paymentRef,
+        paymentDate: formatVietnamDateTime(paymentDate),
+        paymentMethod: 'Chuyển khoản ngân hàng',
+        finalAmount: invoice.finalAmount,
+      },
+    };
   } catch (error) {
     console.error('Lỗi xác nhận thanh toán hóa đơn:', error);
     return { success: false, message: 'Đã xảy ra lỗi' };
@@ -225,7 +332,18 @@ export async function checkPayment(code: string) {
 
     const invoice = await prisma.invoice.findUnique({ where: { invoiceCode: code } });
     if (invoice && invoice.status === 'Đã thanh toán') {
-      return { paid: true };
+      return {
+        paid: true,
+        data: {
+          invoiceCode: invoice.invoiceCode,
+          paymentRef: invoice.paymentRef || generatePaymentReceiptCode(invoice.id),
+          paymentDate: formatVietnamDateTime(invoice.paymentDate || new Date()),
+          paymentMethod: invoice.paymentMethod === 'Tiền mặt'
+            ? 'Thanh toán tại quầy (Tiền mặt)'
+            : 'Chuyển khoản ngân hàng',
+          finalAmount: invoice.finalAmount,
+        },
+      };
     }
     return { paid: false };
   } catch (error) {

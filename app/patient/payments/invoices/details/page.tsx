@@ -3,7 +3,8 @@ import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
-  ChevronLeft, CalendarDays, Loader2, Wallet, Users, Info, Building2, FileText, User
+  ChevronLeft, CalendarDays, Loader2, Wallet, Users, Info, Building2, FileText, User,
+  CheckCircle2, Receipt, Copy, Check
 } from 'lucide-react';
 import { getPatientBillingData } from '@/app/patient/payments/invoices/actions';
 
@@ -13,6 +14,17 @@ function InvoiceDetailContent() {
   const id = searchParams.get('id');
   const [data, setData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [copiedField, setCopiedField] = useState<'invoice' | 'receipt' | null>(null);
+
+  const handleCopy = async (value: string, field: 'invoice' | 'receipt') => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedField(field);
+      setTimeout(() => setCopiedField(null), 2000);
+    } catch {
+      // Ignore clipboard errors
+    }
+  };
 
   useEffect(() => {
     const fetchData = async () => {
@@ -174,7 +186,58 @@ function InvoiceDetailContent() {
           </div>
         </div>
 
-        {activeInvoice.status !== 'Đã thanh toán' && (
+        {activeInvoice.status === 'Đã thanh toán' ? (
+          <div className="mt-8 pt-6 border-t border-gray-100">
+            <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-5 space-y-4">
+              <div className="flex items-center gap-2 text-emerald-700 font-bold text-sm">
+                <CheckCircle2 size={18} />
+                Thông tin xác nhận thanh toán
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+                <div className="bg-white rounded-xl p-3 border border-emerald-100">
+                  <p className="text-xs text-gray-500 mb-1">Mã hóa đơn</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-gray-900 truncate">{activeInvoice.id}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(activeInvoice.id, 'invoice')}
+                      className="text-[#2563EB] hover:text-blue-700 shrink-0 cursor-pointer"
+                      title="Sao chép mã hóa đơn"
+                    >
+                      {copiedField === 'invoice' ? <Check size={14} /> : <Copy size={14} />}
+                    </button>
+                  </div>
+                </div>
+                <div className="bg-white rounded-xl p-3 border border-emerald-100">
+                  <p className="text-xs text-gray-500 mb-1 flex items-center gap-1">
+                    <Receipt size={12} /> Mã biên lai / GD
+                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-emerald-700 truncate">
+                      {activeInvoice.paymentRef || `BL-${activeInvoice.id}`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(activeInvoice.paymentRef || `BL-${activeInvoice.id}`, 'receipt')}
+                      className="text-emerald-600 hover:text-emerald-700 shrink-0 cursor-pointer"
+                      title="Sao chép mã biên lai"
+                    >
+                      {copiedField === 'receipt' ? <Check size={14} /> : <Copy size={14} />}
+                    </button>
+                  </div>
+                </div>
+                <div className="bg-white rounded-xl p-3 border border-emerald-100">
+                  <p className="text-xs text-gray-500 mb-1">Phương thức</p>
+                  <p className="font-bold text-gray-900">{activeInvoice.paymentMethod || 'Đã thanh toán'}</p>
+                </div>
+                <div className="bg-white rounded-xl p-3 border border-emerald-100">
+                  <p className="text-xs text-gray-500 mb-1">Thời gian thanh toán</p>
+                  <p className="font-bold text-gray-900">{activeInvoice.paymentDate}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : (
           <div className="mt-8 pt-6 border-t border-gray-100 flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-2 text-sm text-orange-600 bg-orange-50 px-4 py-2 rounded-lg border border-orange-100 w-full md:w-auto">
               <Info size={18} />

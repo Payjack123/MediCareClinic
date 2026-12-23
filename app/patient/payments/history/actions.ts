@@ -86,7 +86,8 @@ export async function getPaymentHistoryData() {
         status: inv.status === 'Chưa thanh toán' ? 'Chờ thanh toán' : inv.status,
         statusColor,
         method: methodInfo.method,
-        methodIcon: methodInfo.icon
+        methodIcon: methodInfo.icon,
+        paymentRef: inv.paymentRef || null,
       };
     });
 

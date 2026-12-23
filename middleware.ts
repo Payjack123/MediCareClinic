@@ -53,18 +53,17 @@ function isPrefetchRequest(request: NextRequest): boolean {
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Trang chủ gốc và Landing Page luôn bắt đầu ở trạng thái khách chưa đăng nhập
-  // (chỉ xóa cookie khi người dùng thực sự truy cập trang, TUYỆT ĐỐI KHÔNG xóa ở request prefetch nền của Next.js)
-  if (pathname === '/' || pathname === '/landing') {
+  // Điều hướng "/" sang "/landing" mà KHÔNG xóa cookie phiên để bệnh nhân sau khi đăng nhập
+  // vẫn giữ nguyên trạng thái đã đăng nhập trên Landing Page (đăng xuất thực hiện qua /api/auth/logout)
+  if (pathname === '/') {
     if (isPrefetchRequest(request)) {
       return applySecurityHeaders(NextResponse.next());
     }
-    const response =
-      pathname === '/'
-        ? NextResponse.redirect(new URL('/landing', request.url))
-        : NextResponse.next();
-    clearAuthCookiesOnResponse(response);
-    return applySecurityHeaders(response);
+    return applySecurityHeaders(NextResponse.redirect(new URL('/landing', request.url)));
+  }
+
+  if (pathname === '/landing') {
+    return applySecurityHeaders(NextResponse.next());
   }
 
   // 1. Xác thực chữ ký HMAC-SHA256 của cookie phiên

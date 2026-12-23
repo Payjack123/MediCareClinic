@@ -17,12 +17,27 @@ export async function getCheckedInAppointments(dateStr: string) {
             patientProfile: true
           }
         },
-        doctor: true
+        doctor: true,
+        invoice: {
+          select: { createdAt: true }
+        }
       },
       orderBy: [
         { bookingTime: 'asc' } // Sorted by booking time
       ]
     });
+
+    const patientIds = Array.from(new Set(appointments.map((a) => a.patientId)));
+    const checkInNotifs = patientIds.length > 0
+      ? await prisma.notification.findMany({
+          where: {
+            userId: { in: patientIds },
+            title: { in: ['Check-in lịch khám thành công', 'Cập nhật trạng thái lịch hẹn'] }
+          },
+          orderBy: { createdAt: 'desc' },
+          select: { userId: true, message: true, createdAt: true }
+        })
+      : [];
 
     const result = await Promise.all(appointments.map(async (appointment: any) => {
       let displayPatientName = appointment.patient.fullName;
@@ -81,6 +96,15 @@ export async function getCheckedInAppointments(dateStr: string) {
         }
       }
 
+      const codeMarker = appointment.appointmentCode || `#${appointment.id}`;
+      const matchedNotif = checkInNotifs.find(
+        (n) =>
+          n.userId === appointment.patientId &&
+          n.message.includes(codeMarker) &&
+          (n.message.includes('check-in') || n.message.includes('ĐÃ XÁC NHẬN'))
+      );
+      const checkInDate = matchedNotif?.createdAt || appointment.invoice?.createdAt || appointment.createdAt;
+
       return {
         id: appointment.id,
         name: displayPatientName,
@@ -95,7 +119,13 @@ export async function getCheckedInAppointments(dateStr: string) {
         doctorId: appointment.doctorId,
         specialty: appointment.specialty,
         room: appointment.room || 'Phòng 201 - Tầng 2', // Default fallback
-        checkinTime: appointment.updatedAt ? new Date(appointment.updatedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : 'N/A',
+        checkinTime: checkInDate
+          ? new Date(checkInDate).toLocaleTimeString('vi-VN', {
+              hour: '2-digit',
+              minute: '2-digit',
+              timeZone: 'Asia/Ho_Chi_Minh',
+            })
+          : appointment.bookingTime,
         status: appointment.status === 'ĐÃ XÁC NHẬN' ? 'Đã check-in' : 'Đã cấp số',
         phone: displayPhone,
         address: appointment.patient.address || 'Chưa cập nhật',

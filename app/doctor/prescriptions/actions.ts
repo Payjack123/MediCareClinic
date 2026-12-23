@@ -5,6 +5,7 @@ import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { createNotification } from '@/app/actions/notifications';
 import { getPatientClinicalWorkflowStatus, syncPatientInvoices } from '@/lib/billing';
+import { completeExaminationByAppointmentOrPatient } from '@/lib/examination-completion';
 
 // 1. LẤY DANH SÁCH BỆNH NHÂN VÀ ĐƠN THUỐC CỦA BÁC SĨ (Dành cho trang Danh sách và form Chọn BN)
 export async function getDoctorPrescriptionsData() {
@@ -136,7 +137,7 @@ export async function getDoctorPrescriptionsData() {
 }
 
 // 2. TẠO ĐƠN THUỐC MỚI
-export async function createFullPrescription(data: { patientId: number, diagnosis?: string, notes?: string, status?: string, followUpDate?: string, items: any[] }) {
+export async function createFullPrescription(data: { patientId: number, diagnosis?: string, notes?: string, status?: string, followUpDate?: string, items: any[], completeExam?: boolean }) {
   try {
     const cookieStore = await cookies();
     const userIdStr = cookieStore.get('user_id')?.value;
@@ -229,6 +230,13 @@ export async function createFullPrescription(data: { patientId: number, diagnosi
         );
       }
 
+      if (data.completeExam !== false) {
+        await completeExaminationByAppointmentOrPatient({
+          patientId: data.patientId,
+          doctorId: doctorId ?? undefined,
+        });
+      }
+
       revalidatePath('/patient/dashboard');
       revalidatePath('/patient/prescriptions');
       revalidatePath('/patient/payments/history');
@@ -318,7 +326,7 @@ export async function updatePrescription(id: number, data: { diagnosis?: string,
 }
 
 // 5. PHÁT HÀNH ĐƠN
-export async function publishPrescription(id: number) {
+export async function publishPrescription(id: number, options?: { completeExam?: boolean }) {
   try {
     const existing = await prisma.prescription.findUnique({ where: { id } });
     if (!existing) return { success: false, message: 'Không tìm thấy đơn thuốc' };
@@ -380,6 +388,13 @@ export async function publishPrescription(id: number) {
         'PAYMENT',
         '/patient/payments/history'
       );
+    }
+
+    if (options?.completeExam !== false) {
+      await completeExaminationByAppointmentOrPatient({
+        patientId: published.patientId,
+        doctorId: published.doctorId ?? undefined,
+      });
     }
 
     revalidatePath('/patient/dashboard');

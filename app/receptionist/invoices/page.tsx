@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { getInvoices } from './actions';
 import { useRouter } from 'next/navigation';
+import PatientAvatar from '@/components/PatientAvatar';
 
 export default function InvoicesPage() {
   const router = useRouter();
@@ -159,8 +160,13 @@ export default function InvoicesPage() {
                       </span>
                     </td>
                     <td className="px-6 py-4">
-                      <p className="font-medium text-gray-900">{inv.patientName}</p>
-                      <p className="text-xs text-gray-500">{inv.patientCode} - {inv.phone}</p>
+                      <div className="flex items-center gap-3">
+                        <PatientAvatar fullName={inv.patientName} size="xs" />
+                        <div>
+                          <p className="font-medium text-gray-900">{inv.patientName}</p>
+                          <p className="text-xs text-gray-500">{inv.patientCode} - {inv.phone}</p>
+                        </div>
+                      </div>
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-600">
                       {new Date(inv.createdAt).toLocaleDateString('vi-VN')}
@@ -188,7 +194,7 @@ export default function InvoicesPage() {
                         </button>
                         {inv.status !== 'Đã thanh toán' && (
                           <button 
-                            onClick={() => router.push(`/receptionist/fee?q=${inv.invoiceCode}`)}
+                            onClick={() => router.push(`/receptionist/fee/${encodeURIComponent(inv.invoiceCode)}`)}
                             className="p-1.5 text-green-600 hover:bg-green-100 rounded-lg transition-colors"
                             title="Chuyển đến Thu phí"
                           >
@@ -232,10 +238,13 @@ export default function InvoicesPage() {
             <div className="p-6 overflow-y-auto custom-scrollbar flex-1 space-y-6">
               
               {/* Patient Basic Info */}
-              <div className="bg-gray-50 rounded-xl p-5 border border-gray-100 flex flex-wrap gap-x-12 gap-y-4">
-                <div>
-                  <p className="text-xs text-gray-500 mb-1 uppercase tracking-wider font-semibold">Bệnh nhân</p>
-                  <p className="font-semibold text-gray-900">{selectedInvoice.patientName}</p>
+              <div className="bg-gray-50 rounded-xl p-5 border border-gray-100 flex flex-wrap items-center gap-x-10 gap-y-4">
+                <div className="flex items-center gap-3">
+                  <PatientAvatar fullName={selectedInvoice.patientName} size="base" />
+                  <div>
+                    <p className="text-xs text-gray-500 mb-1 uppercase tracking-wider font-semibold">Bệnh nhân</p>
+                    <p className="font-semibold text-gray-900">{selectedInvoice.patientName}</p>
+                  </div>
                 </div>
                 <div>
                   <p className="text-xs text-gray-500 mb-1 uppercase tracking-wider font-semibold">Mã BN</p>
@@ -320,7 +329,7 @@ export default function InvoicesPage() {
                 </button>
                 {selectedInvoice.status !== 'Đã thanh toán' && (
                   <button 
-                    onClick={() => router.push(`/receptionist/fee?q=${selectedInvoice.invoiceCode}`)}
+                    onClick={() => router.push(`/receptionist/fee/${encodeURIComponent(selectedInvoice.invoiceCode)}`)}
                     className="flex items-center gap-2 px-5 py-2 text-white bg-blue-600 rounded-lg hover:bg-blue-700 font-medium transition-colors shadow-sm"
                   >
                     <ArrowRight className="w-4 h-4" /> Thu phí ngay

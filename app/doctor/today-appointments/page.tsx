@@ -7,7 +7,8 @@ import {
   CalendarDays, ChevronLeft, ChevronRight, RefreshCw, 
   Search, Filter, Eye, Edit2, MoreVertical, CheckCircle2, Clock, XCircle, User, Stethoscope, Phone, Trash2
 } from 'lucide-react';
-import { getDoctorAppointmentsData } from '@/app/doctor/today-appointments/actions';
+import { getDoctorAppointmentsData, completeDoctorAppointment } from '@/app/doctor/today-appointments/actions';
+import { notifyNotificationsUpdated } from '@/lib/notifications-client';
 import DoctorSidebar from '@/app/doctor/Sidebar';
 import DoctorAccount from '@/components/DoctorAccount';
 import PatientAvatar from '@/components/PatientAvatar';
@@ -16,6 +17,8 @@ export default function TodayAppointmentsPage() {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(true);
   const [data, setData] = useState<any>(null);
+  const [completingId, setCompletingId] = useState<number | null>(null);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   
   // Lấy ngày hôm nay
   const today = new Date();
@@ -48,6 +51,32 @@ export default function TodayAppointmentsPage() {
       setData(res.data);
     }
     setIsLoading(false);
+  };
+
+  const handleCompleteExam = async (apt: any) => {
+    if (!confirm(`Xác nhận kết thúc lượt khám cho bệnh nhân ${apt.patientName}?`)) return;
+    setCompletingId(apt.id);
+    setFeedback(null);
+
+    let res = await completeDoctorAppointment(apt.id, false);
+    if (!res.success && (res as any).requiresConfirmation) {
+      const proceed = confirm(res.message);
+      if (proceed) {
+        res = await completeDoctorAppointment(apt.id, true);
+      } else {
+        setCompletingId(null);
+        return;
+      }
+    }
+
+    if (res.success) {
+      setFeedback({ type: 'success', message: res.message || 'Đã kết thúc khám!' });
+      notifyNotificationsUpdated();
+      await refreshData();
+    } else {
+      setFeedback({ type: 'error', message: res.message || 'Không thể kết thúc khám.' });
+    }
+    setCompletingId(null);
   };
 
   // Tính toán số liệu phụ (Đang khám)
@@ -138,6 +167,23 @@ export default function TodayAppointmentsPage() {
         
         <div className="flex-1 overflow-y-auto p-8 custom-scrollbar">
           {/* Page Toolbar */}
+          {feedback && (
+            <div
+              className={`mb-4 px-4 py-3 rounded-xl border text-sm font-semibold flex items-center justify-between ${
+                feedback.type === 'success'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                  : 'bg-red-50 border-red-200 text-red-700'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                {feedback.type === 'success' ? <CheckCircle2 size={16} /> : <XCircle size={16} />}
+                {feedback.message}
+              </span>
+              <button onClick={() => setFeedback(null)} className="text-xs opacity-70 hover:opacity-100">
+                Đóng
+              </button>
+            </div>
+          )}
           <div className="flex items-center justify-end mb-6">
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-3 bg-white border border-gray-200 rounded-lg px-3 py-2 shadow-sm">
@@ -369,6 +415,17 @@ export default function TodayAppointmentsPage() {
                             <Link href={`/doctor/records/create?patientId=${apt.patientId}&appointmentId=${apt.id}`} className="px-3 py-1.5 rounded-lg bg-purple-600 text-white text-xs font-bold hover:bg-purple-700 transition shadow-sm flex items-center gap-1">
                               <Stethoscope size={14} /> Tiếp tục khám
                             </Link>
+                          )}
+                          {(apt.rawStatus === 'Đang khám' || apt.rawStatus === 'Đã check-in') && (
+                            <button
+                              type="button"
+                              disabled={completingId === apt.id}
+                              onClick={() => handleCompleteExam(apt)}
+                              className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 disabled:opacity-50 transition shadow-sm flex items-center gap-1 cursor-pointer"
+                            >
+                              <CheckCircle2 size={14} />
+                              {completingId === apt.id ? 'Đang lưu...' : 'Kết thúc khám'}
+                            </button>
                           )}
                         </div>
                       </td>

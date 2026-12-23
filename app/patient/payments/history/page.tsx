@@ -48,6 +48,7 @@ export default function PaymentHistoryPage() {
   const filteredHistory = history.filter((inv: any) => {
     const searchLower = searchQuery.toLowerCase();
     const matchSearch = inv.id.toLowerCase().includes(searchLower) ||
+      (inv.paymentRef || '').toLowerCase().includes(searchLower) ||
       inv.content.toLowerCase().includes(searchLower) ||
       inv.clinic.toLowerCase().includes(searchLower);
 
@@ -219,7 +220,14 @@ export default function PaymentHistoryPage() {
                       const isPending = inv.status === 'Chờ thanh toán' || inv.status === 'Chưa thanh toán' || inv.status === 'Quá hạn';
                       return (
                         <tr key={idx} className="hover:bg-gray-50/50 transition">
-                          <td className="px-6 py-5 font-bold text-gray-900">{inv.id}</td>
+                          <td className="px-6 py-5">
+                            <div className="font-bold text-gray-900">{inv.id}</div>
+                            {inv.paymentRef && (
+                              <div className="text-[11px] font-semibold text-emerald-700 mt-0.5">
+                                Mã BL: {inv.paymentRef}
+                              </div>
+                            )}
+                          </td>
                           <td className="px-6 py-5 text-gray-600 font-medium">{inv.date}</td>
                           <td className="px-6 py-5 font-bold text-gray-800">{inv.content}</td>
                           <td className="px-6 py-5 text-gray-600 font-medium">{inv.clinic}</td>

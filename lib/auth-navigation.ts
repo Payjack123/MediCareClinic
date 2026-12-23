@@ -15,5 +15,6 @@ export function getPostLoginPath(role?: string | null, redirectTo?: string | nul
   const dashboardPath = getDashboardPath(role);
   if (dashboardPath !== '/patient/dashboard') return dashboardPath;
   if (redirectTo === '/landing/dat-lich') return '/landing/dat-lich';
-  return dashboardPath;
+  if (redirectTo === '/patient/dashboard') return '/patient/dashboard';
+  return '/landing';
 }

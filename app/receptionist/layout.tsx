@@ -1,5 +1,6 @@
 import React from 'react';
 import ReceptionistLayout from './Sidebar';
+import ReceptionistInboxBubble from './components/ReceptionistInboxBubble';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,6 +13,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <ReceptionistLayout>
       {children}
+      <ReceptionistInboxBubble />
     </ReceptionistLayout>
   );
 }

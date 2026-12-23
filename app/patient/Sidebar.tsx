@@ -1,15 +1,16 @@
 'use client';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   LayoutDashboard, CalendarDays, CalendarCheck, FileText, Pill, HeartPulse,
-  Settings, LogOut, Activity, Wallet, History
+  Settings, LogOut, Activity, Wallet, History, MessageSquare
 } from 'lucide-react';
 import { performLogout } from '@/lib/auth-client';
 
 export default function PatientSidebar({ activePage }: { activePage: string }) {
   const router = useRouter();
+  const [unreadMessages, setUnreadMessages] = useState(0);
 
   const sidebarRef = useRef<HTMLDivElement>(null);
 
@@ -18,6 +19,46 @@ export default function PatientSidebar({ activePage }: { activePage: string }) {
     if (savedScroll && sidebarRef.current) {
       sidebarRef.current.scrollTop = Number(savedScroll);
     }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadUnread = async () => {
+      try {
+        const res = await fetch('/api/support-chat', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (active && data.success) {
+          setUnreadMessages(data.thread?.unreadByVisitor ?? 0);
+        }
+      } catch {
+        // Bỏ qua lỗi mạng tạm thời
+      }
+    };
+
+    loadUnread();
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadUnread();
+      }
+    }, 6000);
+
+    const handleUpdated = (event: Event) => {
+      const customEvent = event as CustomEvent<{ unreadByVisitor?: number }>;
+      if (typeof customEvent.detail?.unreadByVisitor === 'number') {
+        setUnreadMessages(customEvent.detail.unreadByVisitor);
+      } else {
+        loadUnread();
+      }
+    };
+
+    window.addEventListener('medicare:patient-chat-updated', handleUpdated);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      window.removeEventListener('medicare:patient-chat-updated', handleUpdated);
+    };
   }, []);
 
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
@@ -57,6 +98,21 @@ export default function PatientSidebar({ activePage }: { activePage: string }) {
         <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 px-2">Tổng quan</p>
         <Link href="/patient/dashboard" className={getMenuItemClass('dashboard')}>
           <LayoutDashboard size={18} /> Dashboard
+        </Link>
+        <Link href="/patient/messages" className={getMenuItemClass('messages')}>
+          <MessageSquare size={18} />
+          <span className="flex-1">Tin nhắn hỗ trợ</span>
+          {unreadMessages > 0 && (
+            <span
+              className={`px-1.5 py-0.5 text-[10px] font-bold rounded-full ${
+                activePage === 'messages'
+                  ? 'bg-white text-[#2563EB]'
+                  : 'bg-red-500 text-white'
+              }`}
+            >
+              {unreadMessages > 99 ? '99+' : unreadMessages}
+            </span>
+          )}
         </Link>
 
         <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mt-4 mb-2 px-2">Lịch hẹn</p>

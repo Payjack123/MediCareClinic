@@ -12,24 +12,52 @@ import DoctorSidebar from "@/app/doctor/Sidebar";
 import DoctorAccount from "@/components/DoctorAccount";
 import PatientAvatar from "@/components/PatientAvatar";
 import { getDoctorDashboardData } from '@/app/doctor/dashboard/actions';
+import { completeDoctorAppointment } from '@/app/doctor/today-appointments/actions';
+import { notifyNotificationsUpdated } from '@/lib/notifications-client';
 
 export default function DoctorDashboard() {
   const router = useRouter();
   const [dashboardData, setDashboardData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [completingId, setCompletingId] = useState<number | null>(null);
+
+  const fetchDashboard = async () => {
+    const res = await getDoctorDashboardData();
+    if (res.success && res.data) {
+      setDashboardData(res.data);
+    } else {
+      router.push('/login');
+    }
+    setIsLoading(false);
+  };
 
   useEffect(() => {
-    const fetchDashboard = async () => {
-      const res = await getDoctorDashboardData();
-      if (res.success && res.data) {
-        setDashboardData(res.data);
-      } else {
-        router.push('/login');
-      }
-      setIsLoading(false);
-    };
     fetchDashboard();
   }, [router]);
+
+  const handleCompleteExam = async (apt: any) => {
+    if (!confirm(`Xác nhận kết thúc lượt khám cho bệnh nhân ${apt.patient.fullName}?`)) return;
+    setCompletingId(apt.id);
+
+    let res = await completeDoctorAppointment(apt.id, false);
+    if (!res.success && (res as any).requiresConfirmation) {
+      const proceed = confirm(res.message);
+      if (proceed) {
+        res = await completeDoctorAppointment(apt.id, true);
+      } else {
+        setCompletingId(null);
+        return;
+      }
+    }
+
+    if (res.success) {
+      notifyNotificationsUpdated();
+      await fetchDashboard();
+    } else {
+      alert(res.message || 'Không thể kết thúc khám.');
+    }
+    setCompletingId(null);
+  };
 
   if (isLoading) {
     return (
@@ -206,6 +234,19 @@ export default function DoctorDashboard() {
                           <p className="text-[11px] text-gray-600 max-w-[80px] truncate" title={apt.reason || 'Khám tổng quát'}>{apt.reason || 'Khám tổng quát'}</p>
                           {isCompleted ? (
                             <span className="bg-green-50 text-green-700 px-2 py-1 rounded text-[10px] font-bold shrink-0">Đã khám</span>
+                          ) : apt.status === 'ĐANG KHÁM' ? (
+                            <button
+                              type="button"
+                              disabled={completingId === apt.id}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleCompleteExam(apt);
+                              }}
+                              className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white px-2.5 py-1 rounded text-[10px] font-bold shrink-0 flex items-center gap-1 transition cursor-pointer"
+                            >
+                              <CheckCircle2 size={12} />
+                              {completingId === apt.id ? 'Đang lưu...' : 'Kết thúc'}
+                            </button>
                           ) : (
                             <span className="bg-blue-50 text-[#2563EB] px-2 py-1 rounded text-[10px] font-bold shrink-0">Chờ khám</span>
                           )}

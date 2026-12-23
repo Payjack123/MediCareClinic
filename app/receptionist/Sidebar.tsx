@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -8,11 +8,57 @@ import {
   Search, MessageSquare, LogOut, HeartPulse, CreditCard, FileText, ShieldPlus, BarChart3, Settings, Headset
 } from 'lucide-react';
 import NotificationBell from '@/components/NotificationBell';
+import ReceptionistAccount, { useCurrentReceptionist } from '@/components/ReceptionistAccount';
+import { normalizeReceptionistName } from '@/components/ReceptionistAvatar';
 import { performLogout } from '@/lib/auth-client';
 
 export default function ReceptionistLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const activePage = pathname.split('/').pop() || 'dashboard';
+  const segments = pathname.split('/').filter(Boolean);
+  const activePage = segments[1] || 'dashboard';
+  const currentReceptionist = useCurrentReceptionist();
+  const displayName = normalizeReceptionistName(currentReceptionist?.fullName) || 'Lễ tân';
+  const [unreadMessages, setUnreadMessages] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadUnread = async () => {
+      try {
+        const res = await fetch('/api/support-chat/receptionist?summary=1', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (active && data.success && typeof data.totalUnread === 'number') {
+          setUnreadMessages(data.totalUnread);
+        }
+      } catch {
+        // Ignore transient polling errors
+      }
+    };
+
+    loadUnread();
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadUnread();
+      }
+    }, 5000);
+
+    const handleUpdated = (event: Event) => {
+      const customEvent = event as CustomEvent<{ totalUnread?: number }>;
+      if (typeof customEvent.detail?.totalUnread === 'number') {
+        setUnreadMessages(customEvent.detail.totalUnread);
+      } else {
+        loadUnread();
+      }
+    };
+
+    window.addEventListener('medicare:support-chat-updated', handleUpdated);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      window.removeEventListener('medicare:support-chat-updated', handleUpdated);
+    };
+  }, []);
 
   const getLinkClass = (pageName: string) => {
     return activePage === pageName
@@ -47,6 +93,21 @@ export default function ReceptionistLayout({ children }: { children: React.React
         <div className="flex-1 overflow-y-auto py-4 flex flex-col gap-1 px-3 custom-scrollbar">
           <Link href="/receptionist/dashboard" className={getLinkClass('dashboard')}>
             <Home size={20} className={getIconClass('dashboard')} /> Tổng quan
+          </Link>
+          <Link href="/receptionist/messages" className={getLinkClass('messages')}>
+            <MessageSquare size={20} className={getIconClass('messages')} />
+            <span className="flex-1">Tin nhắn hỗ trợ</span>
+            {unreadMessages > 0 && (
+              <span
+                className={`px-1.5 py-0.5 text-[10px] font-bold rounded-full ${
+                  activePage === 'messages'
+                    ? 'bg-white text-[#2563EB]'
+                    : 'bg-red-500 text-white'
+                }`}
+              >
+                {unreadMessages > 99 ? '99+' : unreadMessages}
+              </span>
+            )}
           </Link>
 
           <Subtitle>TIẾP ĐÓN</Subtitle>
@@ -114,7 +175,9 @@ export default function ReceptionistLayout({ children }: { children: React.React
       <main className="flex-1 flex flex-col h-screen overflow-hidden relative bg-[#F8FAFC]">
         <header className="h-20 bg-white border-b border-slate-200/80 flex items-center justify-between px-8 sticky top-0 z-10 shrink-0">
           <div>
-            <h2 className="text-xl font-bold text-slate-900">Xin chào, Lễ tân Nguyễn Thị Hương 👋</h2>
+            <h2 className="text-xl font-bold text-slate-900">
+              Xin chào, {displayName === 'Lễ tân' ? 'Lễ tân' : `Lễ tân ${displayName}`} 👋
+            </h2>
             <p className="text-sm text-slate-500 mt-0.5">Chúc bạn một ngày làm việc hiệu quả!</p>
           </div>
 
@@ -135,25 +198,28 @@ export default function ReceptionistLayout({ children }: { children: React.React
 
             <div className="flex items-center gap-6">
               <NotificationBell />
-              <button className="relative p-2 text-slate-400 hover:text-[#2563EB] transition-colors">
+              <Link
+                href="/receptionist/messages"
+                title="Tin nhắn hỗ trợ khách hàng"
+                className={`relative p-2 transition-colors rounded-xl ${
+                  activePage === 'messages'
+                    ? 'text-[#2563EB] bg-blue-50'
+                    : 'text-slate-400 hover:text-[#2563EB] hover:bg-blue-50/60'
+                }`}
+              >
                 <MessageSquare size={20} />
-                <span className="absolute top-1.5 right-1.5 h-4 w-4 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center border-2 border-white">
-                  1
-                </span>
-              </button>
+                {unreadMessages > 0 && (
+                  <span className="absolute top-1 right-1 min-w-4 h-4 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center border-2 border-white">
+                    {unreadMessages > 9 ? '9+' : unreadMessages}
+                  </span>
+                )}
+              </Link>
             </div>
 
-            <div className="flex items-center gap-3 pl-4 border-l border-slate-200">
-              <div className="h-10 w-10 rounded-full bg-blue-50 overflow-hidden relative border border-blue-200">
-                <div className="w-full h-full bg-blue-100 flex items-center justify-center text-[#2563EB] font-bold">
-                  NH
-                </div>
-              </div>
-              <div className="flex flex-col">
-                <span className="text-sm font-semibold text-slate-800">Nguyễn Thị Hương</span>
-                <span className="text-xs text-blue-600 font-medium">Lễ tân</span>
-              </div>
-            </div>
+            <ReceptionistAccount
+              fullName={currentReceptionist?.fullName}
+              avatar={currentReceptionist?.avatar}
+            />
           </div>
         </header>
 

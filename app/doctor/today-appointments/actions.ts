@@ -2,6 +2,21 @@
 
 import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
+import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/session';
+import { getPatientClinicalWorkflowStatus } from '@/lib/billing';
+import { completeExaminationByAppointmentOrPatient } from '@/lib/examination-completion';
+
+async function resolveDoctorId(): Promise<number | null> {
+  const cookieStore = await cookies();
+  const signedToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  const session = await verifySessionToken(signedToken);
+  if (session?.uid) return session.uid;
+
+  const userIdStr = cookieStore.get('user_id')?.value;
+  if (!userIdStr) return null;
+  const parsed = parseInt(userIdStr, 10);
+  return Number.isNaN(parsed) ? null : parsed;
+}
 
 export async function getDoctorAppointmentsData(selectedDate?: string) {
   try {
@@ -126,5 +141,61 @@ export async function getDoctorAppointmentsData(selectedDate?: string) {
   } catch (error) {
     console.error('Lỗi lấy dữ liệu lịch khám:', error);
     return { success: false, message: 'Lỗi máy chủ' };
+  }
+}
+
+export async function completeDoctorAppointment(appointmentId: number, force = false) {
+  try {
+    const doctorId = await resolveDoctorId();
+    if (!doctorId) {
+      return { success: false, message: 'Chưa đăng nhập' };
+    }
+
+    const appointment = await prisma.appointment.findUnique({
+      where: { id: appointmentId },
+      select: { id: true, doctorId: true, patientId: true, status: true },
+    });
+
+    if (!appointment) {
+      return { success: false, message: 'Không tìm thấy lịch hẹn.' };
+    }
+    if (appointment.doctorId !== doctorId) {
+      return { success: false, message: 'Bạn không có quyền kết thúc lịch khám này.' };
+    }
+    if (appointment.status === 'HOÀN THÀNH') {
+      return { success: true, message: 'Lượt khám này đã hoàn thành trước đó.' };
+    }
+
+    if (!force) {
+      const workflow = await getPatientClinicalWorkflowStatus(appointment.patientId);
+      if (workflow.hasLabOrder && !workflow.hasEvaluatedLabResult) {
+        return {
+          success: false,
+          requiresConfirmation: true,
+          message:
+            'Bệnh nhân vẫn còn xét nghiệm chưa có kết quả hoặc chưa được đánh giá. Bạn có chắc muốn kết thúc lượt khám ngay không?',
+        };
+      }
+    }
+
+    const result = await completeExaminationByAppointmentOrPatient({
+      appointmentId: appointment.id,
+      doctorId,
+    });
+
+    if (!result.completed && !result.alreadyCompleted) {
+      return {
+        success: false,
+        message: 'Lịch hẹn hiện không ở trạng thái có thể kết thúc khám.',
+      };
+    }
+
+    return {
+      success: true,
+      message: 'Đã kết thúc khám và thông báo cho quầy Lễ tân!',
+    };
+  } catch (error) {
+    console.error('Lỗi khi bác sĩ kết thúc khám:', error);
+    return { success: false, message: 'Lỗi hệ thống khi kết thúc khám.' };
   }
 }

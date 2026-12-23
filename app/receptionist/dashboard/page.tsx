@@ -2,22 +2,24 @@ import React from 'react';
 import { 
   Users, CheckCircle2, Clock, Activity, ClipboardCheck, 
   ChevronLeft, ChevronRight, Phone, Stethoscope, 
-  UserCheck, Ticket, Printer, CalendarPlus, Search, Info
+  UserCheck, Ticket, Printer, CalendarPlus, Search, Info, CreditCard
 } from 'lucide-react';
 import Link from 'next/link';
+import PatientAvatar from '@/components/PatientAvatar';
 import { getDashboardData } from './actions';
 
 export const dynamic = 'force-dynamic';
 
 export default async function ReceptionistDashboard() {
   const result = await getDashboardData();
-  const { stats, appointments, queue, activeRooms, currentDate } = result.data || {};
+  const { stats, appointments, queue, activeRooms, notifications, currentDate } = result.data || {};
 
   // For the UI, we still want to show 0 if data is not available
   const safeStats = stats || { total: 0, checkedIn: 0, waiting: 0, examining: 0, completed: 0, pendingCheckIn: 0, cancelled: 0 };
   const safeQueue = queue || [];
   const safeAppointments = appointments || [];
   const safeActiveRooms = activeRooms || [];
+  const safeNotifications = notifications || [];
 
   return (
     <div className="space-y-6 pb-10">
@@ -135,42 +137,79 @@ export default async function ReceptionistDashboard() {
               <table className="w-full text-sm text-left">
                 <thead className="text-xs text-slate-500 uppercase bg-blue-50/60">
                   <tr>
-                    <th className="px-6 py-4 font-semibold">Bệnh nhân</th>
-                    <th className="px-6 py-4 font-semibold">Bác sĩ - Phòng khám</th>
-                    <th className="px-6 py-4 font-semibold">Trạng thái</th>
-                    <th className="px-6 py-4 font-semibold text-right">Thao tác</th>
+                    <th className="px-4 py-3.5 font-semibold whitespace-nowrap">Bệnh nhân</th>
+                    <th className="px-4 py-3.5 font-semibold whitespace-nowrap">Bác sĩ - Phòng khám</th>
+                    <th className="px-4 py-3.5 font-semibold whitespace-nowrap">Trạng thái</th>
+                    <th className="px-4 py-3.5 font-semibold text-right whitespace-nowrap">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {safeQueue.length === 0 ? (
                     <tr>
-                      <td colSpan={4} className="px-6 py-8 text-center text-slate-500">
+                      <td colSpan={4} className="px-4 py-8 text-center text-slate-500">
                         Không có bệnh nhân trong hàng đợi.
                       </td>
                     </tr>
                   ) : (
-                    safeQueue.map((app: any) => (
+                    safeQueue.map((app: any) => {
+                      const patientCode =
+                        app.patient?.patientProfile?.patientCode ||
+                        `BN${String(app.patientId || '').padStart(4, '0')}`;
+                      return (
                       <tr key={app.id} className="hover:bg-blue-50/40 transition-colors">
-                        <td className="px-6 py-4">
-                          <div className="font-semibold text-gray-800">{app.patient.fullName}</div>
-                          <div className="text-xs text-gray-500">{app.patient.patientCode || 'N/A'}</div>
+                        <td className="px-4 py-3.5 whitespace-nowrap">
+                          <div className="flex items-center gap-3">
+                            <PatientAvatar fullName={app.patient.fullName} size="xs" />
+                            <div>
+                              <div className="font-semibold text-gray-800">{app.patient.fullName}</div>
+                              <div className="text-xs text-gray-500">{patientCode}</div>
+                            </div>
+                          </div>
                         </td>
-                        <td className="px-6 py-4">
-                          <div className="font-medium text-gray-700">BS. {app.doctor.fullName}</div>
-                          <div className="text-xs text-gray-500">{app.room || 'Chưa xếp phòng'}</div>
+                        <td className="px-4 py-3.5 max-w-[230px]">
+                          <div className="font-medium text-gray-700 truncate">BS. {app.doctor.fullName}</div>
+                          <div className="text-xs text-gray-500 truncate" title={app.room || 'Chưa xếp phòng'}>
+                            {app.room || 'Chưa xếp phòng'}
+                          </div>
                         </td>
-                        <td className="px-6 py-4">
-                          {app.status === 'ĐÃ XÁC NHẬN' && <span className="px-2.5 py-1 bg-orange-50 text-orange-600 rounded-full text-xs font-medium border border-orange-100">Đang chờ</span>}
-                          {app.status === 'ĐANG KHÁM' && <span className="px-2.5 py-1 bg-purple-50 text-purple-600 rounded-full text-xs font-medium border border-purple-100">Đang khám</span>}
-                          {app.status === 'CHỜ XÁC NHẬN' && <span className="px-2.5 py-1 bg-gray-50 text-gray-600 rounded-full text-xs font-medium border border-gray-200">Chưa check-in</span>}
+                        <td className="px-4 py-3.5 whitespace-nowrap">
+                          {(app.status === 'ĐÃ XÁC NHẬN' || app.status === 'ĐÃ CẤP SỐ') && (
+                            <span className="inline-flex items-center whitespace-nowrap px-2.5 py-1 bg-orange-50 text-orange-600 rounded-full text-xs font-medium border border-orange-100">
+                              {app.status === 'ĐÃ CẤP SỐ' ? 'Đang chờ' : 'Đã check-in'}
+                            </span>
+                          )}
+                          {app.status === 'ĐANG KHÁM' && (
+                            <span className="inline-flex items-center whitespace-nowrap px-2.5 py-1 bg-purple-50 text-purple-600 rounded-full text-xs font-medium border border-purple-100">
+                              Đang khám
+                            </span>
+                          )}
+                          {app.status === 'CHỜ XÁC NHẬN' && (
+                            <span className="inline-flex items-center whitespace-nowrap px-2.5 py-1 bg-gray-50 text-gray-600 rounded-full text-xs font-medium border border-gray-200">
+                              Chưa check-in
+                            </span>
+                          )}
                         </td>
-                        <td className="px-6 py-4 text-right">
-                          <button className="inline-flex items-center gap-1.5 px-3 py-1.5 text-blue-600 hover:bg-blue-50 rounded-lg text-sm font-medium transition-colors">
-                            <Phone size={16} /> Gọi số
-                          </button>
+                        <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                          <Link
+                            href={
+                              app.status === 'CHỜ XÁC NHẬN'
+                                ? `/receptionist/check-in?q=${encodeURIComponent(
+                                    app.appointmentCode ||
+                                      app.patient?.patientProfile?.patientCode ||
+                                      app.patient?.phone ||
+                                      ''
+                                  )}&appointmentId=${app.id}`
+                                : '/receptionist/queue'
+                            }
+                            className="inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 text-blue-600 hover:bg-blue-50 rounded-lg text-sm font-medium transition-colors"
+                          >
+                            <Phone size={15} className="shrink-0" />
+                            <span>{app.status === 'CHỜ XÁC NHẬN' ? 'Check-in' : 'Gọi số'}</span>
+                          </Link>
                         </td>
                       </tr>
-                    ))
+                      );
+                    })
                   )}
                 </tbody>
               </table>
@@ -225,19 +264,70 @@ export default async function ReceptionistDashboard() {
             </div>
           </div>
 
-          {/* Thông báo (MOCK) */}
+          {/* Thông báo hệ thống & thanh toán */}
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-            <div className="p-5 border-b border-gray-100">
-              <h3 className="font-bold text-gray-800 text-lg">Thông báo hệ thống</h3>
+            <div className="p-5 border-b border-gray-100 flex items-center justify-between">
+              <h3 className="font-bold text-gray-800 text-lg">Thông báo mới nhất</h3>
+              <Link href="/receptionist/invoices" className="text-xs font-semibold text-[#2563EB] hover:underline">
+                Xem hóa đơn
+              </Link>
             </div>
-            <div className="p-2">
-              <div className="flex gap-4 items-start p-3 hover:bg-gray-50 rounded-xl transition-colors">
-                <div className="mt-1 text-blue-500 bg-blue-50 rounded-full p-1.5"><Info size={16} /></div>
-                <div className="flex-1">
-                  <p className="text-sm text-gray-800">Cập nhật hệ thống lấy dữ liệu trực tiếp từ Database thành công.</p>
+            <div className="p-2 divide-y divide-gray-50">
+              {safeNotifications.length === 0 ? (
+                <div className="flex gap-4 items-start p-3 rounded-xl">
+                  <div className="mt-1 text-blue-500 bg-blue-50 rounded-full p-1.5"><Info size={16} /></div>
+                  <div className="flex-1">
+                    <p className="text-sm text-gray-500">Chưa có thông báo mới nào.</p>
+                  </div>
                 </div>
-                <span className="text-xs text-gray-400 whitespace-nowrap">Vừa xong</span>
-              </div>
+              ) : (
+                safeNotifications.map((notif: any) => {
+                  const isPayment = notif.type === 'PAYMENT';
+                  const isSuccess = notif.type === 'SUCCESS';
+                  const timeStr = new Date(notif.createdAt).toLocaleTimeString('vi-VN', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    timeZone: 'Asia/Ho_Chi_Minh',
+                  });
+                  return (
+                    <Link
+                      key={notif.id}
+                      href={notif.link || '/receptionist/invoices'}
+                      className={`flex gap-3.5 items-start p-3 hover:bg-gray-50 rounded-xl transition-colors ${
+                        !notif.isRead ? 'bg-blue-50/30' : ''
+                      }`}
+                    >
+                      <div
+                        className={`mt-0.5 rounded-full p-2 shrink-0 ${
+                          isPayment
+                            ? 'bg-emerald-50 text-emerald-600'
+                            : isSuccess
+                            ? 'bg-blue-50 text-blue-600'
+                            : 'bg-gray-100 text-gray-500'
+                        }`}
+                      >
+                        {isPayment ? (
+                          <CreditCard size={16} />
+                        ) : isSuccess ? (
+                          <CheckCircle2 size={16} />
+                        ) : (
+                          <Info size={16} />
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-bold text-gray-900 truncate">{notif.title}</p>
+                          {!notif.isRead && (
+                            <span className="w-2 h-2 rounded-full bg-[#2563EB] shrink-0"></span>
+                          )}
+                        </div>
+                        <p className="text-xs text-gray-600 mt-0.5 leading-relaxed">{notif.message}</p>
+                      </div>
+                      <span className="text-xs text-gray-400 whitespace-nowrap shrink-0">{timeStr}</span>
+                    </Link>
+                  );
+                })
+              )}
             </div>
           </div>
 

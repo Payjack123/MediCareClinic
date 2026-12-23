@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { searchPatientInsurance, updateInsuranceInfo } from './actions';
 import { useRouter } from 'next/navigation';
+import PatientAvatar from '@/components/PatientAvatar';
 
 export default function InsurancePage() {
   const router = useRouter();
@@ -90,7 +91,7 @@ export default function InsurancePage() {
 
   const handleGoToFee = () => {
     if (patientData?.invoice?.invoiceCode) {
-      router.push(`/receptionist/fee?q=${patientData.invoice.invoiceCode}`);
+      router.push(`/receptionist/fee/${encodeURIComponent(patientData.invoice.invoiceCode)}`);
     } else {
       router.push('/receptionist/fee');
     }
@@ -152,9 +153,12 @@ export default function InsurancePage() {
                 Thông Tin Bệnh Nhân
               </h3>
               <div className="space-y-4">
-                <div>
-                  <p className="text-sm text-gray-500 mb-1">Họ và tên</p>
-                  <p className="font-semibold text-gray-900 text-lg">{patientData.patient.name}</p>
+                <div className="flex items-center gap-3">
+                  <PatientAvatar fullName={patientData.patient.name} size="sm" />
+                  <div>
+                    <p className="text-sm text-gray-500 mb-1">Họ và tên</p>
+                    <p className="font-semibold text-gray-900 text-lg">{patientData.patient.name}</p>
+                  </div>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div>

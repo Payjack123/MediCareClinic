@@ -4,6 +4,32 @@ import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
 import bcrypt from 'bcryptjs';
 import { revalidatePath } from 'next/cache';
+import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/session';
+
+async function resolveReceptionistUser() {
+  const cookieStore = await cookies();
+  const signedToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  const session = await verifySessionToken(signedToken);
+
+  if (session?.uid) {
+    const sessionUser = await prisma.user.findUnique({ where: { id: session.uid } });
+    if (sessionUser) return sessionUser;
+  }
+
+  const userIdStr = cookieStore.get('user_id')?.value;
+  if (userIdStr) {
+    const parsedId = parseInt(userIdStr, 10);
+    if (!Number.isNaN(parsedId)) {
+      const cookieUser = await prisma.user.findUnique({ where: { id: parsedId } });
+      if (cookieUser) return cookieUser;
+    }
+  }
+
+  const fallbackReceptionist = await prisma.user.findFirst({ where: { role: 'RECEPTIONIST' } });
+  if (fallbackReceptionist) return fallbackReceptionist;
+
+  return prisma.user.findUnique({ where: { id: 3 } });
+}
 
 const DEFAULT_DESK_PREFERENCES = {
   deskNumber: 'Quầy 01 - Tiếp đón & Phân luồng trung tâm',
@@ -20,27 +46,7 @@ const DEFAULT_DESK_PREFERENCES = {
 // 1. Get Receptionist Profile & Preferences
 export async function getReceptionistSettings() {
   try {
-    const cookieStore = await cookies();
-    const userIdStr = cookieStore.get('user_id')?.value;
-    
-    let user = null;
-    if (userIdStr) {
-      user = await prisma.user.findUnique({
-        where: { id: parseInt(userIdStr, 10) }
-      });
-    }
-
-    // Fallback to first RECEPTIONIST in database
-    if (!user) {
-      user = await prisma.user.findFirst({
-        where: { role: 'RECEPTIONIST' }
-      });
-    }
-
-    // If still not found, fallback to user id 3 or create default
-    if (!user) {
-      user = await prisma.user.findUnique({ where: { id: 3 } });
-    }
+    const user = await resolveReceptionistUser();
 
     if (!user) {
       return { success: false, message: 'Không tìm thấy tài khoản lễ tân' };
@@ -107,21 +113,13 @@ export async function updateReceptionistProfile(formData: {
   avatar?: string;
 }) {
   try {
-    const cookieStore = await cookies();
-    const userIdStr = cookieStore.get('user_id')?.value;
-    
-    let userId = userIdStr ? parseInt(userIdStr, 10) : 3;
-
-    // Check if target user exists
-    let existingUser = await prisma.user.findUnique({ where: { id: userId } });
-    if (!existingUser) {
-      existingUser = await prisma.user.findFirst({ where: { role: 'RECEPTIONIST' } });
-      if (existingUser) userId = existingUser.id;
-    }
+    const existingUser = await resolveReceptionistUser();
 
     if (!existingUser) {
       return { success: false, message: 'Không tìm thấy tài khoản người dùng' };
     }
+
+    const userId = existingUser.id;
 
     // Check email uniqueness if email changed
     if (formData.email !== existingUser.email) {
@@ -173,9 +171,8 @@ export async function updateReceptionistProfile(formData: {
 // 3. Update Desk Preferences
 export async function updateDeskPreferences(preferences: typeof DEFAULT_DESK_PREFERENCES) {
   try {
-    const cookieStore = await cookies();
-    const userIdStr = cookieStore.get('user_id')?.value;
-    const userId = userIdStr ? parseInt(userIdStr, 10) : 3;
+    const user = await resolveReceptionistUser();
+    const userId = user?.id ?? 3;
 
     const settingKey = `receptionist_desk_settings_${userId}`;
     const jsonValue = JSON.stringify(preferences);
@@ -223,19 +220,13 @@ export async function updateReceptionistPassword(data: {
       return { success: false, message: 'Mật khẩu mới phải có ít nhất 6 ký tự!' };
     }
 
-    const cookieStore = await cookies();
-    const userIdStr = cookieStore.get('user_id')?.value;
-    let userId = userIdStr ? parseInt(userIdStr, 10) : 3;
-
-    let user = await prisma.user.findUnique({ where: { id: userId } });
-    if (!user) {
-      user = await prisma.user.findFirst({ where: { role: 'RECEPTIONIST' } });
-      if (user) userId = user.id;
-    }
+    const user = await resolveReceptionistUser();
 
     if (!user) {
       return { success: false, message: 'Tài khoản không tồn tại!' };
     }
+
+    const userId = user.id;
 
     // Verify current password
     const isMatch = await bcrypt.compare(data.currentPassword, user.passwordHash);

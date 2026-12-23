@@ -25,6 +25,7 @@ function CreatePrescriptionContent() {
   const [diagnosis, setDiagnosis] = useState('');
   const [notes, setNotes] = useState('');
   const [followUpDate, setFollowUpDate] = useState('');
+  const [autoCompleteExam, setAutoCompleteExam] = useState(true);
 
   // Medicines
   const [items, setItems] = useState<any[]>([]);
@@ -141,7 +142,8 @@ function CreatePrescriptionContent() {
       notes,
       status,
       followUpDate,
-      items
+      items,
+      completeExam: status === 'Đã kê' ? autoCompleteExam : false,
     });
 
     if (res.success) {
@@ -284,39 +286,6 @@ function CreatePrescriptionContent() {
                 className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB] transition-all font-medium"
               />
             </div>
-
-            {/* Hiển thị kiểm tra 3 bước bắt buộc trước khi phát hành đơn thuốc */}
-            {activePatient && workflowStatus && (
-              <div className={`mt-6 rounded-xl border p-4 ${workflowStatus.canPrescribe ? 'bg-green-50/70 border-green-200' : 'bg-amber-50/70 border-amber-200'}`}>
-                <p className="text-xs font-bold uppercase tracking-wider text-gray-700 mb-3">
-                  Điều kiện bắt buộc trước khi phát hành đơn thuốc & tổng hợp hóa đơn
-                </p>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-                  <div className={`flex items-center gap-2 p-2.5 rounded-lg border ${workflowStatus.hasCheckedIn ? 'bg-white border-green-200 text-green-700' : 'bg-white border-red-200 text-red-600'}`}>
-                    {workflowStatus.hasCheckedIn ? <CheckCircle2 size={16} className="shrink-0" /> : <AlertCircle size={16} className="shrink-0" />}
-                    <span className="font-semibold">1. Lễ tân đã xác nhận đến</span>
-                  </div>
-                  <div className={`flex items-center justify-between gap-2 p-2.5 rounded-lg border ${workflowStatus.hasLabOrder ? 'bg-white border-green-200 text-green-700' : 'bg-white border-red-200 text-red-600'}`}>
-                    <span className="flex items-center gap-2 font-semibold">
-                      {workflowStatus.hasLabOrder ? <CheckCircle2 size={16} className="shrink-0" /> : <AlertCircle size={16} className="shrink-0" />}
-                      2. Đã chỉ định xét nghiệm
-                    </span>
-                    {!workflowStatus.hasLabOrder && (
-                      <Link href="/doctor/test-orders" className="underline font-bold text-blue-600 shrink-0">Chỉ định</Link>
-                    )}
-                  </div>
-                  <div className={`flex items-center justify-between gap-2 p-2.5 rounded-lg border ${workflowStatus.hasEvaluatedLabResult ? 'bg-white border-green-200 text-green-700' : 'bg-white border-red-200 text-red-600'}`}>
-                    <span className="flex items-center gap-2 font-semibold">
-                      {workflowStatus.hasEvaluatedLabResult ? <CheckCircle2 size={16} className="shrink-0" /> : <AlertCircle size={16} className="shrink-0" />}
-                      3. Đã đánh giá KQ xét nghiệm
-                    </span>
-                    {!workflowStatus.hasEvaluatedLabResult && (
-                      <Link href="/doctor/test-results" className="underline font-bold text-blue-600 shrink-0">Xem KQ</Link>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
           </div>
 
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
@@ -402,7 +371,7 @@ function CreatePrescriptionContent() {
                   </tbody>
                 </table>
                 <div className="px-4 py-3 bg-blue-50/60 border-t border-gray-200 flex items-center justify-between text-sm">
-                  <span className="font-semibold text-gray-600">Tạm tính tiền thuốc (sẽ gộp cùng phí khám + xét nghiệm & đối chiếu BHYT):</span>
+                  <span className="font-semibold text-gray-600">Tổng tiền thuốc:</span>
                   <span className="font-black text-[#2563EB] text-base">{totalMedicinePrice.toLocaleString('vi-VN')} ₫</span>
                 </div>
               </div>
@@ -425,7 +394,24 @@ function CreatePrescriptionContent() {
                   className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB] transition-all font-medium resize-none"
                 ></textarea>
               </div>
-              <div className="flex flex-col justify-end h-full pt-6">
+              <div className="flex flex-col justify-end h-full pt-2 gap-4">
+                <label className="flex items-start gap-3 p-3.5 rounded-xl bg-blue-50/70 border border-blue-100 cursor-pointer hover:bg-blue-50 transition">
+                  <input
+                    type="checkbox"
+                    checked={autoCompleteExam}
+                    onChange={(e) => setAutoCompleteExam(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded border-gray-300 text-[#2563EB] focus:ring-[#2563EB] cursor-pointer"
+                  />
+                  <div>
+                    <p className="text-sm font-bold text-gray-900">
+                      Tự động kết thúc lượt khám & báo quầy Lễ tân
+                    </p>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      Chuyển trạng thái lịch hẹn sang Đã khám và gửi thông báo chốt hàng đợi khi phát hành đơn thuốc.
+                    </p>
+                  </div>
+                </label>
+
                 <div className="flex gap-4 mt-auto">
                   <button
                     onClick={() => handleSubmit('Nháp')}
@@ -440,7 +426,7 @@ function CreatePrescriptionContent() {
                     className="flex-[2] bg-[#2563EB] text-white font-bold py-3.5 rounded-xl hover:bg-blue-700 transition shadow-lg flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {isSubmitting ? <Loader2 className="animate-spin" size={20} /> : <Send size={20} />}
-                    Phát hành Đơn thuốc & Tổng hợp Hóa đơn
+                    Phát hành đơn thuốc
                   </button>
                 </div>
               </div>

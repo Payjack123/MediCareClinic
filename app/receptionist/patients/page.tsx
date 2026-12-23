@@ -6,6 +6,7 @@ import {
   CreditCard, ShieldPlus, MoreVertical, FileText,
   Calendar, CheckCircle2, UserPlus, Clock
 } from 'lucide-react';
+import PatientAvatar from '@/components/PatientAvatar';
 import { getPatients } from './actions';
 
 export default function PatientsListPage() {
@@ -137,7 +138,8 @@ export default function PatientsListPage() {
                 
                 {/* Info Column */}
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center flex-wrap gap-2 text-sm mb-3">
+                  <div className="flex items-center flex-wrap gap-2.5 text-sm mb-3">
+                    <PatientAvatar fullName={p.name} size="base" />
                     <span className="font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded">{p.patientCode}</span>
                     <span className="text-gray-300 hidden sm:inline">|</span>
                     <span className="font-black text-gray-900 text-lg">{p.name}</span>
@@ -230,13 +232,16 @@ export default function PatientsListPage() {
             
             <div className="flex-1 overflow-y-auto p-6 space-y-4">
               <div className="flex justify-between items-center pb-4 border-b border-gray-100">
-                <div>
-                  <p className="text-sm text-gray-500">Mã BN</p>
-                  <p className="font-bold text-blue-600">{selectedPatient.patientCode}</p>
+                <div className="flex items-center gap-3">
+                  <PatientAvatar fullName={selectedPatient.fullName || selectedPatient.name} size="sm" />
+                  <div>
+                    <p className="text-sm text-gray-500">Họ và tên</p>
+                    <p className="font-bold text-gray-900">{selectedPatient.fullName || selectedPatient.name}</p>
+                  </div>
                 </div>
                 <div className="text-right">
-                  <p className="text-sm text-gray-500">Họ và tên</p>
-                  <p className="font-bold text-gray-900">{selectedPatient.fullName}</p>
+                  <p className="text-sm text-gray-500">Mã BN</p>
+                  <p className="font-bold text-blue-600">{selectedPatient.patientCode}</p>
                 </div>
               </div>
               

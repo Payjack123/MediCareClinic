@@ -79,3 +79,53 @@ export async function notifyDoctorOfNewBooking(params: {
     ctx.doctorLink
   );
 }
+
+export async function notifyReceptionistsOfPatientPayment(params: {
+  patientName: string;
+  patientCode?: string | null;
+  invoiceCode: string;
+  paymentRef: string;
+  finalAmount: number;
+  paymentMethod: string;
+}) {
+  const receptionists = await prisma.user.findMany({
+    where: {
+      role: 'RECEPTIONIST',
+      status: 'Hoạt động',
+    },
+    select: { id: true },
+  });
+
+  if (receptionists.length === 0) return;
+
+  const isBankTransfer = params.paymentMethod.toLowerCase().includes('chuyển khoản');
+  const title = isBankTransfer
+    ? 'Bệnh nhân đã chuyển tiền viện phí'
+    : 'Bệnh nhân đã thanh toán viện phí';
+  const actionLabel = isBankTransfer ? 'chuyển khoản thanh toán' : 'thanh toán';
+  const codeText = params.patientCode ? ` (${params.patientCode})` : '';
+  const amountText = params.finalAmount.toLocaleString('vi-VN');
+  const message = `Bệnh nhân ${params.patientName}${codeText} đã ${actionLabel} ${amountText} ₫ cho hóa đơn ${params.invoiceCode} (Mã biên lai: ${params.paymentRef}).`;
+
+  await Promise.all(
+    receptionists.map(async (rec) => {
+      const existing = await prisma.notification.findFirst({
+        where: {
+          userId: rec.id,
+          type: 'PAYMENT',
+          message: { contains: params.invoiceCode },
+        },
+        select: { id: true },
+      });
+      if (existing) return;
+
+      await createNotification(
+        rec.id,
+        title,
+        message,
+        'PAYMENT',
+        '/receptionist/invoices'
+      );
+    })
+  );
+}

@@ -84,7 +84,7 @@ export default function NotificationBell() {
       if (document.visibilityState === 'visible') {
         fetchNotifications(false);
       }
-    }, 20000);
+    }, 10000);
 
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);

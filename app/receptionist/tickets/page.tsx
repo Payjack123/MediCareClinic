@@ -9,6 +9,7 @@ import { useSearchParams } from 'next/navigation';
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import dayjs from "dayjs";
+import PatientAvatar from '@/components/PatientAvatar';
 import { getCheckedInAppointments, issueQueueNumber, getRoomQueueStats } from './actions';
 import { Suspense } from 'react';
 
@@ -255,7 +256,7 @@ function TicketsContent() {
                           </td>
                           <td className="px-4 py-4">
                             <div className="flex items-center gap-3">
-                              <img src={`https://ui-avatars.com/api/?name=${encodeURIComponent(patient.name)}&background=eff6ff&color=2563eb`} className="w-8 h-8 rounded-full" alt="avatar" />
+                              <PatientAvatar fullName={patient.name} size="xs" />
                               <div>
                                 <div className="font-bold text-gray-900">{patient.name}</div>
                                 <div className="text-[11px] text-gray-500">{patient.yob} - {patient.gender}</div>
@@ -314,7 +315,7 @@ function TicketsContent() {
                       <h4 className="text-xs font-bold text-gray-800 uppercase tracking-wider mb-4">Thông tin bệnh nhân</h4>
 
                       <div className="flex flex-col items-center mb-5 text-center">
-                        <img src={`https://ui-avatars.com/api/?name=${encodeURIComponent(selectedPatient.name)}&background=2563eb&color=fff&size=80`} className="w-20 h-20 rounded-full border-4 border-white shadow-sm mb-3" alt="avatar" />
+                        <PatientAvatar fullName={selectedPatient.name} size="md" className="border-4 mb-3" />
                         <h5 className="font-bold text-lg text-gray-900">{selectedPatient.name}</h5>
                         <div className="flex items-center gap-1 text-sm text-gray-500 mt-1">
                           <User size={14} /> {selectedPatient.gender}, {selectedPatient.age} tuổi ({selectedPatient.dob})

@@ -2,6 +2,7 @@
 
 import prisma from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
+import { syncPatientInvoices } from '@/lib/billing';
 
 // 1. Get all queue appointments for a specific date
 export async function getQueueList(dateStr: string) {
@@ -13,12 +14,25 @@ export async function getQueueList(dateStr: string) {
       },
       include: {
         patient: { include: { patientProfile: true } },
-        doctor: true
+        doctor: true,
+        invoice: { select: { createdAt: true } }
       },
       orderBy: [
         { queueNumber: 'asc' } // Sorted by queue number
       ]
     });
+
+    const patientIds = Array.from(new Set(appointments.map((a) => a.patientId)));
+    const checkInNotifs = patientIds.length > 0
+      ? await prisma.notification.findMany({
+          where: {
+            userId: { in: patientIds },
+            title: { in: ['Check-in lịch khám thành công', 'Cập nhật trạng thái lịch hẹn'] }
+          },
+          orderBy: { createdAt: 'desc' },
+          select: { userId: true, message: true, createdAt: true }
+        })
+      : [];
 
     const result = await Promise.all(appointments.map(async (appointment: any) => {
       let displayPatientName = appointment.patient.fullName;
@@ -71,9 +85,16 @@ export async function getQueueList(dateStr: string) {
         }
       }
 
-      // Calculate waiting time if status is 'ĐÃ CẤP SỐ'
-      // Mock calculation for UI purposes based on updated time
-      const checkInTime = appointment.updatedAt ? new Date(appointment.updatedAt) : new Date();
+      const codeMarker = appointment.appointmentCode || `#${appointment.id}`;
+      const matchedNotif = checkInNotifs.find(
+        (n) =>
+          n.userId === appointment.patientId &&
+          n.message.includes(codeMarker) &&
+          (n.message.includes('check-in') || n.message.includes('ĐÃ XÁC NHẬN'))
+      );
+      const checkInTime = new Date(
+        matchedNotif?.createdAt || appointment.invoice?.createdAt || appointment.createdAt
+      );
       const now = new Date();
       let waitingMinutes = Math.floor((now.getTime() - checkInTime.getTime()) / 60000);
       if (waitingMinutes < 0) waitingMinutes = 0;
@@ -95,7 +116,11 @@ export async function getQueueList(dateStr: string) {
         appointmentCode: appointment.appointmentCode || 'N/A',
         patientCode: finalPatientCode,
         appointmentTime: appointment.bookingTime,
-        checkInTime: checkInTime.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
+        checkInTime: checkInTime.toLocaleTimeString('vi-VN', {
+          hour: '2-digit',
+          minute: '2-digit',
+          timeZone: 'Asia/Ho_Chi_Minh',
+        }),
         waitTime: `${waitingMinutes} phút`,
         status: mappedStatus,
         doctor: `BS. ${appointment.doctor.fullName}`,
@@ -162,11 +187,18 @@ export async function callNextPatient(dateStr: string) {
 // 4. Update Status (Hoàn thành, Hủy, Bỏ lượt)
 export async function updateQueueStatus(appointmentId: number, newStatus: string) {
   try {
-    await prisma.appointment.update({
+    const updated = await prisma.appointment.update({
       where: { id: appointmentId },
-      data: { status: newStatus }
+      data: { status: newStatus },
+      select: { patientId: true }
     });
+    if (newStatus === 'HOÀN THÀNH' || newStatus === 'ĐÃ HỦY') {
+      await syncPatientInvoices(updated.patientId);
+    }
     revalidatePath('/receptionist/queue');
+    revalidatePath('/receptionist/dashboard');
+    revalidatePath('/doctor/today-appointments');
+    revalidatePath('/doctor/dashboard');
     return { success: true };
   } catch (error) {
     console.error('Lỗi khi cập nhật trạng thái:', error);

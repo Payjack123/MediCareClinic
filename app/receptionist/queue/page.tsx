@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   Search, Calendar, RefreshCcw, User, Phone, MapPin, 
   CheckCircle2, Clock, Volume2, RotateCcw, XSquare, Printer, Settings, ChevronLeft, ChevronRight, Activity, ChevronDown, Loader2
@@ -8,6 +8,8 @@ import {
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import dayjs from "dayjs";
+import PatientAvatar from '@/components/PatientAvatar';
+import { notifyNotificationsUpdated } from '@/lib/notifications-client';
 import { getQueueList, callPatient, callNextPatient, updateQueueStatus, transferTurn, getFilterMetadata } from './actions';
 
 export default function QueuePage() {
@@ -23,10 +25,61 @@ export default function QueuePage() {
   const [filterDoctor, setFilterDoctor] = useState('all');
 
   const [filterData, setFilterData] = useState({ specialties: [] as string[], rooms: [] as string[], doctors: [] as string[] });
+  const prevExaminingCountRef = useRef<number | null>(null);
+
+  const fetchData = useCallback(async (options?: { silent?: boolean }) => {
+    if (!options?.silent) {
+      setIsLoading(true);
+    }
+    const [year, month, day] = filterDate.split('-');
+    const formattedDate = `${day}/${month}/${year}`;
+    
+    const res = await getQueueList(formattedDate);
+    if (res.success) {
+      setQueue(res.data);
+      const nextExaminingCount = res.data.filter((p: any) => p.status === 'Đang khám').length;
+      if (
+        options?.silent &&
+        prevExaminingCountRef.current !== null &&
+        nextExaminingCount !== prevExaminingCountRef.current
+      ) {
+        notifyNotificationsUpdated();
+      }
+      prevExaminingCountRef.current = nextExaminingCount;
+    }
+    if (!options?.silent) {
+      setIsLoading(false);
+    }
+  }, [filterDate]);
 
   useEffect(() => {
+    prevExaminingCountRef.current = null;
     fetchData();
-  }, [filterDate]);
+  }, [fetchData]);
+
+  // Tự động đồng bộ hàng đợi mỗi 10 giây và khi quay lại tab để phản ánh ngay khi bác sĩ kết thúc khám
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchData({ silent: true });
+      }
+    }, 10000);
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        fetchData({ silent: true });
+      }
+    };
+
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+    };
+  }, [fetchData]);
 
   useEffect(() => {
     const loadFilterData = async () => {
@@ -37,18 +90,6 @@ export default function QueuePage() {
     };
     loadFilterData();
   }, []);
-
-  const fetchData = async () => {
-    setIsLoading(true);
-    const [year, month, day] = filterDate.split('-');
-    const formattedDate = `${day}/${month}/${year}`;
-    
-    const res = await getQueueList(formattedDate);
-    if (res.success) {
-      setQueue(res.data);
-    }
-    setIsLoading(false);
-  };
 
   const handleCallPatient = async (id: number) => {
     setIsActionLoading(true);
@@ -167,7 +208,7 @@ export default function QueuePage() {
             </div>
           </div>
           <div className="w-32">
-            <button onClick={fetchData} className="w-full px-4 py-2.5 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2">
+            <button onClick={() => fetchData()} className="w-full px-4 py-2.5 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2">
               <RefreshCcw size={16} /> Làm mới
             </button>
           </div>
@@ -205,7 +246,7 @@ export default function QueuePage() {
                     </div>
                     
                     <div className="flex items-center gap-3 mb-4">
-                      <img src={`https://ui-avatars.com/api/?name=${encodeURIComponent(patient.name)}&background=16a34a&color=fff`} className="w-10 h-10 rounded-full" alt="avatar" />
+                      <PatientAvatar fullName={patient.name} size="base" />
                       <div>
                         <h3 className="text-sm font-bold text-gray-900">{patient.name}</h3>
                         <div className="text-xs text-gray-500">{patient.gender} - {patient.age} tuổi • {patient.phone}</div>
@@ -281,7 +322,7 @@ export default function QueuePage() {
                       <td className="px-5 py-4 font-black text-orange-500 text-base">{item.queueNumber}</td>
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-3">
-                          <img src={`https://ui-avatars.com/api/?name=${encodeURIComponent(item.name)}&background=f3f4f6&color=4b5563`} className="w-8 h-8 rounded-full" alt="avatar" />
+                          <PatientAvatar fullName={item.name} size="xs" />
                           <div>
                             <div className="font-bold text-gray-900">{item.name}</div>
                             <div className="text-[11px] text-gray-500">{item.gender} - {item.age} tuổi &nbsp; • &nbsp; <Phone size={10} className="inline"/> {item.phone}</div>

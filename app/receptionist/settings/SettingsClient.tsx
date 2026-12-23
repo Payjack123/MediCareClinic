@@ -1,12 +1,14 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   User, Mail, Phone, Calendar, MapPin, Shield, Lock, 
   Bell, Volume2, Printer, CheckCircle2, AlertCircle, Save, 
   Sparkles, Laptop, Smartphone, KeyRound, Check, RefreshCw, 
   Building2, Clock, VolumeX, Eye, EyeOff, Radio, Settings2, BadgeCheck
 } from 'lucide-react';
+import ReceptionistAvatar from '@/components/ReceptionistAvatar';
+import { updateCurrentReceptionist } from '@/components/ReceptionistAccount';
 import { 
   updateReceptionistProfile, 
   updateDeskPreferences, 
@@ -33,6 +35,16 @@ export default function SettingsClient({ initialUser, initialPreferences }: Sett
     avatar: initialUser?.avatar || ''
   });
   const [isProfileSaving, setIsProfileSaving] = useState(false);
+
+  useEffect(() => {
+    if (initialUser) {
+      updateCurrentReceptionist({
+        id: initialUser.id,
+        fullName: initialUser.fullName || '',
+        avatar: initialUser.avatar || null,
+      });
+    }
+  }, [initialUser]);
 
   // Form states - Desk Preferences
   const [deskPreferences, setDeskPreferences] = useState({
@@ -115,6 +127,11 @@ export default function SettingsClient({ initialUser, initialPreferences }: Sett
     try {
       const res = await updateReceptionistProfile(profileData);
       if (res.success) {
+        updateCurrentReceptionist({
+          id: initialUser?.id,
+          fullName: res.data?.fullName ?? profileData.fullName,
+          avatar: res.data?.avatar ?? (profileData.avatar || null),
+        });
         showToast(res.message);
       } else {
         showToast(res.message, 'error');
@@ -206,14 +223,13 @@ export default function SettingsClient({ initialUser, initialPreferences }: Sett
         <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 relative z-10 text-center sm:text-left">
           {/* Avatar with status indicator */}
           <div className="relative group">
-            <div className="w-24 h-24 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-500 text-white flex items-center justify-center font-black text-3xl shadow-md shadow-blue-100 border-4 border-white overflow-hidden">
-              {profileData.avatar ? (
-                <img src={profileData.avatar} alt="Avatar" className="w-full h-full object-cover" />
-              ) : (
-                (profileData.fullName || 'LT').split(' ').slice(-2).map((n: string) => n[0]).join('')
-              )}
-            </div>
-            <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-emerald-500 border-2 border-white flex items-center justify-center" title="Trực tuyến">
+            <ReceptionistAvatar
+              fullName={profileData.fullName}
+              avatar={profileData.avatar}
+              size="lg"
+              className="border-4 border-white shadow-md"
+            />
+            <div className="absolute bottom-0 right-0 w-6 h-6 rounded-full bg-emerald-500 border-2 border-white flex items-center justify-center" title="Trực tuyến">
               <span className="w-2 h-2 rounded-full bg-white animate-pulse"></span>
             </div>
           </div>

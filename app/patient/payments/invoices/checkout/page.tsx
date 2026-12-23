@@ -3,11 +3,20 @@ import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
-  ChevronLeft, Loader2, Landmark, Wallet, Users, ShieldCheck, Lock, ArrowLeft
+  ChevronLeft, Loader2, Landmark, Wallet, Users, ShieldCheck, Lock, ArrowLeft,
+  CheckCircle2, Copy, Check, FileText, Receipt, Clock
 } from 'lucide-react';
 import QRCode from 'react-qr-code';
 import { getPatientBillingData, confirmInvoicePayment, checkPayment } from '@/app/patient/payments/invoices/actions';
 import { notifyNotificationsUpdated } from '@/lib/notifications-client';
+
+interface PaymentReceipt {
+  invoiceCode: string;
+  paymentRef: string;
+  paymentDate: string;
+  paymentMethod: string;
+  finalAmount: number;
+}
 
 function InvoicePaymentContent() {
   const router = useRouter();
@@ -18,10 +27,22 @@ function InvoicePaymentContent() {
   const [isProcessing, setIsSubmitting] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<'BANK' | 'COUNTER'>('COUNTER');
   const [showQR, setShowQR] = useState(false);
+  const [receipt, setReceipt] = useState<PaymentReceipt | null>(null);
+  const [copiedKey, setCopiedKey] = useState<'invoice' | 'receipt' | null>(null);
+
+  const handleCopy = async (value: string, key: 'invoice' | 'receipt') => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 2000);
+    } catch {
+      // Ignore clipboard permission errors
+    }
+  };
 
   useEffect(() => {
     let interval: NodeJS.Timeout;
-    if (showQR && id) {
+    if (showQR && id && !receipt) {
       interval = setInterval(async () => {
         try {
           const res = await checkPayment(id);
@@ -29,14 +50,22 @@ function InvoicePaymentContent() {
             clearInterval(interval);
             // Thông báo cho chuông thông báo tải lại ngay sau khi thanh toán QR thành công
             notifyNotificationsUpdated();
-            alert("Thanh toán thành công!");
-            router.push('/patient/payments/history');
+            setShowQR(false);
+            setReceipt(
+              res.data ?? {
+                invoiceCode: id,
+                paymentRef: `BL-${id}`,
+                paymentDate: new Date().toLocaleString('vi-VN'),
+                paymentMethod: 'Chuyển khoản ngân hàng',
+                finalAmount: 0,
+              }
+            );
           }
         } catch (e) { }
       }, 3000);
     }
     return () => clearInterval(interval);
-  }, [showQR, id, router]);
+  }, [showQR, id, receipt]);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -65,8 +94,15 @@ function InvoicePaymentContent() {
     if (res.success) {
       // Thông báo cho chuông thông báo tải lại ngay sau khi thanh toán tại quầy thành công
       notifyNotificationsUpdated();
-      alert("Thanh toán thành công!");
-      router.push('/patient/payments/history');
+      setReceipt(
+        res.data ?? {
+          invoiceCode: id || `HD${rawId}`,
+          paymentRef: `BL-${rawId}`,
+          paymentDate: new Date().toLocaleString('vi-VN'),
+          paymentMethod: 'Thanh toán tại quầy (Tiền mặt)',
+          finalAmount: 0,
+        }
+      );
     } else {
       alert(res.message);
     }
@@ -91,6 +127,101 @@ function InvoicePaymentContent() {
         <Link href="/patient/payments/invoices/pending" className="mt-4 text-[#2563EB] hover:underline font-bold">
           Quay lại danh sách
         </Link>
+      </div>
+    );
+  }
+
+  if (receipt) {
+    const paidAmountText = receipt.finalAmount > 0
+      ? receipt.finalAmount.toLocaleString('vi-VN')
+      : activeInvoice.final;
+
+    return (
+      <div className="w-full max-w-2xl mx-auto space-y-6 animate-in fade-in zoom-in-95 duration-300">
+        <div className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-green-100">
+          <div className="text-center pb-6 mb-6 border-b border-gray-100">
+            <div className="w-20 h-20 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-4 shadow-sm">
+              <CheckCircle2 size={42} />
+            </div>
+            <h1 className="text-2xl font-black text-gray-900">Thanh toán thành công!</h1>
+            <p className="text-sm text-gray-500 mt-1">
+              Giao dịch viện phí của bạn đã được ghi nhận trên hệ thống MediCare.
+            </p>
+            <p className="font-black text-3xl text-[#2563EB] mt-4">
+              {paidAmountText} <span className="text-2xl">₫</span>
+            </p>
+          </div>
+
+          <div className="space-y-3 mb-8">
+            <div className="flex items-center justify-between gap-3 p-4 rounded-xl bg-blue-50/70 border border-blue-100">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-lg bg-white text-[#2563EB] flex items-center justify-center border border-blue-100 shrink-0">
+                  <FileText size={20} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Mã hóa đơn</p>
+                  <p className="font-black text-gray-900 text-lg truncate">{receipt.invoiceCode}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleCopy(receipt.invoiceCode, 'invoice')}
+                className="px-3 py-1.5 rounded-lg bg-white border border-blue-200 text-[#2563EB] hover:bg-blue-50 text-xs font-bold flex items-center gap-1.5 shrink-0 transition cursor-pointer"
+              >
+                {copiedKey === 'invoice' ? <Check size={14} /> : <Copy size={14} />}
+                {copiedKey === 'invoice' ? 'Đã chép' : 'Sao chép'}
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 p-4 rounded-xl bg-emerald-50/70 border border-emerald-100">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-lg bg-white text-emerald-600 flex items-center justify-center border border-emerald-100 shrink-0">
+                  <Receipt size={20} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Mã biên lai / giao dịch</p>
+                  <p className="font-black text-emerald-800 text-lg truncate">{receipt.paymentRef}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleCopy(receipt.paymentRef, 'receipt')}
+                className="px-3 py-1.5 rounded-lg bg-white border border-emerald-200 text-emerald-700 hover:bg-emerald-50 text-xs font-bold flex items-center gap-1.5 shrink-0 transition cursor-pointer"
+              >
+                {copiedKey === 'receipt' ? <Check size={14} /> : <Copy size={14} />}
+                {copiedKey === 'receipt' ? 'Đã chép' : 'Sao chép'}
+              </button>
+            </div>
+
+            <div className="grid sm:grid-cols-2 gap-3 pt-1">
+              <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-100">
+                <p className="text-xs text-gray-500 mb-1">Phương thức thanh toán</p>
+                <p className="text-sm font-bold text-gray-900">{receipt.paymentMethod}</p>
+              </div>
+              <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-100">
+                <p className="text-xs text-gray-500 mb-1 flex items-center gap-1">
+                  <Clock size={12} /> Thời gian xác nhận
+                </p>
+                <p className="text-sm font-bold text-gray-900">{receipt.paymentDate}</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-3">
+            <Link
+              href={`/patient/payments/invoices/details?id=${receipt.invoiceCode}`}
+              className="flex-1 text-center py-3.5 px-5 rounded-xl border border-gray-200 text-gray-700 font-bold text-sm hover:bg-gray-50 transition"
+            >
+              Xem chi tiết hóa đơn
+            </Link>
+            <Link
+              href="/patient/payments/history"
+              className="flex-1 text-center py-3.5 px-5 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-sm shadow-md shadow-blue-200 transition"
+            >
+              Xem lịch sử thanh toán
+            </Link>
+          </div>
+        </div>
       </div>
     );
   }

@@ -3,6 +3,8 @@
 import prisma from '@/lib/prisma';
 import dayjs from 'dayjs';
 import { revalidatePath } from 'next/cache';
+import { cookies } from 'next/headers';
+import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/session';
 
 export interface ReportFilterParams {
   preset?: 'today' | 'yesterday' | '7days' | 'month' | 'all' | 'custom';
@@ -329,6 +331,7 @@ export async function getReceptionistReportData(filters: ReportFilterParams = {}
     const doctorMap: Record<number, {
       id: number;
       name: string;
+      avatar: string | null;
       specialty: string;
       room: string;
       patientCount: number;
@@ -343,6 +346,7 @@ export async function getReceptionistReportData(filters: ReportFilterParams = {}
         doctorMap[docId] = {
           id: docId,
           name: apt.doctor?.fullName || `Bác sĩ #${docId}`,
+          avatar: apt.doctor?.avatar || null,
           specialty: apt.specialty || 'Chung',
           room: apt.room || 'Phòng 201',
           patientCount: 0,
@@ -408,6 +412,18 @@ export async function getReceptionistReportData(filters: ReportFilterParams = {}
       reason: apt.reason || 'Khám bệnh định kỳ'
     }));
 
+    const cookieStore = await cookies();
+    const signedToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+    const session = await verifySessionToken(signedToken);
+    let receptionistName = 'Nguyễn Thị Hương';
+    if (session?.uid) {
+      const currentUser = await prisma.user.findUnique({
+        where: { id: session.uid },
+        select: { fullName: true }
+      });
+      if (currentUser?.fullName) receptionistName = currentUser.fullName;
+    }
+
     return {
       success: true,
       data: {
@@ -457,7 +473,7 @@ export async function getReceptionistReportData(filters: ReportFilterParams = {}
         appointmentsList,
         summary: {
           reportGeneratedAt: now.format('DD/MM/YYYY HH:mm:ss'),
-          receptionistName: 'Nguyễn Thị Hương',
+          receptionistName,
           clinicName: 'Phòng khám Đa khoa Quốc tế MediCare'
         }
       }
