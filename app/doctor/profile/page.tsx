@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 
 import DoctorSidebar from "@/app/doctor/Sidebar";
-import DoctorAccount from "@/components/DoctorAccount";
+import DoctorAccount, { updateCurrentDoctor } from "@/components/DoctorAccount";
 import DoctorAvatar from "@/components/DoctorAvatar";
 
 import { getDoctorProfileData, updateDoctorProfileData } from '@/app/doctor/profile/actions';
@@ -90,6 +90,10 @@ export default function DoctorProfile() {
     setIsSaving(false);
     
     if (res.success) {
+      updateCurrentDoctor({
+        fullName: editForm.fullName,
+        specialty: editForm.specialty.trim() || null,
+      });
       alert(res.message);
       setIsEditProfileOpen(false);
       setIsEditScheduleOpen(false);

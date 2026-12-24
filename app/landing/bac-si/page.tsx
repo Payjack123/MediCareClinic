@@ -1,7 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import prisma from '@/lib/prisma';
-import { 
+import {
   Phone, Mail, MapPin,
   Activity, Users, Menu
 } from 'lucide-react';
@@ -35,7 +35,7 @@ export default async function BacSiPage() {
   }
   return (
     <div className="min-h-screen bg-[#f8fafc] text-gray-800 font-sans relative">
-      
+
       {/* NAVBAR DÙNG CHUNG ĐỒNG BỘ ĐĂNG NHẬP / ĐĂNG KÝ */}
       <LandingNavbar />
 
@@ -69,7 +69,7 @@ export default async function BacSiPage() {
       <footer className="bg-[#0B1325] text-gray-300 pt-16 pb-8 text-sm mt-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8 mb-12">
-            
+
             {/* Col 1: Brand & Info */}
             <div className="lg:col-span-2 pr-8">
               <div className="flex items-center gap-2 mb-6">
@@ -79,7 +79,7 @@ export default async function BacSiPage() {
                 <span className="font-bold text-2xl text-white">Medi<span className="text-blue-400">Care</span></span>
               </div>
               <p className="mb-4 text-gray-400 leading-relaxed">
-                Công ty Cổ phần Công nghệ Y tế MediCare.<br/>
+                Công ty Cổ phần Công nghệ Y tế MediCare.<br />
                 Nền tảng đặt lịch khám bệnh trực tuyến số 1 tại Việt Nam, kết nối bệnh nhân với hệ thống y tế uy tín.
               </p>
               <ul className="space-y-3 mt-6">
@@ -129,20 +129,20 @@ export default async function BacSiPage() {
               <button className="bg-transparent border border-blue-500 text-blue-500 hover:bg-blue-500 hover:text-white font-bold py-2 px-4 rounded-lg transition-colors w-full mb-4">
                 Đăng ký đối tác
               </button>
-              
+
               <div className="mt-6">
                 <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/1/1b/Da_dang_ky_bo_cong_thuong.png/320px-Da_dang_ky_bo_cong_thuong.png" alt="Bộ Công Thương" className="h-12 opacity-80" />
               </div>
             </div>
-            
+
           </div>
-          
+
           <div className="border-t border-gray-800 pt-8 flex flex-col md:flex-row justify-between items-center gap-4 text-gray-500">
             <p>© 2026 medicare.vn. Bảo lưu mọi quyền.</p>
             <div className="flex gap-4">
-               {/* Social Icons Placeholder */}
-               <div className="w-8 h-8 rounded-full bg-gray-800 flex items-center justify-center hover:bg-blue-600 transition-colors cursor-pointer text-white">f</div>
-               <div className="w-8 h-8 rounded-full bg-gray-800 flex items-center justify-center hover:bg-blue-600 transition-colors cursor-pointer text-white">yt</div>
+              {/* Social Icons Placeholder */}
+              <div className="w-8 h-8 rounded-full bg-gray-800 flex items-center justify-center hover:bg-blue-600 transition-colors cursor-pointer text-white">f</div>
+              <div className="w-8 h-8 rounded-full bg-gray-800 flex items-center justify-center hover:bg-blue-600 transition-colors cursor-pointer text-white">yt</div>
             </div>
           </div>
         </div>

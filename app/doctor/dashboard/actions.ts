@@ -18,7 +18,7 @@ export async function getDoctorDashboardData() {
     // Lấy thông tin bác sĩ
     const doctor = await prisma.user.findUnique({
       where: { id: doctorId },
-      include: { doctorProfile: { include: { specialty: true } } }
+      include: { doctorProfile: { include: { specialty: true, department: true } } }
     });
 
     // Thống kê KPIs song song để tối ưu tốc độ

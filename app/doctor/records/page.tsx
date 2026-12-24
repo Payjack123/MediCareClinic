@@ -56,6 +56,7 @@ export default function DoctorMedicalRecordsPage() {
                </div>
                <DoctorAccount
                   fullName={doctorInfo?.name}
+                  specialty={doctorInfo?.specialty}
                   avatar={doctorInfo?.avatar}
                />
             </header>

@@ -16,7 +16,7 @@ export async function getInitialCreateData(patientId: number) {
       where: { id: doctorId },
       include: {
         doctorProfile: {
-          include: { specialty: true }
+          include: { specialty: true, department: true }
         }
       }
     });
@@ -65,7 +65,7 @@ export async function getInitialCreateData(patientId: number) {
       data: {
         doctor: {
           name: doctor.fullName,
-          specialty: doctor.doctorProfile?.specialty?.name || 'Nội tổng quát'
+          specialty: doctor.doctorProfile?.specialty?.name || doctor.doctorProfile?.department?.name || null
         },
         patient: {
           id: patient.id,

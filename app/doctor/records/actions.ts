@@ -12,7 +12,7 @@ export async function getDoctorMedicalRecords() {
 
     const doctor = await prisma.user.findUnique({
       where: { id: doctorId },
-      include: { doctorProfile: true }
+      include: { doctorProfile: { include: { specialty: true, department: true } } }
     });
 
     if (!doctor) return { success: false, message: 'Không tìm thấy thông tin bác sĩ' };
@@ -49,6 +49,7 @@ export async function getDoctorMedicalRecords() {
         records: formattedRecords,
         doctor: {
           name: doctor.fullName,
+          specialty: doctor.doctorProfile?.specialty?.name || doctor.doctorProfile?.department?.name || null,
           avatar: doctor.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(doctor.fullName)}&background=E0E7FF&color=2563EB`
         }
       } 

@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowLeft, ArrowRight, Stethoscope, MapPin, ChevronDown, Check, HeartPulse, Search, User, Landmark } from 'lucide-react';
+import { getLocationKey } from '@/lib/location-utils';
 
 interface Step2BookingMethodProps {
   setStep: (step: number) => void;
@@ -223,38 +224,19 @@ export default function Step2BookingMethod({
           {activeModal === 'doctor' && bookingMethod === 'doctor' && (
             <div className="mt-3 ml-0 sm:ml-12 bg-white/80 backdrop-blur-xl border border-blue-100 rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.08)] overflow-hidden animate-in fade-in slide-in-from-top-2 max-h-[400px] overflow-y-auto custom-scrollbar p-2">
               {(() => {
-                const selectedFacilityName = bookingData.facility?.toLowerCase() || '';
-                const selectedFacilityId = facilities.find(f => f.name === bookingData.facility)?.id;
-                
-                const isNorthFacility = selectedFacilityName.includes('hà nội') || selectedFacilityName.includes('ninh bình');
-                const isSouthFacility = selectedFacilityName.includes('hồ chí minh') || selectedFacilityName.includes('sài gòn');
+                const selectedFacility = facilities.find(f => f.name === bookingData.facility);
+                const selectedFacilityId = selectedFacility?.id;
+                const facilityRegion = getLocationKey(
+                  `${selectedFacility?.name || bookingData.facility || ''} ${selectedFacility?.address || ''}`
+                );
 
-                const filteredDoctors = bookingData.facility 
+                const filteredDoctors = bookingData.facility
                   ? doctorsList.filter(doc => {
                       const hasClinicInFacility = doc.clinics?.some((c: any) => c.facilityId === selectedFacilityId);
                       if (hasClinicInFacility) return true;
 
-                      const docAddress = (doc.address || '').toLowerCase();
-                      
-                      const NORTH_PROVINCES = [
-                        'lào cai', 'yên bái', 'điện biên', 'hòa bình', 'lai châu', 'sơn la', 'hà giang', 'cao bằng', 'bắc kạn', 'lạng sơn', 'tuyên quang', 'thái nguyên', 'phú thọ', 'bắc giang', 'quảng ninh', 'hà nội', 'hải phòng', 'bắc ninh', 'hà nam', 'hải dương', 'hưng yên', 'nam định', 'ninh bình', 'thái bình', 'vĩnh phúc',
-                        'thanh hóa', 'nghệ an', 'hà tĩnh', 'quảng bình', 'quảng trị', 'thừa thiên huế', 'huế', 'miền bắc'
-                      ];
-                      
-                      const SOUTH_PROVINCES = [
-                        'đà nẵng', 'quảng nam', 'quảng ngãi', 'bình định', 'phú yên', 'khánh hòa', 'ninh thuận', 'bình thuận',
-                        'kon tum', 'gia lai', 'đắk lắk', 'đắk nông', 'lâm đồng', 'đà lạt',
-                        'hồ chí minh', 'sài gòn', 'bình dương', 'bình phước', 'đồng nai', 'tây ninh', 'bà rịa', 'vũng tàu',
-                        'long an', 'đồng tháp', 'tiền giang', 'an giang', 'bến tre', 'vĩnh long', 'trà vinh', 'hậu giang', 'kiên giang', 'sóc trăng', 'bạc liêu', 'cà mau', 'cần thơ', 'miền nam', 'miền tây'
-                      ];
-
-                      const isDocNorth = NORTH_PROVINCES.some(prov => docAddress.includes(prov));
-                      const isDocSouth = SOUTH_PROVINCES.some(prov => docAddress.includes(prov));
-
-                      if (isNorthFacility && isDocNorth) return true;
-                      if (isSouthFacility && isDocSouth) return true;
-                      
-                      return false;
+                      const docRegion = getLocationKey(doc.address);
+                      return Boolean(facilityRegion && docRegion && facilityRegion === docRegion);
                     })
                   : doctorsList;
                 

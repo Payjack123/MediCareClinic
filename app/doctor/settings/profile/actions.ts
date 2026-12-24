@@ -45,7 +45,7 @@ export async function getDoctorProfileData(targetDoctorId?: number) {
     const doctor = await prisma.user.findUnique({
       where: { id: doctorIdToFetch },
       include: {
-        doctorProfile: { include: { specialty: true } },
+        doctorProfile: { include: { specialty: true, department: true } },
         appointmentsAsDoctor: { select: { id: true, status: true } },
       }
     });
@@ -59,6 +59,7 @@ export async function getDoctorProfileData(targetDoctorId?: number) {
 
     const dProfile = doctor.doctorProfile || {
       specialty: null,
+      department: null,
       degree: 'Chưa cập nhật',
       university: 'Chưa cập nhật',
       experience: '0',
@@ -84,7 +85,7 @@ export async function getDoctorProfileData(targetDoctorId?: number) {
       address: doctor.address || 'Chưa cập nhật',
       avatar: doctor.avatar || `https://ui-avatars.com/api/?name=${doctor.fullName.replace(/ /g, '+')}&background=random`,
 
-      specialty: dProfile.specialty?.name || 'Chưa cập nhật',
+      specialty: dProfile.specialty?.name || dProfile.department?.name || 'Chưa cập nhật',
       status: dProfile.status || 'Đang làm việc',
       degree: dProfile.degree || 'Chưa cập nhật',
       university: dProfile.university || 'Chưa cập nhật',
@@ -135,12 +136,18 @@ export async function updateDoctorProfileData(formData: any) {
       }
     });
 
-    let specialtyId = null;
-    if (formData.specialty) {
-      const spec = await prisma.specialty.findFirst({
-        where: { name: { contains: formData.specialty } }
+    let specialtyId: number | null = null;
+    const cleanedSpecialty = typeof formData.specialty === 'string' ? formData.specialty.trim() : '';
+    if (cleanedSpecialty && cleanedSpecialty.toLowerCase() !== 'chưa cập nhật') {
+      let spec = await prisma.specialty.findFirst({
+        where: { name: cleanedSpecialty }
       });
-      if (spec) specialtyId = spec.id;
+      if (!spec) {
+        spec = await prisma.specialty.create({
+          data: { name: cleanedSpecialty }
+        });
+      }
+      specialtyId = spec.id;
     }
 
     await prisma.doctorProfile.upsert({

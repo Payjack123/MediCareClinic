@@ -6,6 +6,7 @@ import {
   Search, MapPin, Star, CheckCircle2, ChevronDown, Filter, X, 
   Award, Briefcase, DollarSign, Calendar
 } from 'lucide-react';
+import { getLocationKey } from '@/lib/location-utils';
 
 interface Doctor {
   id: number;
@@ -79,7 +80,8 @@ export default function BacSiSearchSection({ doctors, bookingLink }: Props) {
     return doctors.filter((doctor) => {
       const specialtyName = doctor.specialty?.name || doctor.department?.name || 'Đa khoa';
       const userAddr = doctor.user.address?.toLowerCase() || '';
-      const isHcmDoctor = userAddr.includes('hồ chí minh') || userAddr.includes('hcm') || userAddr.includes('sài gòn') || doctor.id >= 10;
+      const docRegion = getLocationKey(doctor.user.address);
+      const isHcmDoctor = docRegion === 'HCM' || (!docRegion && doctor.id >= 10 && doctor.id <= 21);
 
       const facilityName = doctor.clinics?.[0]?.facility?.name || (isHcmDoctor ? 'MediCare Clinic Sài Gòn' : 'MediCare Clinic Hà Nội');
       const facilityAddress = doctor.clinics?.[0]?.facility?.address || (isHcmDoctor ? 'Quận 1, TP. Hồ Chí Minh' : 'Cầu Giấy, Hà Nội');
@@ -278,8 +280,8 @@ export default function BacSiSearchSection({ doctors, bookingLink }: Props) {
               const specialtyName = doctor.specialty?.name || doctor.department?.name || 'Đa khoa';
               const degree = doctor.degree || 'Bác sĩ chuyên khoa';
               const exp = doctor.experience ? (doctor.experience.includes('năm') ? doctor.experience : `${doctor.experience} năm kinh nghiệm`) : 'Nhiều năm kinh nghiệm';
-              const userAddr = doctor.user.address?.toLowerCase() || '';
-              const isHcmDoctor = userAddr.includes('hồ chí minh') || userAddr.includes('hcm') || userAddr.includes('sài gòn') || doctor.id >= 10;
+              const docRegion = getLocationKey(doctor.user.address);
+              const isHcmDoctor = docRegion === 'HCM' || (!docRegion && doctor.id >= 10 && doctor.id <= 21);
               const facilityName = doctor.clinics?.[0]?.facility?.name || (isHcmDoctor ? 'MediCare Clinic Sài Gòn' : 'MediCare Clinic Hà Nội');
               const price = doctor.price ? `${doctor.price.toLocaleString('vi-VN')}đ` : '150.000đ';
               const bio = doctor.bio || `Bác sĩ chuyên khoa giàu kinh nghiệm trong lĩnh vực ${specialtyName}, công tác tại hệ thống phòng khám bệnh viện MediCare.`;

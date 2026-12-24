@@ -13,6 +13,15 @@ export interface ClinicSpecialtyInfo {
   description: string | null;
 }
 
+export interface ClinicRoomInfo {
+  id: number;
+  name: string;
+  roomNumber: string | null;
+  type: string;
+  facilityName: string | null;
+  specialtyName: string | null;
+}
+
 export interface ClinicDoctorInfo {
   id: number;
   fullName: string;
@@ -24,24 +33,22 @@ export interface ClinicDoctorInfo {
   facilityNames: string[];
 }
 
-export interface ClinicPackageInfo {
-  id: number;
-  code: string;
+export interface ClinicServiceInfo {
+  id: string;
   name: string;
-  category: string;
+  type: string;
+  departmentName?: string;
   price: number;
-  oldPrice: number | null;
-  discount: string | null;
-  targetGender: string | null;
-  targetAge: string | null;
-  description: string | null;
+  hasBHYT?: boolean;
+  desc?: string;
 }
 
 export interface ClinicKnowledgeSnapshot {
   facilities: ClinicFacilityInfo[];
   specialties: ClinicSpecialtyInfo[];
+  clinics: ClinicRoomInfo[];
   doctors: ClinicDoctorInfo[];
-  packages: ClinicPackageInfo[];
+  services: ClinicServiceInfo[];
   loadedFromDb: boolean;
   fetchedAt: number;
 }
@@ -68,11 +75,39 @@ function createEmptySnapshot(): ClinicKnowledgeSnapshot {
   return {
     facilities: [],
     specialties: [],
+    clinics: [],
     doctors: [],
-    packages: [],
+    services: [],
     loadedFromDb: false,
     fetchedAt: Date.now(),
   };
+}
+
+function parseActiveServices(rawJson: string | null | undefined): ClinicServiceInfo[] {
+  if (!rawJson) return [];
+  try {
+    const parsed = JSON.parse(rawJson);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (item) =>
+          item &&
+          typeof item === 'object' &&
+          typeof item.name === 'string' &&
+          item.status === 'Hoạt động'
+      )
+      .map((item) => ({
+        id: String(item.id ?? ''),
+        name: String(item.name),
+        type: String(item.type ?? 'Dịch vụ'),
+        departmentName: typeof item.departmentName === 'string' ? item.departmentName : undefined,
+        price: Number(item.price) || 0,
+        hasBHYT: Boolean(item.hasBHYT),
+        desc: typeof item.desc === 'string' ? item.desc : undefined,
+      }));
+  } catch {
+    return [];
+  }
 }
 
 async function fetchSnapshotFromDb(): Promise<ClinicKnowledgeSnapshot> {
@@ -87,6 +122,19 @@ async function fetchSnapshotFromDb(): Promise<ClinicKnowledgeSnapshot> {
       select: { id: true, name: true, description: true },
       orderBy: { id: 'asc' },
       take: 40,
+    }),
+    prisma.clinic.findMany({
+      where: { status: 'Hoạt động' },
+      select: {
+        id: true,
+        name: true,
+        roomNumber: true,
+        type: true,
+        facility: { select: { name: true } },
+        specialty: { select: { name: true } },
+      },
+      orderBy: [{ facilityId: 'asc' }, { id: 'asc' }],
+      take: 25,
     }),
     prisma.doctorProfile.findMany({
       where: { status: 'Đang làm việc' },
@@ -106,22 +154,9 @@ async function fetchSnapshotFromDb(): Promise<ClinicKnowledgeSnapshot> {
       orderBy: [{ rating: 'desc' }, { id: 'asc' }],
       take: 30,
     }),
-    prisma.healthPackage.findMany({
-      where: { status: 'Hoạt động' },
-      select: {
-        id: true,
-        code: true,
-        name: true,
-        category: true,
-        price: true,
-        oldPrice: true,
-        discount: true,
-        targetGender: true,
-        targetAge: true,
-        description: true,
-      },
-      orderBy: { id: 'asc' },
-      take: 25,
+    prisma.systemSetting.findUnique({
+      where: { key: 'services_data' },
+      select: { value: true },
     }),
   ]);
 
@@ -131,10 +166,19 @@ async function fetchSnapshotFromDb(): Promise<ClinicKnowledgeSnapshot> {
   });
 
   try {
-    const [facilities, specialties, rawDoctors, packages] = await Promise.race([
+    const [facilities, specialties, rawClinics, rawDoctors, servicesSetting] = await Promise.race([
       queryPromise,
       timeoutPromise,
     ]);
+
+    const clinics: ClinicRoomInfo[] = rawClinics.map((c) => ({
+      id: c.id,
+      name: c.name,
+      roomNumber: c.roomNumber,
+      type: c.type,
+      facilityName: c.facility?.name ?? null,
+      specialtyName: c.specialty?.name ?? null,
+    }));
 
     const doctors: ClinicDoctorInfo[] = rawDoctors.map((doc) => {
       const facilitySet = new Set<string>();
@@ -153,16 +197,22 @@ async function fetchSnapshotFromDb(): Promise<ClinicKnowledgeSnapshot> {
       };
     });
 
+    const services = parseActiveServices(servicesSetting?.value);
+
     return {
       facilities,
       specialties,
+      clinics,
       doctors,
-      packages,
+      services,
       loadedFromDb: true,
       fetchedAt: Date.now(),
     };
   } catch (err) {
-    console.warn('[AI Knowledge] Không thể nạp dữ liệu DB kịp thời, dùng ngữ cảnh chuẩn:', err instanceof Error ? err.message : err);
+    console.warn(
+      '[AI Knowledge] Không thể nạp dữ liệu DB kịp thời, dùng ngữ cảnh chuẩn:',
+      err instanceof Error ? err.message : err
+    );
     return createEmptySnapshot();
   } finally {
     if (timeoutHandle) clearTimeout(timeoutHandle);
@@ -217,23 +267,25 @@ export function formatClinicKnowledgeForPrompt(
 ): string {
   const sections: string[] = [
     '=== DỮ LIỆU THỰC TẾ HỆ THỐNG Y TẾ MEDICARE (CHỈ ĐƯỢC DÙNG THÔNG TIN NÀY, KHÔNG TỰ BỊA) ===',
+    '- QUAN TRỌNG VỀ MÔ HÌNH DỊCH VỤ: MediCare KHÔNG triển khai hay bán bất kỳ "gói khám sức khỏe" / "gói tầm soát" / "combo khám" nào. MediCare chỉ cung cấp khám chuyên khoa trực tiếp theo lượt với bác sĩ và các dịch vụ cận lâm sàng/xét nghiệm theo chỉ định. TUYỆT ĐỐI KHÔNG nhắc tên hay gợi ý bất kỳ gói khám nào.',
     '- Hotline đặt lịch & hỗ trợ 24/7: 0941.298.865 | Email: support@medicare.vn',
-    '- Đường dẫn nội bộ hợp lệ trên web (dùng Markdown link khi gợi ý):',
+    '- Các trang chức năng thực tế trên website (chỉ dùng đúng các link nội bộ sau):',
     '  + Đặt lịch khám trực tuyến: [Đặt lịch khám ngay](/landing/dat-lich)',
-    '  + Danh sách bác sĩ: [Xem danh sách bác sĩ](/landing/bac-si)',
-    '  + Hệ thống bệnh viện: [Xem cơ sở bệnh viện](/landing/benh-vien)',
-    '  + Danh sách phòng khám chuyên khoa: [Xem phòng khám](/landing/phong-kham)',
+    '  + Danh sách bác sĩ chuyên khoa: [Xem danh sách bác sĩ](/landing/bac-si)',
+    '  + Hệ thống cơ sở bệnh viện: [Xem cơ sở bệnh viện](/landing/benh-vien)',
+    '  + Hệ thống phòng khám chuyên khoa: [Xem phòng khám](/landing/phong-kham)',
+    '  + Tin sức khỏe y khoa: [Đọc tin sức khỏe](/landing/bai-viet)',
   ];
 
   if (snapshot.facilities.length > 0) {
     sections.push(
       'CƠ SỞ BỆNH VIỆN ĐANG HOẠT ĐỘNG:',
-      ...snapshot.facilities.map((f) => `- ${f.name}: ${f.address}`)
+      ...snapshot.facilities.map((f) => `- ${f.name}: ${f.address} -> [Xem cơ sở](/landing/benh-vien/${f.id})`)
     );
   } else {
     sections.push(
       'CƠ SỞ BỆNH VIỆN:',
-      '- MediCare Hà Nội (Cầu Giấy, Hà Nội) và MediCare TP.HCM (Quận 5, TP.HCM).'
+      '- Hệ thống có 2 cơ sở chính tại Hà Nội và TP. Hồ Chí Minh (xem chi tiết tại [Xem cơ sở bệnh viện](/landing/benh-vien)).'
     );
   }
 
@@ -250,8 +302,28 @@ export function formatClinicKnowledgeForPrompt(
     .split(/\s+/)
     .filter((w) => w.length >= 2);
 
+  if (snapshot.clinics.length > 0) {
+    const scoredClinics = snapshot.clinics
+      .map((c) => {
+        const hay = normalizeText(`${c.name} ${c.type} ${c.specialtyName ?? ''} ${c.facilityName ?? ''}`);
+        const score = queryTokens.reduce((acc, tk) => acc + (hay.includes(tk) ? 1 : 0), 0);
+        return { c, score };
+      })
+      .sort((a, b) => b.score - a.score || a.c.id - b.c.id)
+      .slice(0, 12);
+
+    sections.push(
+      'PHÒNG KHÁM CHUYÊN KHOA ĐANG HOẠT ĐỘNG:',
+      ...scoredClinics.map(({ c }) => {
+        const room = c.roomNumber ? ` (Phòng ${c.roomNumber})` : '';
+        const spec = c.specialtyName ? ` - Khoa ${c.specialtyName}` : '';
+        const fac = c.facilityName ? ` | ${c.facilityName}` : '';
+        return `- ${c.name}${room}${spec}${fac} -> [Xem phòng khám](/landing/phong-kham/${c.id})`;
+      })
+    );
+  }
+
   if (snapshot.doctors.length > 0) {
-    // Ưu tiên đẩy các bác sĩ khớp từ khóa lên trước, giữ tối đa 20 bác sĩ trong prompt để gọn token
     const scoredDoctors = snapshot.doctors
       .map((doc) => {
         const hay = normalizeText(
@@ -269,32 +341,22 @@ export function formatClinicKnowledgeForPrompt(
         const title = doc.degree ? `${doc.degree} ${doc.fullName}` : doc.fullName;
         const spec = doc.specialtyName ? `Khoa ${doc.specialtyName}` : 'Đa khoa';
         const loc = doc.facilityNames.length > 0 ? ` | Cơ sở: ${doc.facilityNames.join(', ')}` : '';
-        return `- ${title} (${spec}, kinh nghiệm: ${doc.experience}, phí khám: ${formatVnd(doc.price)}${loc}) -> Hồ sơ: [/landing/bac-si/${doc.id}](/landing/bac-si/${doc.id})`;
+        return `- ${title} (${spec}, kinh nghiệm: ${doc.experience}, phí khám: ${formatVnd(doc.price)}${loc}) -> [Xem hồ sơ](/landing/bac-si/${doc.id})`;
       })
     );
   }
 
-  if (snapshot.packages.length > 0) {
-    const scoredPackages = snapshot.packages
-      .map((pkg) => {
-        const hay = normalizeText(`${pkg.code} ${pkg.name} ${pkg.category} ${pkg.description ?? ''}`);
-        const score = queryTokens.reduce((acc, tk) => acc + (hay.includes(tk) ? 1 : 0), 0);
-        return { pkg, score };
-      })
-      .sort((a, b) => b.score - a.score || a.pkg.id - b.pkg.id)
-      .slice(0, 15);
-
+  if (snapshot.services.length > 0) {
     sections.push(
-      'CÁC GÓI KHÁM SỨC KHỎE HIỆN HÀNH:',
-      ...scoredPackages.map(({ pkg }) => {
-        const discountInfo = pkg.discount ? ` (Ưu đãi ${pkg.discount})` : '';
-        const target = [pkg.targetGender, pkg.targetAge].filter(Boolean).join(', ');
-        return `- [${pkg.code}] ${pkg.name} (${pkg.category}): ${formatVnd(pkg.price)}${discountInfo}${target ? ` | Đối tượng: ${target}` : ''}`;
+      'DỊCH VỤ KHÁM & CẬN LÂM SÀNG HIỆN CÓ:',
+      ...snapshot.services.slice(0, 12).map((s) => {
+        const bhytTag = s.hasBHYT ? ', hỗ trợ BHYT' : '';
+        const dept = s.departmentName ? `, ${s.departmentName}` : '';
+        return `- ${s.name} (${s.type}${dept}): ${formatVnd(s.price)}${bhytTag}`;
       })
     );
   }
 
-  // Luôn đính kèm chính sách BHYT khi người dùng hỏi liên quan đến bảo hiểm / giá / thanh toán, hoặc tóm tắt ngắn
   const asksInsurance = /bhyt|bao hiem|mien phi|thanh toan|chi phi|gia kham|vien phi/.test(normalizedQuery);
   if (asksInsurance) {
     sections.push(buildInsuranceSummary());

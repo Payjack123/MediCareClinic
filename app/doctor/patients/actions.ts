@@ -13,7 +13,7 @@ export async function getDoctorPatientsData() {
 
     const doctor = await prisma.user.findUnique({
       where: { id: doctorId },
-      include: { doctorProfile: true }
+      include: { doctorProfile: { include: { specialty: true, department: true } } }
     });
 
     if (!doctor) return { success: false, message: 'Không tìm thấy bác sĩ' };
@@ -46,6 +46,7 @@ export async function getDoctorPatientsData() {
         data: {
           doctorInfo: {
             name: doctor.fullName,
+            specialty: doctor.doctorProfile?.specialty?.name || doctor.doctorProfile?.department?.name || null,
             avatar: doctor.avatar || `https://ui-avatars.com/api/?name=${doctor.fullName.replace(/ /g, '+')}&background=172554&color=fff`,
             rating: doctor.doctorProfile?.rating || 5
           },
@@ -153,6 +154,7 @@ export async function getDoctorPatientsData() {
       data: {
         doctorInfo: {
           name: doctor.fullName,
+          specialty: doctor.doctorProfile?.specialty?.name || doctor.doctorProfile?.department?.name || null,
           avatar: doctor.avatar || `https://ui-avatars.com/api/?name=${doctor.fullName.replace(/ /g, '+')}&background=172554&color=fff`,
           rating: doctor.doctorProfile?.rating || 5
         },
@@ -180,7 +182,7 @@ export async function getPatientDetailForDoctor(patientId: number) {
 
     const doctor = await prisma.user.findUnique({
       where: { id: doctorId },
-      include: { doctorProfile: true }
+      include: { doctorProfile: { include: { specialty: true, department: true } } }
     });
 
     if (!doctor) return { success: false, message: 'Không tìm thấy bác sĩ' };
@@ -316,6 +318,7 @@ export async function getPatientDetailForDoctor(patientId: number) {
       data: {
         doctorInfo: {
           name: doctor.fullName,
+          specialty: doctor.doctorProfile?.specialty?.name || doctor.doctorProfile?.department?.name || null,
           avatar: doctor.avatar || `https://ui-avatars.com/api/?name=${doctor.fullName.replace(/ /g, '+')}&background=172554&color=fff`
         },
         patient: patientData

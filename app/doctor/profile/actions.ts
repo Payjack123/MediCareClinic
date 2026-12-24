@@ -46,7 +46,7 @@ export async function getDoctorProfileData(targetDoctorId?: number) {
       where: { id: doctorIdToFetch },
       include: {
         doctorProfile: {
-          include: { specialty: true }
+          include: { specialty: true, department: true }
         },
         appointmentsAsDoctor: { select: { id: true, status: true } },
       }
@@ -60,7 +60,7 @@ export async function getDoctorProfileData(targetDoctorId?: number) {
     }));
 
     const dProfile = doctor.doctorProfile;
-    const specialtyName = dProfile?.specialty?.name || 'Chưa cập nhật';
+    const specialtyName = dProfile?.specialty?.name || dProfile?.department?.name || 'Chưa cập nhật';
 
     const profileData = {
       id: `DOC-${doctor.id.toString().padStart(3, '0')}`,
@@ -119,13 +119,14 @@ export async function updateDoctorProfileData(formData: any) {
     });
 
     let specialtyRecord = null;
-    if (formData.specialty) {
+    const cleanedSpecialty = typeof formData.specialty === 'string' ? formData.specialty.trim() : '';
+    if (cleanedSpecialty && cleanedSpecialty.toLowerCase() !== 'chưa cập nhật') {
       specialtyRecord = await prisma.specialty.findFirst({
-        where: { name: formData.specialty }
+        where: { name: cleanedSpecialty }
       });
       if (!specialtyRecord) {
         specialtyRecord = await prisma.specialty.create({
-          data: { name: formData.specialty }
+          data: { name: cleanedSpecialty }
         });
       }
     }

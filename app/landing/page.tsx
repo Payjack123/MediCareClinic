@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import LandingBookingSection from './components/LandingBookingSection';
 import LandingNavbar, { type UserAuth } from './components/LandingNavbar';
+import { getLocationKey } from '@/lib/location-utils';
 
 interface FacilityItem {
   id: number;
@@ -351,8 +352,8 @@ export default async function HomePage() {
               const specialtyName = doc.specialty?.name || doc.department?.name || 'Đa khoa';
               const degree = doc.degree || 'Bác sĩ chuyên khoa';
               const exp = doc.experience ? (doc.experience.includes('năm') ? doc.experience : `${doc.experience} năm KN`) : 'Nhiều năm KN';
-              const userAddr = doc.user?.address?.toLowerCase() || '';
-              const isHcmDoctor = userAddr.includes('hồ chí minh') || userAddr.includes('hcm') || userAddr.includes('sài gòn') || doc.id >= 10;
+              const docRegion = getLocationKey(doc.user?.address);
+              const isHcmDoctor = docRegion === 'HCM' || (!docRegion && doc.id >= 10 && doc.id <= 21);
               const facilityName = doc.clinics?.[0]?.facility?.name || (isHcmDoctor ? 'MediCare TP.HCM' : 'MediCare Hà Nội');
 
               return (

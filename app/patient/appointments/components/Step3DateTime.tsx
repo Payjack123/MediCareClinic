@@ -148,14 +148,21 @@ export default function Step3DateTime({
                   parsedTimeSlots = [];
                 }
                 
+                // Bước 3a (Giao diện): Lọc lại danh sách khung giờ chưa qua bằng isFutureBooking() (lib/booking-utils.ts)
+                // -> VD: đúng 08:30 hôm nay thì ca "08:30" bị loại ngay ở allTimes, chỉ còn các ca sau 08:30
                 const allTimes = (Array.isArray(parsedTimeSlots) ? parsedTimeSlots : []).filter((time: string) => isFutureBooking(schedule.date, time));
                 
+                // Bước 3b (Giao diện): Chia các khung giờ CÒN LẠI trong allTimes thành 3 buổi
+                // - Buổi sáng (morningTimes): giờ < 12 (chỉ còn các ca chưa qua từ trước 12h)
                 const morningTimes = allTimes.filter((t: string) => parseInt(t.split(':')[0]) < 12);
+                // - Buổi chiều (afternoonTimes): từ 12h đến trước 18h
                 const afternoonTimes = allTimes.filter((t: string) => {
                   const hour = parseInt(t.split(':')[0]);
                   return hour >= 12 && hour < 18;
                 });
+                // - Buổi tối (eveningTimes): từ 18h trở đi
                 const eveningTimes = allTimes.filter((t: string) => parseInt(t.split(':')[0]) >= 18);
+                // Bước 3c (Giao diện): Danh sách khung giờ đã có người đặt trước để làm mờ và khóa nút
                 const bookedTimes = schedule.bookedTimes || [];
                 
                 const clinicInfo = schedule.clinic 
@@ -189,6 +196,7 @@ export default function Step3DateTime({
                     </div>
 
                     <div className="p-5">
+                      {/* Bước 4 (Hiển thị nút chọn giờ): Chỉ vẽ các ca còn lại sau Bước 1–3; khóa nút nếu đã có người đặt (isBooked) */}
                       {/* Buổi sáng */}
                       {morningTimes.length > 0 && (
                         <div className="mb-6">
@@ -198,8 +206,10 @@ export default function Step3DateTime({
                           </div>
                           <div className="flex gap-3 overflow-x-auto pb-3 custom-scrollbar">
                             {morningTimes.map((time: string) => {
+                              // Kiểm tra ca đã bị đặt trên DB hoặc bị trùng giờ với người thân khác đang chọn cùng đợt
                               const isBooked = bookedTimes.includes(time) || patients.some(p => p.id !== activePatientId && p.doctorId === schedule.doctorId && bookingTimesOverlap(p.time, time));
                               const pData = patients.find(p => p.id === activePatientId);
+                              // Đánh dấu nút đang được bệnh nhân hiện tại chọn
                               const isSelected = pData?.time === time && pData?.doctorId === schedule.doctorId;
                               
                               return (
@@ -207,6 +217,7 @@ export default function Step3DateTime({
                                   key={time}
                                   disabled={isBooked}
                                   onClick={() => {
+                                    // Lưu giờ, lịch trực, bác sĩ, phòng khám và sinh requestId chống đặt trùng khi bấm chọn
                                     setPatients(patients.map(p => p.id === activePatientId ? { 
                                       ...p, time, scheduleId: schedule.id, requestId: generateRequestId(),
                                       specialty: schedule.doctor?.doctorProfile?.specialty?.name || bookingData.specialty,
@@ -232,7 +243,7 @@ export default function Step3DateTime({
                         </div>
                       )}
 
-                      {/* Buổi chiều */}
+                      {/* Bước 4 (tiếp): Vẽ các nút chọn giờ Buổi chiều (cùng cơ chế khóa isBooked & lưu lựa chọn như Buổi sáng) */}
                       {afternoonTimes.length > 0 && (
                         <div className={morningTimes.length > 0 ? "mt-6" : ""}>
                           <div className="flex items-center gap-2 mb-3">
@@ -275,7 +286,7 @@ export default function Step3DateTime({
                         </div>
                       )}
 
-                      {/* Buổi tối */}
+                      {/* Bước 4 (tiếp): Vẽ các nút chọn giờ Buổi tối (cùng cơ chế khóa isBooked & lưu lựa chọn như Buổi sáng) */}
                       {eveningTimes.length > 0 && (
                         <div className={(morningTimes.length > 0 || afternoonTimes.length > 0) ? "mt-6" : ""}>
                           <div className="flex items-center gap-2 mb-3">

@@ -1,6 +1,7 @@
 'use server';
 
 import prisma from '@/lib/prisma';
+import { filterClinicsForDoctor } from '@/lib/location-utils';
 
 export async function getDoctors() {
   try {
@@ -8,7 +9,7 @@ export async function getDoctors() {
       where: { role: 'DOCTOR' },
       include: {
         doctorProfile: {
-          include: { specialty: true }
+          include: { specialty: true, department: true }
         }
       }
     });
@@ -18,7 +19,10 @@ export async function getDoctors() {
       doctors: doctors.map(d => ({
         id: d.id,
         name: d.fullName,
-        specialty: d.doctorProfile?.specialty?.name || 'Đa khoa',
+        specialtyId: d.doctorProfile?.specialtyId || null,
+        specialty: d.doctorProfile?.specialty?.name || d.doctorProfile?.department?.name || null,
+        departmentId: d.doctorProfile?.departmentId || null,
+        department: d.doctorProfile?.department?.name || null,
         address: d.address || ''
       }))
     };
@@ -70,7 +74,8 @@ export async function getDoctorSchedules(doctorId: number, month: number, year: 
 export async function getClinics() {
   try {
     const clinics = await prisma.clinic.findMany({
-      include: { facility: true, specialty: true }
+      include: { facility: true, specialty: true, department: true },
+      orderBy: [{ facilityId: 'asc' }, { id: 'asc' }]
     });
     return { success: true, clinics };
   } catch (error) {
@@ -105,6 +110,58 @@ export async function assignSchedule(doctorId: number, date: string, timeSlots: 
       return { success: false, message: 'Vui lòng chọn phòng khám và ít nhất một ca khám trước khi lưu!' };
     }
 
+    const [doctor, clinic] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: doctorId },
+        include: {
+          doctorProfile: {
+            include: {
+              specialty: true,
+              department: true,
+              clinics: { select: { id: true } }
+            }
+          }
+        }
+      }),
+      prisma.clinic.findUnique({
+        where: { id: clinicId! },
+        include: { facility: true, specialty: true, department: true }
+      })
+    ]);
+
+    if (!doctor) {
+      return { success: false, message: 'Không tìm thấy thông tin bác sĩ!' };
+    }
+    if (!clinic) {
+      return { success: false, message: 'Không tìm thấy phòng khám đã chọn!' };
+    }
+
+    const filterCheck = filterClinicsForDoctor(
+      [clinic],
+      {
+        specialtyId: doctor.doctorProfile?.specialtyId || null,
+        specialty: doctor.doctorProfile?.specialty?.name || null,
+        departmentId: doctor.doctorProfile?.departmentId || null,
+        department: doctor.doctorProfile?.department?.name || null,
+        address: doctor.address || ''
+      },
+      { preserveClinicId: existing?.clinicId || null }
+    );
+
+    if (!filterCheck.hasSpecialty) {
+      return {
+        success: false,
+        message: 'Bác sĩ chưa được cập nhật chuyên khoa. Vui lòng cập nhật chuyên khoa trước khi phân công phòng khám!'
+      };
+    }
+
+    if (filterCheck.clinics.length === 0) {
+      return {
+        success: false,
+        message: 'Phòng khám đã chọn không phù hợp với chuyên khoa hoặc khu vực làm việc của bác sĩ!'
+      };
+    }
+
     const timeSlotsJson = JSON.stringify(timeSlots);
 
     if (existing) {
@@ -122,6 +179,20 @@ export async function assignSchedule(doctorId: number, date: string, timeSlots: 
           date,
           timeSlots: timeSlotsJson,
           clinicId: clinicId!
+        }
+      });
+    }
+
+    if (
+      doctor.doctorProfile &&
+      !doctor.doctorProfile.clinics.some((c) => c.id === clinicId!)
+    ) {
+      await prisma.doctorProfile.update({
+        where: { id: doctor.doctorProfile.id },
+        data: {
+          clinics: {
+            connect: { id: clinicId! }
+          }
         }
       });
     }

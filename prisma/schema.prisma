@@ -292,14 +292,13 @@ model InvoiceItem {
 
 
 model Facility {
-  id             Int             @id @default(autoincrement())
-  name           String          @db.VarChar(255)
-  address        String          @db.VarChar(255)
-  status         String          @default("Hoạt động")
-  clinics        Clinic[]
-  healthPackages HealthPackage[]
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(255)
+  address   String   @db.VarChar(255)
+  status    String   @default("Hoạt động")
+  clinics   Clinic[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model Specialty {
@@ -360,30 +359,6 @@ model DoctorSchedule {
   @@index([doctorId])
   @@index([clinicId])
   @@index([date])
-}
-
-model HealthPackage {
-  id           Int       @id @default(autoincrement())
-  code         String    @unique @db.VarChar(50)
-  name         String    @db.VarChar(255)
-  category     String    @db.VarChar(100)
-  price        Int       @default(0)
-  oldPrice     Int?
-  discount     String?   @db.VarChar(20)
-  description  String?   @db.Text
-  targetGender String?   @default("Tất cả") @db.VarChar(20)
-  targetAge    String?   @default("Mọi lứa tuổi") @db.VarChar(100)
-  features     Json?
-  details      Json?
-  image        String?   @db.Text
-  status       String    @default("Hoạt động")
-  facilityId   Int?
-  facility     Facility? @relation(fields: [facilityId], references: [id], onDelete: SetNull)
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-
-  @@index([facilityId])
-  @@index([category])
 }
 
 model SupportConversation {

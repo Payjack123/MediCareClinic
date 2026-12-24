@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { User, Camera, Save, Loader2 } from 'lucide-react';
 import DoctorSidebar from '@/app/doctor/Sidebar';
-import DoctorAccount from '@/components/DoctorAccount';
+import DoctorAccount, { updateCurrentDoctor } from '@/components/DoctorAccount';
 import DoctorAvatar from '@/components/DoctorAvatar';
 
 import { getDoctorProfileData, updateDoctorProfileData } from '@/app/doctor/settings/profile/actions';
@@ -43,7 +43,7 @@ export default function ProfileSettingsPage() {
           degree: res.data.degree || '',
           university: res.data.university || '',
           languages: res.data.languages || '',
-          specialty: res.data.specialty || '',
+          specialty: res.data.specialty && res.data.specialty !== 'Chưa cập nhật' ? res.data.specialty : '',
           experience: res.data.experience?.toString() || '',
           certificateNumber: res.data.certificates?.certificateNumber || '',
           bio: res.data.certificates?.bio || '',
@@ -83,6 +83,10 @@ export default function ProfileSettingsPage() {
       }
     });
     if (res.success) {
+      updateCurrentDoctor({
+        fullName: formData.fullName,
+        specialty: formData.specialty.trim() || null,
+      });
       alert("Lưu thay đổi thành công!");
     } else {
       alert(res.message || "Có lỗi xảy ra");
@@ -127,7 +131,9 @@ export default function ProfileSettingsPage() {
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-800 text-lg">BS. {formData.fullName || 'Chưa cập nhật'}</h3>
-                  <p className="text-slate-500 text-sm mb-2">Chuyên khoa {formData.specialty || 'Chưa cập nhật'}</p>
+                  <p className="text-slate-500 text-sm mb-2">
+                    {formData.specialty.trim() ? `Chuyên khoa ${formData.specialty.trim()}` : 'Chưa cập nhật chuyên khoa'}
+                  </p>
                   <div className="flex gap-2">
                     <button className="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-50">
                       Thay đổi ảnh

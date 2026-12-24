@@ -12,7 +12,7 @@ export async function getMySchedules(year: number, month: number) {
 
     const doctorProfile = await prisma.doctorProfile.findUnique({
       where: { userId: doctorId },
-      include: { specialty: true }
+      include: { specialty: true, department: true }
     });
 
     if (!doctorProfile) {
@@ -128,7 +128,7 @@ export async function getMySchedules(year: number, month: number) {
         shiftTime,
         room: schedule.clinic?.roomNumber ? `P. ${schedule.clinic.roomNumber}` : (schedule.clinic?.name || 'P. Khám'),
         facility: schedule.clinic?.facility?.name || schedule.clinic?.name || 'Cơ sở chính',
-        specialty: doctorProfile.specialty?.name || 'Đa khoa',
+        specialty: doctorProfile.specialty?.name || doctorProfile.department?.name || 'Chưa cập nhật',
         status: shiftStatus, // Đang hoạt động, Sắp diễn ra, Đã kết thúc, Hủy
         stats: {
           total: totalApt,

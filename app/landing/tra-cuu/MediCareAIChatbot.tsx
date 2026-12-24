@@ -25,10 +25,10 @@ const WELCOME_MESSAGE: Message = {
   role: 'assistant',
   content: `Xin chào! Tôi là **Bác sĩ Trợ lý AI của Hệ thống Y tế MediCare** 🩺.
 
-Tôi kết nối trực tiếp với dữ liệu chuyên khoa, đội ngũ bác sĩ và gói khám của MediCare để hỗ trợ bạn:
+Tôi kết nối trực tiếp với dữ liệu cơ sở bệnh viện, phòng khám chuyên khoa và đội ngũ bác sĩ của MediCare để hỗ trợ bạn:
 - **Phân tích triệu chứng & định hướng chuyên khoa** (kèm cảnh báo dấu hiệu nguy hiểm).
-- **Giải đáp sử dụng thuốc an toàn**, chính sách BHYT và chỉ số xét nghiệm.
-- **Tra cứu bác sĩ, bảng giá gói khám** và hướng dẫn [Đặt lịch khám trực tuyến](/landing/dat-lich).
+- **Giải đáp sử dụng thuốc an toàn**, chính sách BHYT và ý nghĩa chỉ số xét nghiệm.
+- **Tra cứu bác sĩ, phòng khám, phí khám** và hướng dẫn [Đặt lịch khám trực tuyến](/landing/dat-lich).
 
 Bạn đang cần tư vấn điều gì? Cứ nhắn tự nhiên như đang trò chuyện với bác sĩ nhé!`,
   timestamp: 'Vừa xong',
@@ -42,8 +42,8 @@ const DEFAULT_PROMPTS = [
   },
   {
     icon: '👨‍⚕️',
-    title: 'Tìm bác sĩ & chi phí',
-    prompt: 'MediCare hiện có những bác sĩ và gói khám sức khỏe tổng quát nào, chi phí ra sao?',
+    title: 'Tìm bác sĩ & phí khám',
+    prompt: 'MediCare hiện có những cơ sở bệnh viện, chuyên khoa và bác sĩ nào, phí khám ra sao?',
   },
   {
     icon: '🛡️',
@@ -369,7 +369,7 @@ export default function MediCareAIChatbot() {
       {
         ...WELCOME_MESSAGE,
         content:
-          'Cuộc trò chuyện đã được làm mới! **Bác sĩ AI MediCare** đã sẵn sàng — bạn muốn tư vấn triệu chứng, thuốc, BHYT hay tìm bác sĩ/gói khám nào?',
+          'Cuộc trò chuyện đã được làm mới! **Bác sĩ AI MediCare** đã sẵn sàng — bạn muốn tư vấn triệu chứng, thuốc, BHYT hay tìm bác sĩ / chuyên khoa nào?',
         timestamp: 'Vừa xong',
       },
     ]);
@@ -419,7 +419,7 @@ export default function MediCareAIChatbot() {
               </span>
             </div>
             <p className="text-xs text-gray-400 truncate">
-              Trực tuyến 24/7 • Tư vấn y khoa, tra cứu bác sĩ &amp; gói khám MediCare
+              Trực tuyến 24/7 • Tư vấn y khoa, tra cứu bác sĩ &amp; chuyên khoa MediCare
             </p>
           </div>
         </div>

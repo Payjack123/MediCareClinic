@@ -24,6 +24,7 @@ export function storedBookingDate(value: string): string {
   return dates[1];
 }
 
+// Bước 1a: Đổi khung giờ khám (VD: "08:30" hoặc "08:30 - 09:00") sang tổng số phút tính từ 00:00
 export function parseBookingTime(value: string) {
   if (typeof value !== 'string') return null;
   const match = /^(\d{2}):(\d{2})(?:\s*-\s*(\d{2}):(\d{2}))?$/.exec(value);
@@ -31,6 +32,7 @@ export function parseBookingTime(value: string) {
   const hour = Number(match[1]);
   const minute = Number(match[2]);
   if (hour > 23 || minute > 59) return null;
+  // Quy giờ bắt đầu ra phút (VD: 08:30 -> 8 * 60 + 30 = 510 phút)
   const start = hour * 60 + minute;
   let end = start + 1;
   if (match[3]) {
@@ -49,6 +51,7 @@ export function bookingTimesOverlap(left: string, right: string): boolean {
   return !!a && !!b && a.start < b.end && b.start < a.end;
 }
 
+// Bước 1b: Lấy ngày (YYYY-MM-DD) và giờ hiện tại (tính bằng tổng số phút) theo múi giờ Việt Nam (UTC+7)
 export function vietnamDateTime(now = new Date()) {
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -58,10 +61,13 @@ export function vietnamDateTime(now = new Date()) {
   return { date: `${part('year')}-${part('month')}-${part('day')}`, minutes: Number(part('hour')) * 60 + Number(part('minute')) };
 }
 
+// Bước 1c: Kiểm tra khung giờ còn ở tương lai hay đã trôi qua (true = HIỆN, false = ẨN)
 export function isFutureBooking(date: string, time: string, now = new Date()): boolean {
-  const iso = normalizeBookingDate(date);
-  const slot = parseBookingTime(time);
-  const current = vietnamDateTime(now);
+  const iso = normalizeBookingDate(date); // Chuẩn hóa ngày khám về YYYY-MM-DD
+  const slot = parseBookingTime(time);    // Đổi giờ khám ra số phút (slot.start)
+  const current = vietnamDateTime(now);   // Ngày & phút hiện tại theo giờ Việt Nam
+  // Hiện nếu: ngày khám > hôm nay (ngày mai trở đi) HOẶC đúng hôm nay và phút bắt đầu > phút hiện tại
+  // (VD: lúc 08:30 = 510 phút -> ca 08:30 có 510 > 510 là Sai nên bị ẨN, ca 09:00 có 540 > 510 là Đúng nên HIỆN)
   return !!iso && !!slot && (iso > current.date || (iso === current.date && slot.start > current.minutes));
 }
 

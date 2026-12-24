@@ -97,7 +97,7 @@ export default function DoctorDashboard() {
           </div>
           <DoctorAccount
             fullName={doctor.fullName}
-            specialty={doctor.doctorProfile?.specialty?.name}
+            specialty={doctor.doctorProfile?.specialty?.name || doctor.doctorProfile?.department?.name || null}
             avatar={doctor.avatar}
           />
         </header>

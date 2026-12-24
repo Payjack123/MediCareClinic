@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import BacSiScheduleSection from './BacSiScheduleSection';
 import LandingNavbar from '@/app/landing/components/LandingNavbar';
+import { getLocationKey } from '@/lib/location-utils';
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -62,8 +63,8 @@ export default async function BacSiDetailPage({ params }: Props) {
   const specialtyName = doctor.specialty?.name || doctor.department?.name || 'Đa khoa';
   const degree = doctor.degree || 'Thạc sĩ Y Khoa';
   const exp = doctor.experience ? (doctor.experience.includes('năm') ? doctor.experience : `${doctor.experience} năm kinh nghiệm`) : 'Nhiều năm kinh nghiệm';
-  const userAddr = doctor.user.address?.toLowerCase() || '';
-  const isHcmDoctor = userAddr.includes('hồ chí minh') || userAddr.includes('hcm') || userAddr.includes('sài gòn') || doctor.id >= 10;
+  const docRegion = getLocationKey(doctor.user.address);
+  const isHcmDoctor = docRegion === 'HCM' || (!docRegion && doctor.id >= 10 && doctor.id <= 21);
   const facility = doctor.clinics?.[0]?.facility || (isHcmDoctor ? {
     id: 2,
     name: 'MediCare Clinic Sài Gòn',

@@ -49,7 +49,9 @@ export async function getBookableSchedules(facilityId?: number): Promise<Bookabl
     const profile = schedule.doctor.doctorProfile;
     if (!clinic || !profile) return [];
     const booked = appointments.filter(a => a.doctorId === schedule.doctorId && normalizeBookingDate(a.bookingDate) === schedule.date);
+    // Bước 2a (Server): Lọc bỏ toàn bộ khung giờ đã qua bằng isFutureBooking() trước khi trả danh sách lịch ra giao diện
     const times = parseScheduleTimes(schedule.timeSlots).filter(time => isFutureBooking(schedule.date, time, now));
+    // Bước 2b (Server): Loại thêm các khung giờ đã có người đặt (hoặc trả rỗng nếu bác sĩ đã đủ chỉ tiêu maxPatientsPerDay)
     const availableTimes = booked.length >= profile.maxPatientsPerDay ? [] : times.filter(time => !booked.some(a => bookingTimesOverlap(a.bookingTime, time)));
     return [{
       id: schedule.id, date: schedule.date, doctorId: schedule.doctorId, doctorName: schedule.doctor.fullName, doctorPrice: profile.price,
@@ -112,6 +114,7 @@ export async function bookAppointment(input: BookAppointmentInput, transaction?:
           if (existing.patientId !== input.patientId) throw new BookingError('Mã yêu cầu này đã được dùng cho người khám khác. Vui lòng chọn lại lịch.');
           return existing;
         }
+        // Bước 2c (Server - lúc bấm Xác nhận đặt lịch): Chặn lần 2 nếu khung giờ vừa bị trôi qua để tránh đặt lịch quá khứ
         if (!isFutureBooking(date, input.time)) throw new BookingError('Giờ khám đã qua. Vui lòng chọn giờ khác.', 'SLOT_UNAVAILABLE');
         const patient = await tx.user.findUnique({ where: { id: input.patientId }, select: { role: true, status: true, phone: true } });
         if (!patient || patient.role !== 'PATIENT' || patient.status !== 'Hoạt động') throw new BookingError('Hồ sơ người khám không hợp lệ.');

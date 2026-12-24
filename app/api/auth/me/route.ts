@@ -30,6 +30,9 @@ export async function GET() {
           select: {
             specialty: {
               select: { name: true }
+            },
+            department: {
+              select: { name: true }
             }
           }
         }
@@ -49,7 +52,10 @@ export async function GET() {
         phone: user.phone,
         role: user.role,
         avatar: user.avatar,
-        specialty: user.doctorProfile?.specialty?.name || null,
+        specialty:
+          user.doctorProfile?.specialty?.name?.trim() ||
+          user.doctorProfile?.department?.name?.trim() ||
+          null,
       }
     });
   } catch (error) {

@@ -106,7 +106,7 @@ export async function getAvailableDoctors() {
       fullName: d.fullName,
       doctorProfile: {
         ...d.doctorProfile,
-        specialty: d.doctorProfile?.specialty?.name || 'Đa khoa'
+        specialty: d.doctorProfile?.specialty?.name || 'Chưa cập nhật'
       }
     }));
     return { success: true, data: result };

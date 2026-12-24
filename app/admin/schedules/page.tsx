@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { getDoctors, getDoctorSchedules, assignSchedule, getClinics } from './actions';
+import { filterClinicsForDoctor } from '@/lib/location-utils';
 import { 
-  CalendarDays, User, Clock, ChevronLeft, ChevronRight, Check, Save, Loader2, Info, AlertCircle
+  CalendarDays, User, Clock, ChevronLeft, ChevronRight, Check, Save, Loader2, AlertCircle
 } from 'lucide-react';
 import Sidebar from '../Sidebar';
 
@@ -19,6 +20,7 @@ export default function AdminSchedulesPage() {
   const [selectedDayStr, setSelectedDayStr] = useState<string | null>(null);
   const [selectedTimeSlots, setSelectedTimeSlots] = useState<string[]>([]);
   const [selectedClinicId, setSelectedClinicId] = useState<number | null>(null);
+  const [selectedFacilityFilter, setSelectedFacilityFilter] = useState<number | null>(null);
   const [clinics, setClinics] = useState<any[]>([]);
   const [isSaving, setIsSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -112,12 +114,48 @@ export default function AdminSchedulesPage() {
     }
   };
 
+  const selectedDocObj = useMemo(
+    () => doctors.find(d => d.id === selectedDoctor) || null,
+    [doctors, selectedDoctor]
+  );
+
+  const existingDaySchedule = useMemo(
+    () => (selectedDayStr ? schedules.find(s => s.date === selectedDayStr) || null : null),
+    [schedules, selectedDayStr]
+  );
+
+  const facilitiesList = useMemo(() => {
+    const map = new Map<number, { id: number; name: string }>();
+    for (const c of clinics) {
+      if (c.facility?.id && (!c.facility.status || c.facility.status === 'Hoạt động')) {
+        map.set(c.facility.id, { id: c.facility.id, name: c.facility.name });
+      }
+    }
+    return Array.from(map.values());
+  }, [clinics]);
+
+  const clinicFilterResult = useMemo(
+    () =>
+      filterClinicsForDoctor(clinics, selectedDocObj, {
+        facilityId: selectedFacilityFilter,
+        preserveClinicId: existingDaySchedule?.clinicId || null,
+      }),
+    [clinics, selectedDocObj, selectedFacilityFilter, existingDaySchedule]
+  );
+
   const handleSave = async () => {
     if (!selectedDoctor || !selectedDayStr) return;
 
     const hasClinic = Boolean(selectedClinicId);
     const hasSlots = selectedTimeSlots.length > 0;
-    const existing = schedules.find(s => s.date === selectedDayStr);
+    const existing = existingDaySchedule;
+
+    if (!clinicFilterResult.hasSpecialty && (hasClinic || hasSlots || !existing)) {
+      const msg = 'Bác sĩ chưa được cập nhật chuyên khoa. Vui lòng cập nhật chuyên khoa trước khi phân công phòng khám!';
+      setErrorMsg(msg);
+      alert(msg);
+      return;
+    }
 
     // Ràng buộc: chọn phòng khám thì bắt buộc chọn ca khám và ngược lại
     if (hasClinic && !hasSlots) {
@@ -246,6 +284,7 @@ export default function AdminSchedulesPage() {
                     setSelectedDayStr(null);
                     setSelectedTimeSlots([]);
                     setSelectedClinicId(null);
+                    setSelectedFacilityFilter(null);
                     setErrorMsg('');
                   }}
                   className={`p-3 rounded-xl border cursor-pointer transition ${
@@ -253,7 +292,9 @@ export default function AdminSchedulesPage() {
                   }`}
                 >
                   <div className="font-bold text-sm">{doc.name}</div>
-                  <div className="text-xs text-slate-500 mt-0.5">{doc.specialty}</div>
+                  <div className={`text-xs mt-0.5 ${doc.specialty ? 'text-slate-500' : 'text-amber-600 italic'}`}>
+                    {doc.specialty || 'Chưa cập nhật chuyên khoa'}
+                  </div>
                 </div>
               ))}
               {doctors.length === 0 && (
@@ -315,47 +356,40 @@ export default function AdminSchedulesPage() {
                     {selectedDayStr.split('-').reverse().join('/')}
                   </div>
                   <div className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1 mt-2">Phòng Khám / Cơ Sở</div>
-                  {(() => {
-                    const selectedDocObj = doctors.find(d => d.id === selectedDoctor);
-                    // HÀM HỖ TRỢ: Trích xuất khu vực (HN / HCM) từ chuỗi địa chỉ
-                    // Mục đích: Phân loại nhanh địa chỉ của bác sĩ và cơ sở để ghép cặp chính xác.
-                    const getLocationKey = (text: string) => {
-                      if (!text) return null;
-                      const lower = text.toLowerCase();
-                      // Nhận diện khu vực Hà Nội
-                      if (lower.includes('hà nội') || lower.includes('ha noi') || lower.includes('hn')) return 'HN';
-                      // Nhận diện khu vực TP. Hồ Chí Minh
-                      if (lower.includes('hồ chí minh') || lower.includes('ho chi minh') || lower.includes('hcm') || lower.includes('sài gòn') || lower.includes('sai gon')) return 'HCM';
-                      return null;
-                    };
-
-                    // BỘ LỌC KÉP: Trích xuất danh sách phòng khám dựa trên thông tin Bác sĩ
-                    const filteredClinics = selectedDocObj 
-                      ? clinics.filter(c => {
-                          // BƯỚC 1: LỌC THEO CHUYÊN KHOA
-                          // - Nếu phòng khám có chuyên khoa, bắt buộc phải trùng với chuyên khoa của bác sĩ.
-                          // - Nếu phòng khám không có chuyên khoa (Phòng khám đa khoa), thì cho phép hiển thị.
-                          const matchSpecialty = c.specialty?.name === selectedDocObj.specialty || !c.specialty;
-                          if (!matchSpecialty) return false;
-
-                          // BƯỚC 2: LỌC THEO VỊ TRÍ ĐỊA LÝ (CÙNG THÀNH PHỐ)
-                          // Tránh việc bác sĩ sống ở Hà Nội lại bị xếp lịch vào cơ sở Sài Gòn.
-                          const docLocation = getLocationKey(selectedDocObj.address);
-                          if (docLocation) {
-                            // Quét tên và địa chỉ của cơ sở (Facility) để tìm khu vực
-                            const clinicLocation = getLocationKey((c.facility?.name || '') + ' ' + (c.facility?.address || ''));
-                            // Nếu phát hiện ra khu vực của cơ sở mà khác với khu vực của bác sĩ => Loại bỏ ngay
-                            if (clinicLocation && clinicLocation !== docLocation) {
-                              return false;
+                  {!clinicFilterResult.hasSpecialty ? (
+                    <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs font-medium text-amber-800 flex items-start gap-2">
+                      <AlertCircle size={15} className="shrink-0 mt-0.5 text-amber-600" />
+                      <span>
+                        Bác sĩ chưa được cập nhật chuyên khoa. Vui lòng cập nhật chuyên khoa trước khi phân công phòng khám.
+                      </span>
+                    </div>
+                  ) : (
+                    <>
+                      {!clinicFilterResult.doctorRegion && facilitiesList.length > 1 && (
+                        <select
+                          value={selectedFacilityFilter || ''}
+                          onChange={e => {
+                            const nextFacId = e.target.value ? parseInt(e.target.value) : null;
+                            setSelectedFacilityFilter(nextFacId);
+                            setErrorMsg('');
+                            if (selectedClinicId) {
+                              const stillValid = clinics.some(
+                                c => c.id === selectedClinicId && (!nextFacId || c.facilityId === nextFacId)
+                              );
+                              if (!stillValid) setSelectedClinicId(null);
                             }
-                          }
-                          return true; // Thỏa mãn cả 2 điều kiện
-                        })
-                      : clinics;
-                      
-                    return (
-                      <select 
-                        value={selectedClinicId || ''} 
+                          }}
+                          className="mb-2 w-full border border-slate-200 rounded-lg p-2 text-xs font-semibold text-slate-600 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        >
+                          <option value="">Tất cả cơ sở</option>
+                          {facilitiesList.map(f => (
+                            <option key={f.id} value={f.id}>{f.name}</option>
+                          ))}
+                        </select>
+                      )}
+
+                      <select
+                        value={selectedClinicId || ''}
                         onChange={e => {
                           setErrorMsg('');
                           setSelectedClinicId(e.target.value ? parseInt(e.target.value) : null);
@@ -363,14 +397,20 @@ export default function AdminSchedulesPage() {
                         className="w-full border border-slate-200 rounded-lg p-2 text-sm font-bold text-slate-700 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                       >
                         <option value="">-- Chọn phòng khám --</option>
-                        {filteredClinics.map(c => (
+                        {clinicFilterResult.clinics.map(c => (
                           <option key={c.id} value={c.id}>
                             {c.name} {c.roomNumber ? `(P. ${c.roomNumber})` : ''} - {c.facility?.name}
                           </option>
                         ))}
                       </select>
-                    );
-                  })()}
+
+                      {clinicFilterResult.clinics.length === 0 && (
+                        <p className="mt-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">
+                          Không có phòng khám nào thuộc chuyên khoa &ldquo;{selectedDocObj?.specialty}&rdquo; tại khu vực này.
+                        </p>
+                      )}
+                    </>
+                  )}
                 </div>
 
                 <div className="flex-1 -mx-2 px-2 pb-20 flex flex-col gap-4">
