@@ -171,7 +171,7 @@ export default function LabTestDetailsPage({ params }: { params: Promise<{ id: s
                   <div className="bg-slate-50 border-b border-slate-200 p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
                     <div>
                       <h2 className="text-sm font-medium text-slate-500 mb-1 tracking-wider uppercase">Phiếu Xét nghiệm</h2>
-                      <div className="text-2xl font-black text-slate-900 mb-2">XN-{String(testRecord.id).padStart(5, '0')}</div>
+                      <div className="text-2xl font-black text-slate-900 mb-2">{testRecord.testCode || `XN-${String(testRecord.id).padStart(5, '0')}`}</div>
                       <div className="flex items-center gap-2 text-sm text-slate-500">
                         Thực hiện: <span className="font-bold text-slate-700">{dayjs(testRecord.date).format('DD/MM/YYYY HH:mm')}</span>
                       </div>
@@ -300,7 +300,7 @@ export default function LabTestDetailsPage({ params }: { params: Promise<{ id: s
             <div className="text-center mb-8 border-b-2 border-black pb-4">
               <h1 className="text-2xl font-black uppercase">Phòng Khám AdminPro</h1>
               <h2 className="text-xl font-bold mt-2 uppercase">PHIẾU KẾT QUẢ XÉT NGHIỆM</h2>
-              <p className="mt-1">Mã XN: XN-{String(testRecord.id).padStart(5, '0')}</p>
+              <p className="mt-1">Mã XN: {testRecord.testCode || `XN-${String(testRecord.id).padStart(5, '0')}`}</p>
             </div>
             
             <div className="grid grid-cols-2 gap-4">

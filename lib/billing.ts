@@ -1,6 +1,7 @@
 import prisma from '@/lib/prisma';
 import { normalizeBookingDate, vietnamDateTime } from '@/lib/booking-utils';
 import { getInsuranceBenefit } from '@/lib/insurance-benefits';
+import { generateUniqueInvoiceCode, withUniqueCodeRetry } from '@/lib/code-generator';
 
 // Chỉ các lịch hẹn đã được lễ tân xác nhận bệnh nhân đến mới phát sinh chi phí và hóa đơn
 export const ARRIVED_APPOINTMENT_STATUSES = [
@@ -250,13 +251,13 @@ export async function syncPatientInvoices(patientId: number) {
       ? Math.round((totalAmount * insurance.coveragePercent) / 100)
       : 0;
     const finalAmount = Math.max(0, totalAmount - insuranceAmount);
-    const invoiceCode = apt.invoice?.invoiceCode || `HD${apt.id.toString().padStart(3, '0')}`;
+    let invoiceCode = apt.invoice?.invoiceCode || `HD${apt.id.toString().padStart(3, '0')}`;
 
-    await prisma.$transaction(async (tx) => {
-      if (apt.invoice) {
-        await tx.invoiceItem.deleteMany({ where: { invoiceId: apt.invoice.id } });
+    if (apt.invoice) {
+      await prisma.$transaction(async (tx) => {
+        await tx.invoiceItem.deleteMany({ where: { invoiceId: apt.invoice!.id } });
         await tx.invoice.update({
-          where: { id: apt.invoice.id },
+          where: { id: apt.invoice!.id },
           data: {
             totalAmount,
             insuranceAmount,
@@ -265,22 +266,29 @@ export async function syncPatientInvoices(patientId: number) {
             items: { create: items },
           },
         });
-      } else {
-        await tx.invoice.create({
-          data: {
-            invoiceCode,
-            appointmentId: apt.id,
-            patientId: patient.id,
-            doctorId: apt.doctorId,
-            totalAmount,
-            insuranceAmount,
-            finalAmount,
-            status: 'Chờ thanh toán',
-            items: { create: items },
-          },
-        });
-      }
-    });
+      });
+    } else {
+      invoiceCode = await withUniqueCodeRetry(
+        (attempt) => generateUniqueInvoiceCode(prisma, apt.id, attempt),
+        async (code) => {
+          await prisma.invoice.create({
+            data: {
+              invoiceCode: code,
+              appointmentId: apt.id,
+              patientId: patient.id,
+              doctorId: apt.doctorId,
+              totalAmount,
+              insuranceAmount,
+              finalAmount,
+              status: 'Chờ thanh toán',
+              items: { create: items },
+            },
+          });
+          return code;
+        },
+        'invoiceCode'
+      );
+    }
 
     if (!latestSyncedInvoice) {
       latestSyncedInvoice = {

@@ -100,7 +100,7 @@ export default function RecordDetailsPage({ params }: { params: Promise<{ id: st
                   <div className="bg-slate-900 text-white p-6 md:p-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
                     <div>
                       <h2 className="text-sm font-medium text-slate-400 mb-1 tracking-wider uppercase">Hồ sơ Bệnh án</h2>
-                      <div className="text-2xl font-black mb-2">{record.appointment?.appointmentCode || `HS-${record.id}`}</div>
+                      <div className="text-2xl font-black mb-2">{record.recordCode || record.appointment?.appointmentCode || `HS-${record.id}`}</div>
                       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-medium text-slate-300">
                         <span className="flex items-center gap-1.5"><User size={16} className="text-blue-400"/> {record.patient?.fullName} - {record.patient?.patientProfile?.patientCode}</span>
                         <span className="flex items-center gap-1.5"><Stethoscope size={16} className="text-emerald-400"/> BS. {record.doctor?.fullName} ({record.appointment?.specialty})</span>
@@ -310,7 +310,7 @@ export default function RecordDetailsPage({ params }: { params: Promise<{ id: st
                                   <p className="text-sm text-slate-600">
                                     BS. {hist.doctor?.fullName} | {hist.appointment?.specialty || 'Đa khoa'}
                                   </p>
-                                  <p className="text-xs text-slate-400 mt-1">Mã HS: {hist.appointment?.appointmentCode}</p>
+                                  <p className="text-xs text-slate-400 mt-1">Mã HS: {hist.recordCode || hist.appointment?.appointmentCode || `HS-${hist.id}`}</p>
                                 </div>
                               </div>
                             ))}
@@ -343,7 +343,7 @@ export default function RecordDetailsPage({ params }: { params: Promise<{ id: st
             <div className="text-center mb-8 border-b-2 border-black pb-4">
               <h1 className="text-2xl font-black uppercase">Phòng Khám AdminPro</h1>
               <h2 className="text-xl font-bold mt-2 uppercase">HỒ SƠ BỆNH ÁN</h2>
-              <p className="mt-1">Mã HS: {record.appointment?.appointmentCode}</p>
+              <p className="mt-1">Mã HS: {record.recordCode || record.appointment?.appointmentCode || `HS-${record.id}`}</p>
             </div>
             
             <div className="grid grid-cols-2 gap-4">

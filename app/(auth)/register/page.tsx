@@ -1,4 +1,4 @@
-'use client'; 
+'use client';
 
 import React, { useState } from 'react';
 import Link from 'next/link';
@@ -41,7 +41,7 @@ function RegisterForm() {
         alert(res.message || 'Thành công! Vui lòng đăng nhập.');
         router.push('/login');
       } else {
-        setError(res.message); 
+        setError(res.message);
       }
     } catch (err) {
       console.error('Lỗi khi đăng ký:', err);
@@ -53,26 +53,26 @@ function RegisterForm() {
 
   return (
     <div className="min-h-screen w-full flex flex-row font-sans bg-slate-50">
-      
+
       {/* LEFT COLUMN - BRANDING (Hidden on Mobile) */}
       <div className="hidden lg:flex w-1/2 bg-gradient-to-br from-blue-700 via-blue-600 to-cyan-500 relative overflow-hidden p-12 flex-col justify-between">
-        
+
         {/* Abstract Tech/Medical Pattern Overlay */}
         <div className="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-white via-transparent to-transparent bg-[length:20px_20px] mix-blend-overlay"></div>
-        
+
         <div className="relative z-10">
           <Link href="/" prefetch={false} className="inline-flex items-center gap-2 text-blue-100 hover:text-white transition-colors mb-12 group">
             <ArrowLeft size={20} className="group-hover:-translate-x-1 transition-transform" />
             <span className="font-medium">Quay lại trang chủ</span>
           </Link>
-          
+
           <div className="flex items-center gap-3 mb-6">
             <div className="bg-white p-2 rounded-xl shadow-lg shadow-blue-900/20">
               <Activity className="h-8 w-8 text-blue-600" />
             </div>
-            <span className="font-bold text-3xl text-white tracking-tight">HEALTHCARE</span>
+            <span className="font-bold text-3xl text-white tracking-tight">HEALCARE</span>
           </div>
-          
+
           <h1 className="text-4xl lg:text-5xl font-bold text-white leading-tight mb-6">
             Bắt đầu hành trình <br /> sức khỏe mới
           </h1>
@@ -104,9 +104,9 @@ function RegisterForm() {
             </div>
             <div className="mt-6 flex items-center gap-4 border-t border-white/10 pt-4">
               <div className="flex -space-x-3">
-                <div className="h-8 w-8 rounded-full border-2 border-blue-600 bg-blue-100 flex items-center justify-center"><User size={14} className="text-blue-600"/></div>
-                <div className="h-8 w-8 rounded-full border-2 border-blue-600 bg-blue-200 flex items-center justify-center"><Stethoscope size={14} className="text-blue-700"/></div>
-                <div className="h-8 w-8 rounded-full border-2 border-blue-600 bg-blue-300 flex items-center justify-center"><Activity size={14} className="text-blue-800"/></div>
+                <div className="h-8 w-8 rounded-full border-2 border-blue-600 bg-blue-100 flex items-center justify-center"><User size={14} className="text-blue-600" /></div>
+                <div className="h-8 w-8 rounded-full border-2 border-blue-600 bg-blue-200 flex items-center justify-center"><Stethoscope size={14} className="text-blue-700" /></div>
+                <div className="h-8 w-8 rounded-full border-2 border-blue-600 bg-blue-300 flex items-center justify-center"><Activity size={14} className="text-blue-800" /></div>
               </div>
               <p className="text-blue-100 text-xs">Tham gia cùng +10,000 người dùng</p>
             </div>
@@ -116,7 +116,7 @@ function RegisterForm() {
 
       {/* RIGHT COLUMN - AUTH FORM */}
       <div className="w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-12 relative overflow-y-auto">
-        
+
         {/* Mobile Branding Header */}
         <div className="absolute top-6 left-6 lg:hidden flex items-center gap-2">
           <div className="bg-blue-600 p-1.5 rounded-lg">
@@ -126,7 +126,7 @@ function RegisterForm() {
         </div>
 
         <div className="w-full max-w-md bg-white rounded-2xl shadow-xl shadow-slate-200/50 p-8 border border-slate-100 my-auto">
-          
+
           <div className="mb-6">
             <h2 className="text-3xl font-bold text-slate-900 mb-2">Đăng ký tài khoản</h2>
             <p className="text-slate-500 text-sm">
@@ -156,36 +156,36 @@ function RegisterForm() {
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none transition-colors group-focus-within:text-blue-600">
                   <User className="h-5 w-5 text-slate-400 group-focus-within:text-blue-600 transition-colors" />
                 </div>
-                <input 
-                  type="text" 
-                  required 
-                  value={fullName} 
-                  onChange={(e) => setFullName(e.target.value)} 
-                  disabled={isLoading} 
-                  className="block w-full pl-11 pr-4 py-3 border border-slate-200 rounded-xl text-slate-900 bg-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all hover:border-slate-300 disabled:bg-slate-50" 
-                  placeholder="Nguyễn Văn A" 
+                <input
+                  type="text"
+                  required
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  disabled={isLoading}
+                  className="block w-full pl-11 pr-4 py-3 border border-slate-200 rounded-xl text-slate-900 bg-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all hover:border-slate-300 disabled:bg-slate-50"
+                  placeholder="Nguyễn Văn A"
                 />
               </div>
             </div>
-            
+
             <div>
               <label className="block text-sm font-semibold text-slate-700 mb-1.5">Email</label>
               <div className="relative group">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none transition-colors group-focus-within:text-blue-600">
                   <Mail className="h-5 w-5 text-slate-400 group-focus-within:text-blue-600 transition-colors" />
                 </div>
-                <input 
-                  type="email" 
-                  required 
-                  value={email} 
-                  onChange={(e) => setEmail(e.target.value)} 
-                  disabled={isLoading} 
-                  className="block w-full pl-11 pr-4 py-3 border border-slate-200 rounded-xl text-slate-900 bg-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all hover:border-slate-300 disabled:bg-slate-50" 
-                  placeholder="email@gmail.com" 
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  disabled={isLoading}
+                  className="block w-full pl-11 pr-4 py-3 border border-slate-200 rounded-xl text-slate-900 bg-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all hover:border-slate-300 disabled:bg-slate-50"
+                  placeholder="email@gmail.com"
                 />
               </div>
             </div>
-            
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-1.5">Mật khẩu</label>
@@ -193,14 +193,14 @@ function RegisterForm() {
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none transition-colors group-focus-within:text-blue-600">
                     <Lock className="h-5 w-5 text-slate-400 group-focus-within:text-blue-600 transition-colors" />
                   </div>
-                  <input 
+                  <input
                     type={showPassword ? 'text' : 'password'}
-                    required 
-                    value={password} 
-                    onChange={(e) => setPassword(e.target.value)} 
-                    disabled={isLoading} 
-                    className="block w-full pl-11 pr-10 py-3 border border-slate-200 rounded-xl text-slate-900 bg-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all hover:border-slate-300 disabled:bg-slate-50" 
-                    placeholder="••••••••" 
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    disabled={isLoading}
+                    className="block w-full pl-11 pr-10 py-3 border border-slate-200 rounded-xl text-slate-900 bg-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all hover:border-slate-300 disabled:bg-slate-50"
+                    placeholder="••••••••"
                   />
                   <button
                     type="button"
@@ -211,26 +211,26 @@ function RegisterForm() {
                   </button>
                 </div>
               </div>
-              
+
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-1.5">Xác nhận</label>
                 <div className="relative group">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none transition-colors group-focus-within:text-blue-600">
                     <Lock className="h-5 w-5 text-slate-400 group-focus-within:text-blue-600 transition-colors" />
                   </div>
-                  <input 
+                  <input
                     type={showPassword ? 'text' : 'password'}
-                    required 
-                    value={confirmPassword} 
-                    onChange={(e) => setConfirmPassword(e.target.value)} 
-                    disabled={isLoading} 
-                    className="block w-full pl-11 pr-4 py-3 border border-slate-200 rounded-xl text-slate-900 bg-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all hover:border-slate-300 disabled:bg-slate-50" 
-                    placeholder="••••••••" 
+                    required
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    disabled={isLoading}
+                    className="block w-full pl-11 pr-4 py-3 border border-slate-200 rounded-xl text-slate-900 bg-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all hover:border-slate-300 disabled:bg-slate-50"
+                    placeholder="••••••••"
                   />
                 </div>
               </div>
             </div>
-            
+
             <button type="submit" disabled={isLoading} className="w-full flex justify-center items-center gap-2 py-3.5 px-4 rounded-xl shadow-lg shadow-blue-600/30 text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 hover:-translate-y-0.5 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all mt-6 disabled:bg-slate-300 disabled:shadow-none disabled:transform-none disabled:cursor-not-allowed disabled:text-slate-500">
               {isLoading ? (
                 <>
@@ -265,11 +265,11 @@ function RegisterForm() {
               <span>Đăng ký nhanh với Google</span>
             </a>
           </div>
-          
+
           <div className="mt-8 text-center bg-slate-50 p-4 rounded-xl border border-slate-100">
-             <p className="text-sm text-slate-600">
-                Đã có tài khoản? <Link href="/login" className="font-semibold text-blue-600 hover:text-blue-700 hover:underline transition-colors ml-1">Đăng nhập ngay</Link>
-             </p>
+            <p className="text-sm text-slate-600">
+              Đã có tài khoản? <Link href="/login" className="font-semibold text-blue-600 hover:text-blue-700 hover:underline transition-colors ml-1">Đăng nhập ngay</Link>
+            </p>
           </div>
         </div>
       </div>

@@ -55,7 +55,7 @@ export async function getLabResults() {
       }
 
       return {
-        id: `XNCD-${order.id.toString().padStart(4, "0")}`,
+        id: order.testCode || `XNCD-${order.id.toString().padStart(4, "0")}`,
         dbId: order.id,
         patientName: order.patient?.fullName || "Bệnh nhân ẩn",
         patientCode: order.patient?.patientProfile?.patientCode || "N/A",

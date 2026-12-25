@@ -7,6 +7,7 @@ import { createNotification } from '@/app/actions/notifications';
 import { notifyReceptionistsOfPatientPayment } from '@/lib/notification-helpers';
 import { ARRIVED_APPOINTMENT_STATUSES, getPatientInsuranceCoverage, syncPatientInvoices } from '@/lib/billing';
 import { normalizeBookingDate, vietnamDateTime } from '@/lib/booking-utils';
+import { generateUniquePaymentRef, withUniqueCodeRetry } from '@/lib/code-generator';
 
 function generatePaymentReceiptCode(invoiceId: number): string {
   const vn = vietnamDateTime();
@@ -188,17 +189,32 @@ export async function confirmInvoicePayment(rawId: number) {
     }
 
     const paymentDate = new Date();
-    const paymentRef = invoice.paymentRef || generatePaymentReceiptCode(invoice.id);
-
-    await prisma.invoice.update({
-      where: { id: rawId },
-      data: {
-        status: 'Đã thanh toán',
-        paymentDate,
-        paymentMethod: 'Tiền mặt',
-        paymentRef,
-      },
-    });
+    const paymentRef = invoice.paymentRef
+      ? (await prisma.invoice.update({
+          where: { id: rawId },
+          data: {
+            status: 'Đã thanh toán',
+            paymentDate,
+            paymentMethod: 'Tiền mặt',
+            paymentRef: invoice.paymentRef,
+          },
+        }), invoice.paymentRef)
+      : await withUniqueCodeRetry(
+          (attempt) => generateUniquePaymentRef(prisma, invoice.id, attempt),
+          async (ref) => {
+            await prisma.invoice.update({
+              where: { id: rawId },
+              data: {
+                status: 'Đã thanh toán',
+                paymentDate,
+                paymentMethod: 'Tiền mặt',
+                paymentRef: ref,
+              },
+            });
+            return ref;
+          },
+          'paymentRef'
+        );
 
     if (invoice.appointmentId) {
       await prisma.appointment.update({
@@ -267,17 +283,32 @@ export async function mockConfirmPayment(paymentCode: string) {
     }
 
     const paymentDate = new Date();
-    const paymentRef = invoice.paymentRef || generatePaymentReceiptCode(invoice.id);
-
-    await prisma.invoice.update({
-      where: { id: invoice.id },
-      data: {
-        status: 'Đã thanh toán',
-        paymentDate,
-        paymentMethod: 'Chuyển khoản',
-        paymentRef,
-      }
-    });
+    const paymentRef = invoice.paymentRef
+      ? (await prisma.invoice.update({
+          where: { id: invoice.id },
+          data: {
+            status: 'Đã thanh toán',
+            paymentDate,
+            paymentMethod: 'Chuyển khoản',
+            paymentRef: invoice.paymentRef,
+          }
+        }), invoice.paymentRef)
+      : await withUniqueCodeRetry(
+          (attempt) => generateUniquePaymentRef(prisma, invoice.id, attempt),
+          async (ref) => {
+            await prisma.invoice.update({
+              where: { id: invoice.id },
+              data: {
+                status: 'Đã thanh toán',
+                paymentDate,
+                paymentMethod: 'Chuyển khoản',
+                paymentRef: ref,
+              }
+            });
+            return ref;
+          },
+          'paymentRef'
+        );
     if (invoice.appointmentId) {
       await prisma.appointment.update({
         where: { id: invoice.appointmentId },

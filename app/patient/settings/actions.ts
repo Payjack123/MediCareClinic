@@ -4,6 +4,7 @@ import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
 import bcrypt from 'bcryptjs';
 import { createNotification } from '@/app/actions/notifications';
+import { generateUniquePatientCode, withUniqueCodeRetry } from '@/lib/code-generator';
 
 // 1. LẤY THÔNG TIN CÁ NHÂN TỪ DB
 export async function getPatientSettingsData() {
@@ -22,12 +23,18 @@ export async function getPatientSettingsData() {
     if (!patient) return { success: false, message: 'Không tìm thấy tài khoản' };
 
     if (!patient.patientProfile?.patientCode || patient.patientProfile?.patientCode === 'BN-NEW') {
-      const generatedCode = `BN${new Date().getFullYear().toString().slice(-2)}${patient.id.toString().padStart(4, '0')}`;
-      await prisma.patientProfile.upsert({
-        where: { userId: patientId },
-        update: { patientCode: generatedCode },
-        create: { userId: patientId, patientCode: generatedCode }
-      });
+      await withUniqueCodeRetry(
+        () => generateUniquePatientCode(prisma),
+        async (code) => {
+          await prisma.patientProfile.upsert({
+            where: { userId: patientId },
+            update: { patientCode: code },
+            create: { userId: patientId, patientCode: code }
+          });
+          return code;
+        },
+        'patientCode'
+      );
     }
 
     // Re-fetch to get updated patientProfile
@@ -80,13 +87,29 @@ export async function updatePatientProfile(data: any) {
       }
     });
 
-    // Cập nhật cccd vào PatientProfile
+    // Cập nhật cccd vào PatientProfile (tự sinh mã BN duy nhất nếu chưa có hồ sơ)
     if (data.cccd !== undefined) {
-      await prisma.patientProfile.upsert({
+      const existingProfile = await prisma.patientProfile.findUnique({
         where: { userId: patientId },
-        update: { cccd: data.cccd },
-        create: { userId: patientId, cccd: data.cccd }
+        select: { id: true, patientCode: true }
       });
+      if (existingProfile) {
+        await prisma.patientProfile.update({
+          where: { userId: patientId },
+          data: { cccd: data.cccd }
+        });
+      } else {
+        await withUniqueCodeRetry(
+          () => generateUniquePatientCode(prisma),
+          async (code) => {
+            await prisma.patientProfile.create({
+              data: { userId: patientId, patientCode: code, cccd: data.cccd }
+            });
+            return code;
+          },
+          'patientCode'
+        );
+      }
     }
 
     // Gửi thông báo cập nhật hồ sơ thành công

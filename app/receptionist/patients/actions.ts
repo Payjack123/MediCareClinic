@@ -1,6 +1,8 @@
 'use server';
 
 import prisma from '@/lib/prisma';
+import bcrypt from "bcryptjs";
+import { generateUniquePatientCode, withUniqueCodeRetry } from '@/lib/code-generator';
 
 export async function getPatients(searchQuery: string, statusFilter: string) {
   try {
@@ -84,8 +86,6 @@ export async function getPatients(searchQuery: string, statusFilter: string) {
   }
 }
 
-import bcrypt from "bcryptjs";
-
 export async function createPatientRecord(data: {
   fullName: string;
   phone: string;
@@ -113,30 +113,34 @@ export async function createPatientRecord(data: {
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash("123456", salt); // Mật khẩu mặc định
 
-    // Tạo mã BN ngẫu nhiên
-    const randomCode = Math.floor(100000 + Math.random() * 900000);
-    const patientCode = `BN${randomCode}`;
-
-    const newUser = await prisma.user.create({
-      data: {
-        fullName: data.fullName,
-        email: data.email,
-        phone: data.phone,
-        passwordHash: hashedPassword,
-        role: "PATIENT",
-        dob: data.dob,
-        gender: data.gender,
-        address: data.address,
-        status: "Hoạt động",
-        patientProfile: {
-          create: {
-            patientCode: patientCode,
-            cccd: data.cccd,
-            bhyt: data.bhyt
+    // Tạo mã BN duy nhất có kiểm tra trùng + retry trên ràng buộc @unique
+    const patientCode = await withUniqueCodeRetry(
+      () => generateUniquePatientCode(prisma),
+      async (code) => {
+        await prisma.user.create({
+          data: {
+            fullName: data.fullName,
+            email: data.email,
+            phone: data.phone,
+            passwordHash: hashedPassword,
+            role: "PATIENT",
+            dob: data.dob,
+            gender: data.gender,
+            address: data.address,
+            status: "Hoạt động",
+            patientProfile: {
+              create: {
+                patientCode: code,
+                cccd: data.cccd,
+                bhyt: data.bhyt
+              }
+            }
           }
-        }
-      }
-    });
+        });
+        return code;
+      },
+      "patientCode"
+    );
 
     return { success: true, message: "Thêm bệnh nhân thành công", patientCode: patientCode };
   } catch (error) {

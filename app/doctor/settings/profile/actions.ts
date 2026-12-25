@@ -3,6 +3,7 @@
 
 import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
+import { generateUniqueDoctorCode, withUniqueCodeRetry } from '@/lib/code-generator';
 
 // Hàm helper sinh lịch 7 ngày của tuần hiện tại
 function generateCurrentWeekSchedule() {
@@ -150,40 +151,52 @@ export async function updateDoctorProfileData(formData: any) {
       specialtyId = spec.id;
     }
 
-    await prisma.doctorProfile.upsert({
+    // Giữ nguyên doctorCode hiện có nếu đã được cấp; chỉ tự sinh mã duy nhất khi chưa có
+    const existingProfile = await prisma.doctorProfile.findUnique({
       where: { userId: doctorId },
-      update: {
-        specialtyId: specialtyId,
-        status: formData.status,
-        experience: formData.experience.toString(),
-        degree: formData.degree,
-        university: formData.university,
-        languages: formData.languages,
-        price: parseInt(formData.price) || 150000,
-        doctorCode: `BS${doctorId.toString().padStart(4, '0')}`,
-        certificateNumber: formData.certificateNumber,
-        bio: formData.bio,
-        certificates: formData.certificates?.items || [],
-        schedule: formData.schedule, // <--- BỔ SUNG LƯU LỊCH LÀM VIỆC (JSON)
-      },
-      create: {
-        userId: doctorId,
-        specialtyId: specialtyId,
-        status: formData.status || 'Đang làm việc',
-        experience: formData.experience.toString(),
-        degree: formData.degree,
-        university: formData.university,
-        languages: formData.languages,
-        doctorCode: `BS${doctorId.toString().padStart(4, '0')}`,
-        certificateNumber: formData.certificateNumber,
-        bio: formData.bio,
-        certificates: formData.certificates?.items || [],
-        schedule: formData.schedule, // <--- BỔ SUNG LƯU LỊCH LÀM VIỆC (JSON)
-        rating: 5.0,
-        price: parseInt(formData.price) || 150000,
-        imagePrefix: "B"
-      }
+      select: { id: true, doctorCode: true }
     });
+
+    const baseProfileData = {
+      specialtyId: specialtyId,
+      status: formData.status,
+      experience: formData.experience.toString(),
+      degree: formData.degree,
+      university: formData.university,
+      languages: formData.languages,
+      price: parseInt(formData.price) || 150000,
+      certificateNumber: formData.certificateNumber,
+      bio: formData.bio,
+      certificates: formData.certificates?.items || [],
+      schedule: formData.schedule,
+    };
+
+    if (existingProfile?.doctorCode) {
+      await prisma.doctorProfile.update({
+        where: { userId: doctorId },
+        data: baseProfileData,
+      });
+    } else {
+      await withUniqueCodeRetry(
+        () => generateUniqueDoctorCode(prisma),
+        async (doctorCode) => {
+          await prisma.doctorProfile.upsert({
+            where: { userId: doctorId },
+            update: { ...baseProfileData, doctorCode },
+            create: {
+              userId: doctorId,
+              ...baseProfileData,
+              status: formData.status || 'Đang làm việc',
+              doctorCode,
+              rating: 5.0,
+              imagePrefix: "B"
+            }
+          });
+          return doctorCode;
+        },
+        'doctorCode'
+      );
+    }
 
     return { success: true, message: 'Cập nhật hồ sơ và lịch làm việc thành công!' };
   } catch (error) {

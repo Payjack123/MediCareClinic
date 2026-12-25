@@ -4,6 +4,11 @@ import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
 import { createNotification } from '@/app/actions/notifications';
 import { completeExaminationByAppointmentOrPatient } from '@/lib/examination-completion';
+import {
+  generateAppointmentCode,
+  generateUniqueRecordCode,
+  withUniqueCodeRetry,
+} from '@/lib/code-generator';
 
 export async function getInitialCreateData(patientId: number) {
   try {
@@ -119,38 +124,50 @@ export async function createDoctorMedicalRecord(data: any) {
 
     if (!finalAppointmentId) {
       const now = new Date();
-      const newAppt = await prisma.appointment.create({
-        data: {
-          patientId: patientId,
-          doctorId: doctorId,
-          specialty: 'Khám chung',
-          bookingDate: now.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }),
-          bookingTime: now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
-          reason: reason || 'Tạo hồ sơ bệnh án trực tiếp',
-          status: 'HOÀN THÀNH'
-        }
-      });
+      const newAppt = await withUniqueCodeRetry(
+        () => generateAppointmentCode(doctorId),
+        (appointmentCode) =>
+          prisma.appointment.create({
+            data: {
+              appointmentCode,
+              patientId: patientId,
+              doctorId: doctorId,
+              specialty: 'Khám chung',
+              bookingDate: now.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }),
+              bookingTime: now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
+              reason: reason || 'Tạo hồ sơ bệnh án trực tiếp',
+              status: 'HOÀN THÀNH'
+            }
+          }),
+        'appointmentCode'
+      );
       finalAppointmentId = newAppt.id;
     }
 
-    // 1. Tạo Examination (Bệnh án)
-    const examination = await prisma.examination.create({
-      data: {
-        patientId: patientId,
-        doctorId: doctorId,
-        appointmentId: finalAppointmentId,
-        symptoms: symptoms,
-        medicalHistory: medicalHistory,
-        clinicalExam: clinicalExam,
-        diagnosis: diagnosis,
-        secondaryDiagnosis: secondaryDiagnosis,
-        treatment: treatment,
-        notes: notes,
-        followUpDate: followUpDate || null,
-        followUpTime: followUpTime || null,
-        followUpReason: followUpReason || null
-      }
-    });
+    // 1. Tạo Examination (Bệnh án) với mã bệnh án duy nhất @unique
+    const examination = await withUniqueCodeRetry(
+      (attempt) => generateUniqueRecordCode(prisma, new Date(), attempt),
+      (recordCode) =>
+        prisma.examination.create({
+          data: {
+            recordCode,
+            patientId: patientId,
+            doctorId: doctorId,
+            appointmentId: finalAppointmentId,
+            symptoms: symptoms,
+            medicalHistory: medicalHistory,
+            clinicalExam: clinicalExam,
+            diagnosis: diagnosis,
+            secondaryDiagnosis: secondaryDiagnosis,
+            treatment: treatment,
+            notes: notes,
+            followUpDate: followUpDate || null,
+            followUpTime: followUpTime || null,
+            followUpReason: followUpReason || null
+          }
+        }),
+      'recordCode'
+    );
 
     // 2. Cập nhật HealthMetric
     await prisma.healthMetric.upsert({

@@ -2,6 +2,7 @@
 
 import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
+import { generateUniquePatientCode, withUniqueCodeRetry } from '@/lib/code-generator';
 
 export async function getPatientMedicalRecordsData() {
   try {
@@ -52,12 +53,19 @@ export async function getPatientMedicalRecordsData() {
     }
 
     if (!patient.patientProfile?.patientCode || patient.patientProfile?.patientCode === 'BN-NEW') {
-      const generatedCode = `BN${new Date().getFullYear().toString().slice(-2)}${patient.id.toString().padStart(4, '0')}`;
-      await prisma.patientProfile.upsert({
-        where: { userId: patientId },
-        update: { patientCode: generatedCode },
-        create: { userId: patientId, patientCode: generatedCode }
-      });
+      const generatedCode = await withUniqueCodeRetry(
+        () => generateUniquePatientCode(prisma),
+        async (code) => {
+          await prisma.patientProfile.upsert({
+            where: { userId: patientId },
+            update: { patientCode: code },
+            create: { userId: patientId, patientCode: code }
+          });
+          return code;
+        },
+        'patientCode'
+      );
+      if (patient.patientProfile) patient.patientProfile.patientCode = generatedCode;
     }
 
     console.log("FETCHING PATIENT RECORDS FOR ID:", patientId, "HAS AIMESSAGE?", !!patient.healthMetric?.aiMessage);

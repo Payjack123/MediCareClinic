@@ -178,7 +178,7 @@ export default function AdminRecordsPage() {
                   <tbody className="divide-y divide-slate-100">
                     {records.length > 0 ? records.map((rec: any) => (
                       <tr key={rec.id} className="hover:bg-slate-50 transition-colors">
-                        <td className="px-6 py-4 font-bold text-slate-900">{rec.appointment?.appointmentCode || `HS-${rec.id}`}</td>
+                        <td className="px-6 py-4 font-bold text-slate-900">{rec.recordCode || rec.appointment?.appointmentCode || `HS-${rec.id}`}</td>
                         <td className="px-6 py-4 font-medium text-slate-900">
                           {rec.patient?.fullName} <br/>
                           <span className="text-xs text-slate-500 font-normal">{rec.patient?.phone} | {rec.patient?.patientProfile?.patientCode}</span>

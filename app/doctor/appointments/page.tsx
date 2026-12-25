@@ -1,36 +1,72 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { 
   CalendarDays, MapPin, Loader2, ChevronLeft, ChevronRight, 
-  Calendar, Clock, CheckCircle2, User, Users, FileText
+  Calendar, Clock, CheckCircle2, User, Users, FileText, Stethoscope
 } from 'lucide-react';
+import toast from 'react-hot-toast';
 import DoctorSidebar from '@/app/doctor/Sidebar';
 import DoctorAccount from '@/components/DoctorAccount';
+import { completeDoctorAppointment } from '@/app/doctor/today-appointments/actions';
+import { notifyNotificationsUpdated } from '@/lib/notifications-client';
 import { getMySchedules } from './actions';
 
 export default function DoctorSchedulesPage() {
   const [schedules, setSchedules] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [completingId, setCompletingId] = useState<number | null>(null);
   
   const [currentDate, setCurrentDate] = useState(new Date());
   const [viewMode, setViewMode] = useState<'day' | 'week' | 'month'>('month');
   const [selectedShift, setSelectedShift] = useState<any | null>(null);
 
-  useEffect(() => {
-    const fetchData = async () => {
-      setIsLoading(true);
-      const res = await getMySchedules(currentDate.getFullYear(), currentDate.getMonth() + 1);
-      if (res.success) {
-        setSchedules(res.schedules || []);
-      } else {
-        setSchedules([]);
+  const fetchSchedules = useCallback(async (preserveSelectedId?: number) => {
+    setIsLoading(true);
+    const res = await getMySchedules(currentDate.getFullYear(), currentDate.getMonth() + 1);
+    if (res.success) {
+      const nextSchedules = res.schedules || [];
+      setSchedules(nextSchedules);
+      if (preserveSelectedId) {
+        const refreshedShift = nextSchedules.find((s: any) => s.id === preserveSelectedId) || null;
+        setSelectedShift(refreshedShift);
       }
-      setIsLoading(false);
-    };
-    fetchData();
-  }, [currentDate.getMonth(), currentDate.getFullYear()]);
+    } else {
+      setSchedules([]);
+    }
+    setIsLoading(false);
+  }, [currentDate]);
+
+  useEffect(() => {
+    fetchSchedules();
+  }, [fetchSchedules]);
+
+  const handleCompleteExam = async (apt: any) => {
+    if (!window.confirm(`Xác nhận kết thúc lượt khám cho bệnh nhân ${apt.patientName}?`)) return;
+    setCompletingId(apt.id);
+    try {
+      let res = await completeDoctorAppointment(apt.id, false);
+      if (!res.success && (res as any).requiresConfirmation) {
+        const proceed = window.confirm(res.message);
+        if (proceed) {
+          res = await completeDoctorAppointment(apt.id, true);
+        } else {
+          return;
+        }
+      }
+
+      if (res.success) {
+        toast.success(res.message || 'Đã kết thúc lượt khám!');
+        notifyNotificationsUpdated();
+        await fetchSchedules(selectedShift?.id);
+      } else {
+        toast.error(res.message || 'Không thể kết thúc khám.');
+      }
+    } finally {
+      setCompletingId(null);
+    }
+  };
 
   const handlePrev = () => {
     const d = new Date(currentDate);
@@ -290,19 +326,41 @@ export default function DoctorSchedulesPage() {
                   ) : (
                     <div className="space-y-2">
                       {selectedShift.appointments.map((apt: any) => (
-                        <div key={apt.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-100 text-sm">
-                          <div>
-                            <div className="font-bold text-[#2563EB] text-[10px]">{apt.code}</div>
-                            <div className="font-bold text-gray-900">{apt.patientName}</div>
+                        <div key={apt.id} className="p-3 bg-gray-50 rounded-xl border border-gray-100 text-sm space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <div>
+                              <div className="font-bold text-[#2563EB] text-[10px]">{apt.code}</div>
+                              <div className="font-bold text-gray-900">{apt.patientName}</div>
+                            </div>
+                            <span className={`text-[10px] font-bold px-2 py-1 rounded whitespace-nowrap ${
+                              apt.status === 'Đã khám' ? 'bg-green-100 text-green-700' :
+                              apt.status === 'Đang khám' ? 'bg-purple-100 text-purple-700' :
+                              apt.status === 'Đã check-in' ? 'bg-yellow-100 text-yellow-700' :
+                              apt.status === 'Đã hủy' || apt.status === 'Bỏ lượt' ? 'bg-red-100 text-red-700' :
+                              'bg-blue-100 text-blue-700'
+                            }`}>
+                              {apt.status}
+                            </span>
                           </div>
-                          <span className={`text-[10px] font-bold px-2 py-1 rounded ${
-                            apt.status === 'Đã khám' ? 'bg-green-100 text-green-700' :
-                            apt.status === 'Đang khám' ? 'bg-purple-100 text-purple-700' :
-                            apt.status === 'Đã check-in' ? 'bg-yellow-100 text-yellow-700' :
-                            'bg-blue-100 text-blue-700'
-                          }`}>
-                            {apt.status}
-                          </span>
+                          {apt.status === 'Đang khám' && (
+                            <div className="flex items-center gap-2 pt-2 border-t border-gray-200/70">
+                              <Link
+                                href={`/doctor/records/create?patientId=${apt.patientId}&appointmentId=${apt.id}`}
+                                className="flex-1 py-1.5 px-2.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold flex items-center justify-center gap-1 transition"
+                              >
+                                <Stethoscope size={13} /> Khám bệnh
+                              </Link>
+                              <button
+                                type="button"
+                                disabled={completingId === apt.id}
+                                onClick={() => handleCompleteExam(apt)}
+                                className="flex-1 py-1.5 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold flex items-center justify-center gap-1 transition cursor-pointer"
+                              >
+                                <CheckCircle2 size={13} />
+                                {completingId === apt.id ? 'Đang lưu...' : 'Kết thúc khám'}
+                              </button>
+                            </div>
+                          )}
                         </div>
                       ))}
                     </div>

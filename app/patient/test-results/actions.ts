@@ -146,7 +146,7 @@ export async function getTestResults() {
 
       return {
         id: lab.id,
-        code: `XN${d.getFullYear()}${(d.getMonth()+1).toString().padStart(2, '0')}-${lab.id.toString().padStart(4, '0')}`,
+        code: lab.testCode || `XN${d.getFullYear()}${(d.getMonth()+1).toString().padStart(2, '0')}-${lab.id.toString().padStart(4, '0')}`,
         date: d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }),
         time: d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
         name: lab.testName,

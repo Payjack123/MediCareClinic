@@ -43,15 +43,15 @@ model User {
 }
 
 model PatientProfile {
-  id          Int     @id @default(autoincrement())
-  userId      Int     @unique
-  patientCode String? @default("BN-NEW")
-  cccd        String? @db.VarChar(20)
-  bhyt        String? @db.VarChar(30)
-  insurance   String? @db.VarChar(100)
+  id             Int     @id @default(autoincrement())
+  userId         Int     @unique
+  patientCode    String? @unique
+  cccd           String? @db.VarChar(20)
+  bhyt           String? @db.VarChar(30)
+  insurance      String? @db.VarChar(100)
   insuranceGroup String? @db.VarChar(50)
-  noShowCount Int     @default(0)
-  user        User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  noShowCount    Int     @default(0)
+  user           User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model FamilyMember {
@@ -86,7 +86,7 @@ model DoctorProfile {
   certificates      Json?
   bio               String?    @db.Text
   certificateNumber String?    @db.VarChar(100)
-  doctorCode        String?    @db.VarChar(20)
+  doctorCode        String?    @unique @db.VarChar(30)
   schedule          Json?
   maxPatientsPerDay Int        @default(10)
   user              User       @relation(fields: [userId], references: [id])
@@ -136,12 +136,14 @@ model Appointment {
   examination     Examination?
   invoice         Invoice?
 
+  @@unique([doctorId, bookingDate, queueNumber], map: "Appointment_doctor_date_queue_unique")
   @@index([doctorId], map: "Appointment_doctorId_fkey")
   @@index([patientId], map: "Appointment_patientId_fkey")
 }
 
 model Examination {
   id                 Int         @id @default(autoincrement())
+  recordCode         String      @unique @db.VarChar(50)
   appointmentId      Int         @unique
   patientId          Int
   doctorId           Int
@@ -169,7 +171,7 @@ model Prescription {
   id           Int                @id @default(autoincrement())
   patientId    Int
   doctorId     Int?
-  code         String
+  code         String             @unique
   diagnosis    String?
   symptoms     String?            @db.Text
   treatment    String?            @db.Text
@@ -203,6 +205,7 @@ model PrescriptionItem {
 
 model LabTest {
   id          Int      @id @default(autoincrement())
+  testCode    String   @unique @db.VarChar(50)
   patientId   Int
   testName    String
   date        DateTime
@@ -265,7 +268,7 @@ model Invoice {
   status          String    @default("Chờ thanh toán")
   paymentMethod   String?   @db.VarChar(50)
   paymentDate     DateTime?
-  paymentRef      String?   @db.VarChar(100)
+  paymentRef      String?   @unique @db.VarChar(100)
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -314,16 +317,39 @@ model Specialty {
 }
 
 model Department {
-  id            Int             @id @default(autoincrement())
-  departmentCode String?        @unique @db.VarChar(50)
-  name          String          @db.VarChar(100)
-  description   String?         @db.Text
-  status        String          @default("Hoạt động")
-  headDoctor    String?         @db.VarChar(100)
-  doctors       DoctorProfile[]
-  clinics       Clinic[]
-  createdAt     DateTime        @default(now())
-  updatedAt     DateTime        @updatedAt
+  id             Int             @id @default(autoincrement())
+  departmentCode String?         @unique @db.VarChar(50)
+  name           String          @db.VarChar(100)
+  description    String?         @db.Text
+  status         String          @default("Hoạt động")
+  headDoctor     String?         @db.VarChar(100)
+  doctors        DoctorProfile[]
+  clinics        Clinic[]
+  services       Service[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+}
+
+model Service {
+  id             Int         @id @default(autoincrement())
+  serviceCode    String      @unique @map("service_code") @db.VarChar(50)
+  name           String      @db.VarChar(150)
+  type           String      @default("Khám bệnh") @db.VarChar(100)
+  departmentId   Int?        @map("department_id")
+  departmentCode String?     @map("department_code") @db.VarChar(50)
+  departmentName String      @default("Chưa xác định") @map("department_name") @db.VarChar(150)
+  price          Int         @default(0)
+  hasBHYT        Boolean     @default(false) @map("has_bhyt")
+  duration       String?     @db.VarChar(50)
+  status         String      @default("Hoạt động") @db.VarChar(50)
+  description    String?     @db.Text
+  createdAt      DateTime    @default(now()) @map("created_at")
+  updatedAt      DateTime    @updatedAt @map("updated_at")
+
+  department     Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
+  @@index([departmentId])
+  @@map("services")
 }
 
 model Clinic {

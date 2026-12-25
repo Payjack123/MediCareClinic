@@ -14,6 +14,7 @@ export async function getLabTests(filters?: { search?: string, fromDate?: string
 
     if (filters?.search) {
       whereClause.OR = [
+        { testCode: { contains: filters.search } },
         { patient: { fullName: { contains: filters.search } } },
         { patient: { phone: { contains: filters.search } } },
         { patient: { patientProfile: { patientCode: { contains: filters.search } } } },

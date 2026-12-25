@@ -2,6 +2,13 @@
 
 import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
+import {
+  generateUniqueDepartmentCode,
+  generateUniqueDoctorCode,
+  isUniqueConstraintError,
+  normalizeCodeInput,
+  withUniqueCodeRetry,
+} from '@/lib/code-generator';
 
 // Lấy danh sách toàn bộ khoa phòng
 export async function getDepartments() {
@@ -49,18 +56,47 @@ export async function saveDepartment(data: any) {
       return { success: false, message: 'Không có quyền truy cập' };
     }
 
-    await prisma.department.create({
-      data: {
-        departmentCode: data.id, 
-        name: data.name,
-        description: data.desc || '',
-        headDoctor: data.headDoctor || null,
-        status: data.status || 'Hoạt động'
-      }
-    });
+    const manualCode = normalizeCodeInput(data.id);
+    if (manualCode) {
+      const existing = await prisma.department.findUnique({
+        where: { departmentCode: manualCode },
+        select: { id: true }
+      });
+      if (existing) return { success: false, message: 'Mã khoa đã tồn tại!' };
+
+      await prisma.department.create({
+        data: {
+          departmentCode: manualCode,
+          name: data.name,
+          description: data.desc || '',
+          headDoctor: data.headDoctor || null,
+          status: data.status || 'Hoạt động'
+        }
+      });
+    } else {
+      await withUniqueCodeRetry(
+        (attempt) => generateUniqueDepartmentCode(prisma, attempt),
+        async (departmentCode) => {
+          await prisma.department.create({
+            data: {
+              departmentCode,
+              name: data.name,
+              description: data.desc || '',
+              headDoctor: data.headDoctor || null,
+              status: data.status || 'Hoạt động'
+            }
+          });
+          return departmentCode;
+        },
+        'departmentCode'
+      );
+    }
 
     return { success: true, message: 'Thêm khoa thành công!' };
   } catch (error) {
+    if (isUniqueConstraintError(error, 'departmentCode')) {
+      return { success: false, message: 'Mã khoa đã tồn tại!' };
+    }
     console.error("Lỗi lưu khoa:", error);
     return { success: false, message: 'Lỗi máy chủ' };
   }
@@ -164,13 +200,21 @@ export async function assignDoctorToDepartment(deptId: string, doctorId: number,
 
     const docProfile = await prisma.doctorProfile.findUnique({ where: { userId: doctorId } });
     if (!docProfile) {
-      await prisma.doctorProfile.create({
-        data: {
-          userId: doctorId,
-          experience: 'Chưa cập nhật',
-          departmentId: department.id
-        }
-      });
+      await withUniqueCodeRetry(
+        () => generateUniqueDoctorCode(prisma),
+        async (doctorCode) => {
+          await prisma.doctorProfile.create({
+            data: {
+              userId: doctorId,
+              doctorCode,
+              experience: 'Chưa cập nhật',
+              departmentId: department.id
+            }
+          });
+          return doctorCode;
+        },
+        'doctorCode'
+      );
     } else {
       await prisma.doctorProfile.update({
         where: { userId: doctorId },

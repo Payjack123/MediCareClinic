@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache';
 import { createNotification } from '@/app/actions/notifications';
 import { getPatientClinicalWorkflowStatus, syncPatientInvoices } from '@/lib/billing';
 import { completeExaminationByAppointmentOrPatient } from '@/lib/examination-completion';
+import { generateUniquePrescriptionCode, withUniqueCodeRetry } from '@/lib/code-generator';
 
 // 1. LẤY DANH SÁCH BỆNH NHÂN VÀ ĐƠN THUỐC CỦA BÁC SĨ (Dành cho trang Danh sách và form Chọn BN)
 export async function getDoctorPrescriptionsData() {
@@ -158,19 +159,23 @@ export async function createFullPrescription(data: { patientId: number, diagnosi
       }
     }
 
-    const code = `DT-${new Date().getFullYear().toString().slice(2)}${String(new Date().getMonth()+1).padStart(2,'0')}-${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
-    
-    const newPre = await prisma.prescription.create({ 
-      data: { 
-        patientId: data.patientId, 
-        code: code,
-        doctorId: doctorId,
-        diagnosis: data.diagnosis,
-        notes: data.notes,
-        followUpDate: data.followUpDate,
-        status: data.status || 'Nháp'
-      } 
-    });
+    const newPre = await withUniqueCodeRetry(
+      (attempt) => generateUniquePrescriptionCode(prisma, new Date(), attempt),
+      (code) =>
+        prisma.prescription.create({
+          data: {
+            patientId: data.patientId,
+            code,
+            doctorId: doctorId,
+            diagnosis: data.diagnosis,
+            notes: data.notes,
+            followUpDate: data.followUpDate,
+            status: data.status || 'Nháp'
+          }
+        }),
+      'code'
+    );
+    const code = newPre.code;
 
     if (data.items && data.items.length > 0) {
       await prisma.prescriptionItem.createMany({

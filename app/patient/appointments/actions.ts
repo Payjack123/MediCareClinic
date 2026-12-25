@@ -7,6 +7,7 @@ import { bookAppointments, BookingError, getBookableSchedules } from '@/lib/book
 import { bookingDateAliases, RELEASED_APPOINTMENT_STATUSES } from '@/lib/booking-utils';
 import { createNotification } from '@/app/actions/notifications';
 import { notifyDoctorOfNewBooking } from '@/lib/notification-helpers';
+import { generateUniquePatientCode, withUniqueCodeRetry } from '@/lib/code-generator';
 
 // 1. Lấy dữ liệu khởi tạo cho trang Đặt lịch Bệnh nhân
 export async function getPatientAppointmentData() {
@@ -46,12 +47,19 @@ export async function getPatientAppointmentData() {
     });
 
     if (user && (!user.patientProfile?.patientCode || user.patientProfile?.patientCode === 'BN-NEW')) {
-      const generatedCode = `BN${new Date().getFullYear().toString().slice(-2)}${user.id.toString().padStart(4, '0')}`;
-      await prisma.patientProfile.upsert({
-        where: { userId: userId },
-        update: { patientCode: generatedCode },
-        create: { userId: userId, patientCode: generatedCode }
-      });
+      const generatedCode = await withUniqueCodeRetry(
+        () => generateUniquePatientCode(prisma),
+        async (code) => {
+          await prisma.patientProfile.upsert({
+            where: { userId: userId },
+            update: { patientCode: code },
+            create: { userId: userId, patientCode: code }
+          });
+          return code;
+        },
+        'patientCode'
+      );
+      if (user.patientProfile) user.patientProfile.patientCode = generatedCode;
     }
 
     const [doctors, history, facilities, specialties, clinics] = await Promise.all([
@@ -218,7 +226,7 @@ export async function getPublicDoctorProfile(doctorId: number) {
     }
 
     const profileData = {
-      id: `BS${doctor.id.toString().padStart(3, '0')}`,
+      id: dProfile.doctorCode || `BS${doctor.id.toString().padStart(4, '0')}`,
       fullName: doctor.fullName,
       gender: doctor.gender || 'Nam',
       avatar: doctor.avatar || `https://ui-avatars.com/api/?name=${doctor.fullName.replace(/ /g, '+')}&background=2563EB&color=fff`,

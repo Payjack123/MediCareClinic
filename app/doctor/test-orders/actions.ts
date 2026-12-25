@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { getPatientClinicalWorkflowStatus } from "@/lib/billing";
 import { createNotification } from "@/app/actions/notifications";
+import { generateUniqueLabTestCode, withUniqueCodeRetry } from "@/lib/code-generator";
 
 export async function getTestOrders() {
   try {
@@ -34,7 +35,7 @@ export async function getTestOrders() {
       }
 
       return {
-        id: `XNCD-${order.id.toString().padStart(4, "0")}`,
+        id: order.testCode || `XNCD-${order.id.toString().padStart(4, "0")}`,
         dbId: order.id,
         patientName: order.patient?.fullName || "Bệnh nhân ẩn",
         patientCode: order.patient?.patientProfile?.patientCode || "N/A",
@@ -52,8 +53,8 @@ export async function getTestOrders() {
         tests: (order as any).testsDetail && Array.isArray((order as any).testsDetail) && (order as any).testsDetail.length > 0
           ? (order as any).testsDetail.map((t: any) => t.name)
           : (notesData.testsDetail && Array.isArray(notesData.testsDetail) && notesData.testsDetail.length > 0
-              ? notesData.testsDetail.map((t: any) => t.name)
-              : (order.testName ? order.testName.split(", ") : [])),
+            ? notesData.testsDetail.map((t: any) => t.name)
+            : (order.testName ? order.testName.split(", ") : [])),
         priority: notesData.priority || "normal",
         reason: notesData.reason || "",
         instructions: notesData.instructions || "",
@@ -143,7 +144,7 @@ export async function createTestOrder(data: {
 
     const testNamesLower = data.testNames.join(", ").toLowerCase();
     let indicesToCreate: any[] = [];
-    
+
     if (testNamesLower.includes("công thức máu")) {
       indicesToCreate.push(
         { name: "WBC (Bạch cầu)", result: "6.8", min: "4.0", max: "10.0", unit: "G/L", status: "normal" },
@@ -189,7 +190,7 @@ export async function createTestOrder(data: {
         { name: "SG (Tỷ trọng)", result: "1.020", min: "1.015", max: "1.025", unit: "", status: "normal" }
       );
     }
-    
+
     if (indicesToCreate.length === 0) {
       indicesToCreate.push({ name: "Chỉ số chung", result: "5.5", min: "4.0", max: "6.0", unit: "U", status: "normal" });
     }
@@ -220,20 +221,27 @@ export async function createTestOrder(data: {
     const patientName = patientUser?.fullName || "bệnh nhân";
     const testNamesJoined = data.testNames.join(", ");
 
-    const newLabTest = await prisma.labTest.create({
-      data: {
-        patientId: data.patientId,
-        testName: testNamesJoined,
-        date: new Date(),
-        doctorName: resolvedDoctorName,
-        result: "Chờ cập nhật", // Default result
-        statusType: data.status,
-        testsDetail: data.tests,
-        notes: notesJson,
-      }
-    });
+    const now = new Date();
+    const newLabTest = await withUniqueCodeRetry(
+      (attempt) => generateUniqueLabTestCode(prisma, now, attempt),
+      (testCode) =>
+        prisma.labTest.create({
+          data: {
+            testCode,
+            patientId: data.patientId,
+            testName: testNamesJoined,
+            date: now,
+            doctorName: resolvedDoctorName,
+            result: "Chờ cập nhật", // Default result
+            statusType: data.status,
+            testsDetail: data.tests,
+            notes: notesJson,
+          }
+        }),
+      "testCode"
+    );
 
-    const orderCode = `XNCD-${newLabTest.id.toString().padStart(4, "0")}`;
+    const orderCode = newLabTest.testCode;
 
     if (data.status !== "draft") {
       await createNotification(
@@ -271,7 +279,8 @@ export async function getPatientsList() {
     const patients = await prisma.user.findMany({
       where: { role: 'PATIENT' },
       orderBy: { createdAt: 'desc' },
-      include: { patientProfile: true, 
+      include: {
+        patientProfile: true,
         examinationsAsPatient: {
           orderBy: { createdAt: 'desc' },
           take: 1

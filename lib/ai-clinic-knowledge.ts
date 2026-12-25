@@ -83,33 +83,6 @@ function createEmptySnapshot(): ClinicKnowledgeSnapshot {
   };
 }
 
-function parseActiveServices(rawJson: string | null | undefined): ClinicServiceInfo[] {
-  if (!rawJson) return [];
-  try {
-    const parsed = JSON.parse(rawJson);
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter(
-        (item) =>
-          item &&
-          typeof item === 'object' &&
-          typeof item.name === 'string' &&
-          item.status === 'Hoạt động'
-      )
-      .map((item) => ({
-        id: String(item.id ?? ''),
-        name: String(item.name),
-        type: String(item.type ?? 'Dịch vụ'),
-        departmentName: typeof item.departmentName === 'string' ? item.departmentName : undefined,
-        price: Number(item.price) || 0,
-        hasBHYT: Boolean(item.hasBHYT),
-        desc: typeof item.desc === 'string' ? item.desc : undefined,
-      }));
-  } catch {
-    return [];
-  }
-}
-
 async function fetchSnapshotFromDb(): Promise<ClinicKnowledgeSnapshot> {
   const queryPromise = Promise.all([
     prisma.facility.findMany({
@@ -154,9 +127,19 @@ async function fetchSnapshotFromDb(): Promise<ClinicKnowledgeSnapshot> {
       orderBy: [{ rating: 'desc' }, { id: 'asc' }],
       take: 30,
     }),
-    prisma.systemSetting.findUnique({
-      where: { key: 'services_data' },
-      select: { value: true },
+    prisma.service.findMany({
+      where: { status: 'Hoạt động' },
+      select: {
+        serviceCode: true,
+        name: true,
+        type: true,
+        departmentName: true,
+        price: true,
+        hasBHYT: true,
+        description: true,
+      },
+      orderBy: { id: 'asc' },
+      take: 40,
     }),
   ]);
 
@@ -166,7 +149,7 @@ async function fetchSnapshotFromDb(): Promise<ClinicKnowledgeSnapshot> {
   });
 
   try {
-    const [facilities, specialties, rawClinics, rawDoctors, servicesSetting] = await Promise.race([
+    const [facilities, specialties, rawClinics, rawDoctors, rawServices] = await Promise.race([
       queryPromise,
       timeoutPromise,
     ]);
@@ -197,7 +180,15 @@ async function fetchSnapshotFromDb(): Promise<ClinicKnowledgeSnapshot> {
       };
     });
 
-    const services = parseActiveServices(servicesSetting?.value);
+    const services: ClinicServiceInfo[] = rawServices.map((item) => ({
+      id: item.serviceCode,
+      name: item.name,
+      type: item.type || 'Dịch vụ',
+      departmentName: item.departmentName || undefined,
+      price: Number(item.price) || 0,
+      hasBHYT: Boolean(item.hasBHYT),
+      desc: item.description || undefined,
+    }));
 
     return {
       facilities,

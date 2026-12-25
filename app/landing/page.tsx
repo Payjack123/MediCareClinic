@@ -1,10 +1,10 @@
 import React from 'react';
 import Link from 'next/link';
 import prisma from '@/lib/prisma';
-import { 
+import {
   Phone, Mail, MapPin, Search, ChevronRight,
   Shield, CheckCircle2, Clock, Activity, Building2,
-  Users, Stethoscope, Award, 
+  Users, Stethoscope, Award,
   Menu, Star, CalendarDays
 } from 'lucide-react';
 import LandingBookingSection from './components/LandingBookingSection';
@@ -127,7 +127,7 @@ export default async function HomePage() {
 
   return (
     <div className="min-h-screen bg-[#f8fafc] text-gray-800 font-sans relative">
-      
+
       {/* NAVBAR DÙNG CHUNG ĐỒNG BỘ ĐĂNG NHẬP / ĐĂNG KÝ */}
       <LandingNavbar initialUser={currentUser} isLoggedIn={isLoggedIn} />
 
@@ -155,20 +155,20 @@ export default async function HomePage() {
             <div className="bg-white p-3 rounded-2xl shadow-xl border border-gray-100 flex flex-col md:flex-row gap-3 max-w-3xl mx-auto relative z-10">
               <div className="flex-1 flex items-center px-4 bg-gray-50 rounded-xl">
                 <Search className="text-gray-400" size={20} />
-                <input 
-                  type="text" 
-                  placeholder="Tìm bác sĩ, chuyên khoa, phòng khám MediCare..." 
+                <input
+                  type="text"
+                  placeholder="Tìm bác sĩ, chuyên khoa, phòng khám MediCare..."
                   className="w-full bg-transparent border-none focus:ring-0 px-3 py-4 text-gray-700 outline-none"
                 />
               </div>
-              <Link 
+              <Link
                 href={bookingLink}
                 className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-8 py-4 rounded-xl transition-colors md:w-auto w-full text-center flex items-center justify-center shadow-md shadow-blue-200"
               >
                 Đặt lịch khám ngay
               </Link>
             </div>
-            
+
             {/* Trending tags */}
             <div className="mt-6 flex flex-wrap justify-center gap-2 text-sm text-gray-500">
               <span className="font-medium mr-2">Cơ sở & Chuyên khoa:</span>
@@ -214,8 +214,8 @@ export default async function HomePage() {
               { title: 'Đặt khám bác sĩ', desc: 'Chọn bác sĩ giỏi, đặt trước giờ khám nhanh chóng', icon: <Stethoscope size={32} />, href: '/landing/bac-si' },
               { title: 'Đặt lịch khám trực tuyến', desc: 'Chủ động chọn bác sĩ, chuyên khoa và giờ khám không phải chờ đợi', icon: <CalendarDays size={32} />, href: bookingLink },
             ].map((item, idx) => (
-              <Link 
-                key={idx} 
+              <Link
+                key={idx}
                 href={item.href}
                 className="bg-white rounded-2xl p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-gray-100 hover:shadow-xl hover:-translate-y-1 transition-all group cursor-pointer block"
               >
@@ -263,14 +263,14 @@ export default async function HomePage() {
 
               return (
                 <div key={hos.id} className="flex flex-col sm:flex-row bg-white border border-gray-100 rounded-3xl p-5 shadow-sm hover:shadow-xl transition-all gap-6 group hover:-translate-y-1">
-                  <Link 
+                  <Link
                     href={`/landing/benh-vien/${hos.id}`}
                     className="w-full sm:w-2/5 aspect-[4/3] bg-gray-100 rounded-2xl relative overflow-hidden flex-shrink-0 block cursor-pointer"
                   >
-                    <img 
-                      src={meta.image} 
-                      alt={hos.name} 
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
+                    <img
+                      src={meta.image}
+                      alt={hos.name}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />
                     <div className="absolute top-3 left-3 bg-white/95 backdrop-blur px-2.5 py-1 rounded-lg text-xs font-bold text-blue-600 flex items-center gap-1 shadow-sm">
                       <CheckCircle2 size={13} /> {meta.tag}
@@ -307,13 +307,13 @@ export default async function HomePage() {
                       </div>
                     </div>
                     <div className="flex gap-3">
-                      <Link 
+                      <Link
                         href={`/landing/benh-vien/${hos.id}`}
                         className="flex-1 border border-blue-600 text-blue-600 font-bold py-3 rounded-xl hover:bg-blue-50 transition-colors text-center text-sm"
                       >
                         Xem chi tiết
                       </Link>
-                      <Link 
+                      <Link
                         href={bookingLink}
                         className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition-all shadow-md shadow-blue-200 text-center text-sm"
                       >
@@ -361,10 +361,10 @@ export default async function HomePage() {
                   <div>
                     <Link href={`/landing/bac-si/${doc.id}`} className="block">
                       <div className="w-24 h-24 rounded-full mx-auto mb-4 overflow-hidden bg-gray-100 border-4 border-white shadow-md relative cursor-pointer">
-                        <img 
-                          src={avatar} 
-                          alt={doc.user.fullName} 
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform" 
+                        <img
+                          src={avatar}
+                          alt={doc.user.fullName}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                         />
                       </div>
                     </Link>
@@ -395,13 +395,13 @@ export default async function HomePage() {
                     </div>
                   </div>
                   <div className="flex gap-2">
-                    <Link 
-                      href={`/landing/bac-si/${doc.id}`} 
+                    <Link
+                      href={`/landing/bac-si/${doc.id}`}
                       className="flex-1 border border-blue-600 text-blue-600 font-bold py-2 rounded-xl hover:bg-blue-50 transition-all text-center block text-xs"
                     >
                       Chi tiết
                     </Link>
-                    <Link 
+                    <Link
                       href={bookingLink}
                       className="flex-1 bg-blue-600 text-white font-bold py-2 rounded-xl hover:bg-blue-700 transition-all text-center block text-xs shadow-sm shadow-blue-200"
                     >
@@ -426,14 +426,14 @@ export default async function HomePage() {
       <section className="py-20 bg-blue-900 text-white relative overflow-hidden">
         {/* Abstract background */}
         <div className="absolute inset-0 opacity-10">
-           <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
-             <defs>
-               <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-                 <path d="M 40 0 L 0 0 0 40" fill="none" stroke="white" strokeWidth="1"/>
-               </pattern>
-             </defs>
-             <rect width="100%" height="100%" fill="url(#grid)" />
-           </svg>
+          <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+                <path d="M 40 0 L 0 0 0 40" fill="none" stroke="white" strokeWidth="1" />
+              </pattern>
+            </defs>
+            <rect width="100%" height="100%" fill="url(#grid)" />
+          </svg>
         </div>
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
@@ -446,9 +446,9 @@ export default async function HomePage() {
 
           <div className="grid md:grid-cols-3 gap-8">
             {[
-              { icon: <Shield size={40}/>, title: 'Bác sĩ & Cơ sở uy tín', desc: '100% bác sĩ và phòng khám được thẩm định, xác thực thông tin rõ ràng.' },
-              { icon: <Clock size={40}/>, title: 'Tiết kiệm thời gian', desc: 'Chủ động chọn giờ khám. Không phải xếp hàng chờ đợi lấy số mệt mỏi.' },
-              { icon: <Award size={40}/>, title: 'Chuyên gia hàng đầu', desc: 'Mạng lưới chuyên gia, giáo sư, bác sĩ đầu ngành trên toàn quốc.' },
+              { icon: <Shield size={40} />, title: 'Bác sĩ & Cơ sở uy tín', desc: '100% bác sĩ và phòng khám được thẩm định, xác thực thông tin rõ ràng.' },
+              { icon: <Clock size={40} />, title: 'Tiết kiệm thời gian', desc: 'Chủ động chọn giờ khám. Không phải xếp hàng chờ đợi lấy số mệt mỏi.' },
+              { icon: <Award size={40} />, title: 'Chuyên gia hàng đầu', desc: 'Mạng lưới chuyên gia, giáo sư, bác sĩ đầu ngành trên toàn quốc.' },
             ].map((item, idx) => (
               <div key={idx} className="bg-white/10 backdrop-blur-md p-8 rounded-2xl border border-white/20 text-center hover:-translate-y-2 transition-transform">
                 <div className="inline-flex p-4 bg-blue-500 rounded-2xl mb-6 text-white shadow-lg">
@@ -468,7 +468,7 @@ export default async function HomePage() {
       <footer className="bg-[#0B1325] text-gray-300 pt-16 pb-8 text-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8 mb-12">
-            
+
             {/* Col 1: Brand & Info */}
             <div className="lg:col-span-2 pr-8">
               <div className="flex items-center gap-2 mb-6">
@@ -478,7 +478,7 @@ export default async function HomePage() {
                 <span className="font-bold text-2xl text-white">Medi<span className="text-blue-400">Care</span></span>
               </div>
               <p className="mb-4 text-gray-400 leading-relaxed">
-                Công ty Cổ phần Công nghệ Y tế MediCare.<br/>
+                Công ty Cổ phần Công nghệ Y tế MediCare.<br />
                 Nền tảng đặt lịch khám bệnh trực tuyến số 1 tại Việt Nam, kết nối bệnh nhân với hệ thống y tế uy tín.
               </p>
               <ul className="space-y-3 mt-6">
@@ -528,20 +528,20 @@ export default async function HomePage() {
               <button className="bg-transparent border border-blue-500 text-blue-500 hover:bg-blue-500 hover:text-white font-bold py-2 px-4 rounded-lg transition-colors w-full mb-4">
                 Đăng ký đối tác
               </button>
-              
+
               <div className="mt-6">
                 <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/1/1b/Da_dang_ky_bo_cong_thuong.png/320px-Da_dang_ky_bo_cong_thuong.png" alt="Bộ Công Thương" className="h-12 opacity-80" />
               </div>
             </div>
-            
+
           </div>
-          
+
           <div className="border-t border-gray-800 pt-8 flex flex-col md:flex-row justify-between items-center gap-4 text-gray-500">
             <p>© 2026 medicare.vn. Bảo lưu mọi quyền.</p>
             <div className="flex gap-4">
-               {/* Social Icons Placeholder */}
-               <div className="w-8 h-8 rounded-full bg-gray-800 flex items-center justify-center hover:bg-blue-600 transition-colors cursor-pointer text-white">f</div>
-               <div className="w-8 h-8 rounded-full bg-gray-800 flex items-center justify-center hover:bg-blue-600 transition-colors cursor-pointer text-white">yt</div>
+              {/* Social Icons Placeholder */}
+              <div className="w-8 h-8 rounded-full bg-gray-800 flex items-center justify-center hover:bg-blue-600 transition-colors cursor-pointer text-white">f</div>
+              <div className="w-8 h-8 rounded-full bg-gray-800 flex items-center justify-center hover:bg-blue-600 transition-colors cursor-pointer text-white">yt</div>
             </div>
           </div>
         </div>

@@ -3,6 +3,7 @@
 
 import prisma from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
+import { randomInt } from 'node:crypto';
 import { cookies } from 'next/headers';
 import {
   createSessionToken,
@@ -69,20 +70,40 @@ export async function registerUser(fullName: string, email: string, password: st
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
-    // Tạo mới tài khoản bệnh nhân
-    await prisma.user.create({
-      data: {
-        fullName: normalizedName,
-        email: normalizedEmail,
-        passwordHash: hashedPassword,
-        role: safeRole,
-        patientProfile: {
-          create: {
-            patientCode: `BN${Math.floor(100000 + Math.random() * 900000)}`
+    // Tạo mới tài khoản bệnh nhân (tự thử lại nếu hiếm gặp trùng mã BN trên ràng buộc @unique)
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const patientCode = `BN${randomInt(100000, 1000000)}`;
+      try {
+        await prisma.user.create({
+          data: {
+            fullName: normalizedName,
+            email: normalizedEmail,
+            passwordHash: hashedPassword,
+            role: safeRole,
+            patientProfile: {
+              create: {
+                patientCode
+              }
+            }
           }
+        });
+        break;
+      } catch (err: any) {
+        const target = Array.isArray(err?.meta?.target)
+          ? err.meta.target.join(',')
+          : String(err?.meta?.target || '');
+        if (err?.code === 'P2002' && target.toLowerCase().includes('email')) {
+          return {
+            success: false,
+            message: 'Email này đã được đăng ký trong hệ thống. Vui lòng đăng nhập hoặc liên hệ lễ tân để khôi phục tài khoản.'
+          };
         }
+        if (err?.code === 'P2002' && attempt < 7) {
+          continue;
+        }
+        throw err;
       }
-    });
+    }
 
     return { success: true, message: 'Đăng ký thành công!' };
   } catch (error) {
@@ -218,34 +239,43 @@ export async function demoLogin(role: UserRole) {
           ? `${role.toLowerCase()}.demo.${Date.now()}@medicare.vn`
           : defaults.email;
 
-        user = await prisma.user.create({
-          data: {
-            fullName: defaults.fullName,
-            email: demoEmail,
-            passwordHash,
-            role,
-            status: 'Hoạt động',
-            ...(role === 'PATIENT'
-              ? {
-                  patientProfile: {
-                    create: {
-                      patientCode: `BN${Math.floor(100000 + Math.random() * 900000)}`
+        for (let attempt = 0; attempt < 8; attempt++) {
+          try {
+            user = await prisma.user.create({
+              data: {
+                fullName: defaults.fullName,
+                email: demoEmail,
+                passwordHash,
+                role,
+                status: 'Hoạt động',
+                ...(role === 'PATIENT'
+                  ? {
+                      patientProfile: {
+                        create: {
+                          patientCode: `BN${randomInt(100000, 1000000)}`
+                        }
+                      }
                     }
-                  }
-                }
-              : {}),
-            ...(role === 'DOCTOR'
-              ? {
-                  doctorProfile: {
-                    create: {
-                      experience: '5 năm kinh nghiệm',
-                      doctorCode: `BS${Math.floor(100000 + Math.random() * 900000)}`
+                  : {}),
+                ...(role === 'DOCTOR'
+                  ? {
+                      doctorProfile: {
+                        create: {
+                          experience: '5 năm kinh nghiệm',
+                          doctorCode: `BS${randomInt(100000, 1000000)}`
+                        }
+                      }
                     }
-                  }
-                }
-              : {})
+                  : {})
+              }
+            });
+            break;
+          } catch (err: any) {
+            if (err?.code === 'P2002' && attempt < 7) continue;
+            throw err;
           }
-        });
+        }
+        if (!user) throw new Error('Không thể khởi tạo tài khoản demo.');
       }
     }
 

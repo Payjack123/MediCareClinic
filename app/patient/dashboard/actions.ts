@@ -4,6 +4,7 @@
 import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
 import { ARRIVED_APPOINTMENT_STATUSES, syncPatientInvoices } from '@/lib/billing';
+import { generateUniquePatientCode, withUniqueCodeRetry } from '@/lib/code-generator';
 
 export async function getPatientDashboardData() {
   try {
@@ -19,12 +20,19 @@ export async function getPatientDashboardData() {
     // Truy vấn song song (Parallel Queries) để tối ưu tốc độ cho TiDB
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, fullName: true, patientProfile: true, email: true, phone: true } });
     if (user && (!user.patientProfile?.patientCode || user.patientProfile?.patientCode === 'BN-NEW')) {
-      const generatedCode = `BN${new Date().getFullYear().toString().slice(-2)}${user.id.toString().padStart(4, '0')}`;
-      await prisma.patientProfile.upsert({
-        where: { userId: userId },
-        update: { patientCode: generatedCode },
-        create: { userId: userId, patientCode: generatedCode }
-      });
+      const generatedCode = await withUniqueCodeRetry(
+        () => generateUniquePatientCode(prisma),
+        async (code) => {
+          await prisma.patientProfile.upsert({
+            where: { userId: userId },
+            update: { patientCode: code },
+            create: { userId: userId, patientCode: code }
+          });
+          return code;
+        },
+        'patientCode'
+      );
+      if (user.patientProfile) user.patientProfile.patientCode = generatedCode;
     }
 
     // Đồng bộ lại hóa đơn hợp lệ trước khi tải dữ liệu Dashboard

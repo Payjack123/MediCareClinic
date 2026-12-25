@@ -5,6 +5,12 @@ import { revalidatePath } from 'next/cache';
 import { bookingDateAliases } from '@/lib/booking-utils';
 import { createNotification } from '@/app/actions/notifications';
 import { syncPatientInvoices } from '@/lib/billing';
+import {
+  isCompletedStatus,
+  isExaminingStatus,
+  RECEPTIONIST_CANNOT_COMPLETE_MESSAGE,
+} from '@/lib/queue-rules';
+import { callAppointmentToExamination } from '@/lib/queue-service';
 
 // Lấy danh sách lịch hẹn với bộ lọc
 export async function getAppointments(dateStr: string, search: string, statusFilter: string) {
@@ -97,11 +103,32 @@ export async function getAppointments(dateStr: string, search: string, statusFil
 // Cập nhật trạng thái lịch hẹn
 export async function updateAppointmentStatus(appointmentId: number, newStatus: string) {
   try {
-    // Cập nhật trạng thái lịch hẹn và gửi thông báo cho bệnh nhân
-    const updatedAppointment = await prisma.appointment.update({
-      where: { id: appointmentId },
-      data: { status: newStatus }
-    });
+    if (isCompletedStatus(newStatus)) {
+      return {
+        success: false,
+        message: RECEPTIONIST_CANNOT_COMPLETE_MESSAGE,
+      };
+    }
+
+    let updatedAppointment;
+    if (isExaminingStatus(newStatus)) {
+      const callRes = await callAppointmentToExamination(appointmentId, {
+        allowedStatuses: ['ĐÃ CẤP SỐ', 'BỎ LƯỢT', 'ĐÃ XÁC NHẬN'],
+      });
+      if (!callRes.success) {
+        return { success: false, message: callRes.message || 'Không thể chuyển sang trạng thái đang khám.' };
+      }
+      updatedAppointment = await prisma.appointment.findUnique({ where: { id: appointmentId } });
+      if (!updatedAppointment) {
+        return { success: false, message: 'Không tìm thấy lịch hẹn.' };
+      }
+    } else {
+      // Cập nhật trạng thái lịch hẹn và gửi thông báo cho bệnh nhân
+      updatedAppointment = await prisma.appointment.update({
+        where: { id: appointmentId },
+        data: { status: newStatus }
+      });
+    }
 
     // Đồng bộ hóa đơn khi lễ tân xác nhận đến hoặc hủy lịch
     await syncPatientInvoices(updatedAppointment.patientId);
@@ -117,6 +144,7 @@ export async function updateAppointmentStatus(appointmentId: number, newStatus: 
     );
     
     revalidatePath('/receptionist/appointments');
+    revalidatePath('/receptionist/queue');
     return { success: true, message: 'Cập nhật thành công' };
   } catch (error) {
     console.error('Lỗi khi cập nhật trạng thái:', error);

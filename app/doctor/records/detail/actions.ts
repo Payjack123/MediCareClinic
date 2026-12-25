@@ -63,7 +63,7 @@ export async function getDoctorMedicalRecordById(recordId: number) {
 
     const formattedRecord = {
       id: record.id,
-      baCode: `BA-${new Date(record.createdAt).getFullYear().toString().slice(2)}${String(new Date(record.createdAt).getMonth() + 1).padStart(2, '0')}-${record.id.toString().padStart(3, '0')}`,
+      baCode: record.recordCode || `BA-${new Date(record.createdAt).getFullYear().toString().slice(2)}${String(new Date(record.createdAt).getMonth() + 1).padStart(2, '0')}-${record.id.toString().padStart(3, '0')}`,
       patientId: (record as any).patientId,
       patientName: (record as any).patient.fullName,
       patientCode: (record as any).patient.patientProfile?.patientCode || `BN${(record as any).patientId}`,

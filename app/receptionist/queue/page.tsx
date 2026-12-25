@@ -2,22 +2,60 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { 
-  Search, Calendar, RefreshCcw, User, Phone, MapPin, 
-  CheckCircle2, Clock, Volume2, RotateCcw, XSquare, Printer, Settings, ChevronLeft, ChevronRight, Activity, ChevronDown, Loader2
+  RefreshCcw, Phone,
+  Clock, Volume2, RotateCcw, XSquare, Printer, Settings, Activity, Loader2, Lock
 } from 'lucide-react';
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import dayjs from "dayjs";
+import toast from 'react-hot-toast';
 import PatientAvatar from '@/components/PatientAvatar';
 import { notifyNotificationsUpdated } from '@/lib/notifications-client';
+import {
+  findBlockingExamination,
+  formatBlockingExaminationMessage,
+  formatExamDuration,
+  matchesRoomFilter,
+  selectNextCallableAppointment,
+  type ActiveExaminationInfo,
+} from '@/lib/queue-rules';
 import { getQueueList, callPatient, callNextPatient, updateQueueStatus, transferTurn, getFilterMetadata } from './actions';
+
+const FALLBACK_EXAM_START_PREFIX = 'medicare_exam_start_';
+
+interface QueueItem {
+  id: number;
+  doctorId: number;
+  queueNumber: string;
+  name: string;
+  gender: string;
+  age: number;
+  dob: string;
+  phone: string;
+  appointmentCode: string;
+  patientCode: string;
+  appointmentTime: string;
+  checkInTime: string;
+  waitTime: string;
+  status: string;
+  doctor: string;
+  specialty: string;
+  room: string;
+  rawRoom?: string | null;
+  examStartedAt?: string | null;
+  reason: string;
+  hasInsurance: boolean;
+}
 
 export default function QueuePage() {
   const [activeTab, setActiveTab] = useState('Đang chờ');
-  const [queue, setQueue] = useState<any[]>([]);
+  const [queue, setQueue] = useState<QueueItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isActionLoading, setIsActionLoading] = useState(false);
   const [filterDate, setFilterDate] = useState(new Date().toISOString().split('T')[0]);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [clockOffsetMs, setClockOffsetMs] = useState<number>(0);
+  const [fallbackStartMap, setFallbackStartMap] = useState<Record<number, number>>({});
 
   // Filters
   const [filterSpecialty, setFilterSpecialty] = useState('all');
@@ -36,8 +74,57 @@ export default function QueuePage() {
     
     const res = await getQueueList(formattedDate);
     if (res.success) {
+      const clientNow = Date.now();
+      const offset = res.serverNow ? clientNow - new Date(res.serverNow).getTime() : 0;
+      const syncedNow = clientNow - offset;
+      setClockOffsetMs(offset);
+      setNowMs(clientNow);
+
+      // Đồng bộ mốc bắt đầu dự phòng cho các ca Đang khám cũ chưa có bản ghi mốc gọi số
+      setFallbackStartMap((prev) => {
+        const next: Record<number, number> = { ...prev };
+        const activeIds = new Set<number>();
+
+        for (const item of res.data) {
+          if (item.status === 'Đang khám') {
+            activeIds.add(item.id);
+            if (!item.examStartedAt) {
+              const storageKey = `${FALLBACK_EXAM_START_PREFIX}${item.id}`;
+              let savedStart = next[item.id];
+              if (!savedStart && typeof window !== 'undefined') {
+                const raw = window.localStorage.getItem(storageKey);
+                const parsed = raw ? Number(raw) : NaN;
+                if (Number.isFinite(parsed) && parsed > 0) {
+                  savedStart = parsed;
+                }
+              }
+              if (!savedStart) {
+                savedStart = syncedNow;
+                if (typeof window !== 'undefined') {
+                  window.localStorage.setItem(storageKey, String(savedStart));
+                }
+              }
+              next[item.id] = savedStart;
+            }
+          } else {
+            delete next[item.id];
+            if (typeof window !== 'undefined') {
+              window.localStorage.removeItem(`${FALLBACK_EXAM_START_PREFIX}${item.id}`);
+            }
+          }
+        }
+
+        for (const key of Object.keys(next)) {
+          const numId = Number(key);
+          if (!activeIds.has(numId)) {
+            delete next[numId];
+          }
+        }
+        return next;
+      });
+
       setQueue(res.data);
-      const nextExaminingCount = res.data.filter((p: any) => p.status === 'Đang khám').length;
+      const nextExaminingCount = res.data.filter((p) => p.status === 'Đang khám').length;
       if (
         options?.silent &&
         prevExaminingCountRef.current !== null &&
@@ -57,13 +144,13 @@ export default function QueuePage() {
     fetchData();
   }, [fetchData]);
 
-  // Tự động đồng bộ hàng đợi mỗi 10 giây và khi quay lại tab để phản ánh ngay khi bác sĩ kết thúc khám
+  // Tự động đồng bộ hàng đợi mỗi 5 giây và khi quay lại tab để phản ánh ngay khi bác sĩ kết thúc khám
   useEffect(() => {
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') {
         fetchData({ silent: true });
       }
-    }, 10000);
+    }, 5000);
 
     const handleVisibilityOrFocus = () => {
       if (document.visibilityState === 'visible') {
@@ -81,6 +168,16 @@ export default function QueuePage() {
     };
   }, [fetchData]);
 
+  // Cập nhật đồng hồ đếm giờ mỗi giây khi có ít nhất 1 bệnh nhân đang khám
+  const hasAnyExamining = queue.some((p) => p.status === 'Đang khám');
+  useEffect(() => {
+    if (!hasAnyExamining) return;
+    const timer = setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [hasAnyExamining]);
+
   useEffect(() => {
     const loadFilterData = async () => {
       const res = await getFilterMetadata();
@@ -93,44 +190,108 @@ export default function QueuePage() {
 
   const handleCallPatient = async (id: number) => {
     setIsActionLoading(true);
-    await callPatient(id);
-    await fetchData();
-    setIsActionLoading(false);
+    try {
+      const res = await callPatient(id);
+      if (!res.success) {
+        toast.error(res.message || 'Không thể gọi bệnh nhân lúc này.');
+      } else {
+        toast.success(
+          res.patientName
+            ? `Đã gọi bệnh nhân ${res.patientName}${res.queueNumber ? ` (${res.queueNumber})` : ''} vào khám.`
+            : 'Đã gọi bệnh nhân vào khám.'
+        );
+      }
+      await fetchData();
+    } finally {
+      setIsActionLoading(false);
+    }
   };
 
   const handleCallNext = async () => {
     setIsActionLoading(true);
-    const [year, month, day] = filterDate.split('-');
-    const formattedDate = `${day}/${month}/${year}`;
-    const res = await callNextPatient(formattedDate);
-    if (!res.success) {
-      alert(res.message);
+    try {
+      const [year, month, day] = filterDate.split('-');
+      const formattedDate = `${day}/${month}/${year}`;
+      const res = await callNextPatient(formattedDate, {
+        specialty: filterSpecialty,
+        room: filterRoom,
+        doctor: filterDoctor,
+      });
+      if (!res.success) {
+        toast.error(res.message || 'Không thể gọi bệnh nhân tiếp theo.');
+      } else {
+        toast.success(
+          res.patientName
+            ? `Đã gọi bệnh nhân ${res.patientName}${res.queueNumber ? ` (${res.queueNumber})` : ''} vào khám.`
+            : 'Đã gọi bệnh nhân tiếp theo vào khám.'
+        );
+      }
+      await fetchData();
+    } finally {
+      setIsActionLoading(false);
     }
-    await fetchData();
-    setIsActionLoading(false);
   };
 
   const handleUpdateStatus = async (id: number, status: string) => {
     setIsActionLoading(true);
-    await updateQueueStatus(id, status);
-    await fetchData();
-    setIsActionLoading(false);
+    try {
+      const res = await updateQueueStatus(id, status);
+      if (!res.success) {
+        toast.error(res.message || 'Không thể cập nhật trạng thái.');
+      }
+      await fetchData();
+    } finally {
+      setIsActionLoading(false);
+    }
   };
 
   const handleTransfer = async (id: number) => {
     setIsActionLoading(true);
-    const [year, month, day] = filterDate.split('-');
-    const formattedDate = `${day}/${month}/${year}`;
-    const res = await transferTurn(id, formattedDate);
-    if (!res.success) alert(res.message);
-    await fetchData();
-    setIsActionLoading(false);
+    try {
+      const [year, month, day] = filterDate.split('-');
+      const formattedDate = `${day}/${month}/${year}`;
+      const res = await transferTurn(id, formattedDate);
+      if (!res.success) {
+        toast.error(res.message || 'Không thể chuyển lượt lúc này.');
+      } else if (res.newQueueNumber) {
+        toast.success(`Đã chuyển lượt sang số ${res.newQueueNumber}.`);
+      }
+      await fetchData();
+    } finally {
+      setIsActionLoading(false);
+    }
   };
+
+  // Danh sách toàn bộ bệnh nhân đang khám trong ngày (không bị giới hạn bởi bộ lọc UI)
+  // dùng để kiểm tra trùng phòng khám / bác sĩ chính xác tuyệt đối với logic server
+  const allActiveExams: ActiveExaminationInfo[] = queue
+    .filter((p) => p.status === 'Đang khám')
+    .map((p) => ({
+      id: p.id,
+      doctorId: p.doctorId,
+      room: p.rawRoom ?? null,
+      doctorName: p.doctor,
+      queueNumber: p.queueNumber,
+      patientName: p.name,
+    }));
+
+  const getBlockingExam = (item: QueueItem): ActiveExaminationInfo | null =>
+    findBlockingExamination(
+      {
+        id: item.id,
+        doctorId: item.doctorId,
+        room: item.rawRoom ?? null,
+        doctorName: item.doctor,
+        queueNumber: item.queueNumber,
+        patientName: item.name,
+      },
+      allActiveExams
+    );
 
   // Tính toán Tabs & Lọc
   const filteredQueue = queue.filter(p => {
     const matchSpecialty = filterSpecialty === 'all' || p.specialty === filterSpecialty;
-    const matchRoom = filterRoom === 'all' || p.room === filterRoom;
+    const matchRoom = matchesRoomFilter(p.room, filterRoom);
     const matchDoctor = filterDoctor === 'all' || p.doctor === filterDoctor;
     return matchSpecialty && matchRoom && matchDoctor;
   });
@@ -140,8 +301,38 @@ export default function QueuePage() {
   const finishedPatients = filteredQueue.filter(p => p.status === 'Đã khám');
   const skippedPatients = filteredQueue.filter(p => p.status === 'Bỏ lượt');
 
+  const nextWaitingSelection = selectNextCallableAppointment(
+    waitingPatients.map((p) => ({
+      ...p,
+      room: p.rawRoom ?? null,
+      doctorName: p.doctor,
+      patientName: p.name,
+    })),
+    allActiveExams
+  );
+  const nextCallableWaiting = nextWaitingSelection.candidate;
+  const nextWaitingBlockedMessage =
+    !nextCallableWaiting && nextWaitingSelection.firstWaiting && nextWaitingSelection.firstBlocking
+      ? formatBlockingExaminationMessage(nextWaitingSelection.firstWaiting, nextWaitingSelection.firstBlocking)
+      : null;
+
+  const nextSkippedSelection = selectNextCallableAppointment(
+    skippedPatients.map((p) => ({
+      ...p,
+      room: p.rawRoom ?? null,
+      doctorName: p.doctor,
+      patientName: p.name,
+    })),
+    allActiveExams
+  );
+  const nextCallableSkipped = nextSkippedSelection.candidate;
+  const nextSkippedBlockedMessage =
+    !nextCallableSkipped && nextSkippedSelection.firstWaiting && nextSkippedSelection.firstBlocking
+      ? formatBlockingExaminationMessage(nextSkippedSelection.firstWaiting, nextSkippedSelection.firstBlocking)
+      : null;
+
   // No longer using single activePatient
-  let currentTabPatients: any[] = [];
+  let currentTabPatients: QueueItem[] = [];
   if (activeTab === 'Đang chờ') currentTabPatients = waitingPatients;
   else if (activeTab === 'Đã khám') currentTabPatients = finishedPatients;
   else if (activeTab === 'Bỏ lượt') currentTabPatients = skippedPatients;
@@ -254,13 +445,40 @@ export default function QueuePage() {
                     </div>
 
                     <div className="flex items-center gap-2 pt-4 border-t border-gray-100/50">
-                      <button onClick={() => handleUpdateStatus(patient.id, 'HOÀN THÀNH')} disabled={isActionLoading} className="flex-1 py-1.5 bg-green-600 hover:bg-green-700 text-white font-medium rounded-lg text-xs flex items-center justify-center gap-1.5 transition-colors">
-                        <CheckCircle2 size={14}/> Kết thúc
-                      </button>
-                      <button onClick={() => handleUpdateStatus(patient.id, 'ĐÃ HỦY')} disabled={isActionLoading} className="flex-1 py-1.5 bg-white border border-red-200 text-red-600 hover:bg-red-50 font-medium rounded-lg text-xs flex items-center justify-center gap-1.5 transition-colors">
+                      <div
+                        title="Đang tính thời gian bệnh nhân vào khám. Lượt khám chỉ hoàn thành khi bác sĩ phụ trách xác nhận kết thúc khám."
+                        className="flex-1 py-1.5 px-3 bg-emerald-50 border border-emerald-200 text-emerald-700 font-semibold rounded-lg text-xs flex items-center justify-center gap-1.5 select-none"
+                      >
+                        <Clock size={14} className="text-emerald-600 animate-pulse shrink-0" />
+                        <span>Đang khám:</span>
+                        <span className="font-mono font-bold tabular-nums text-emerald-800">
+                          {formatExamDuration(
+                            patient.examStartedAt
+                              ? new Date(patient.examStartedAt).getTime()
+                              : fallbackStartMap[patient.id],
+                            nowMs - clockOffsetMs
+                          )}
+                        </span>
+                      </div>
+                      <button
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              `Xác nhận hủy lượt khám của bệnh nhân ${patient.name} (${patient.queueNumber})?`
+                            )
+                          ) {
+                            handleUpdateStatus(patient.id, 'ĐÃ HỦY');
+                          }
+                        }}
+                        disabled={isActionLoading}
+                        className="flex-1 py-1.5 bg-white border border-red-200 text-red-600 hover:bg-red-50 font-medium rounded-lg text-xs flex items-center justify-center gap-1.5 transition-colors"
+                      >
                         <XSquare size={14}/> Hủy khám
                       </button>
                     </div>
+                    <p className="mt-2 text-[11px] text-gray-400 text-center">
+                      Chờ bác sĩ xác nhận kết thúc khám để hoàn thành lượt này
+                    </p>
                   </div>
                 </div>
               ))}
@@ -272,7 +490,12 @@ export default function QueuePage() {
             </div>
             <h4 className="text-gray-900 font-bold mb-1">Chưa có bệnh nhân đang khám</h4>
             <p className="text-sm text-gray-500">Hãy gọi bệnh nhân tiếp theo từ hàng đợi để bắt đầu.</p>
-            <button onClick={handleCallNext} disabled={isActionLoading || waitingPatients.length === 0} className="mt-4 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 text-white font-medium rounded-xl transition-colors shadow-sm inline-flex items-center gap-2">
+            <button
+              onClick={handleCallNext}
+              disabled={isActionLoading || !nextCallableWaiting}
+              title={nextWaitingBlockedMessage || undefined}
+              className="mt-4 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-medium rounded-xl transition-colors shadow-sm inline-flex items-center gap-2"
+            >
               <Volume2 size={18} /> Gọi bệnh nhân đầu tiên
             </button>
           </div>
@@ -309,6 +532,7 @@ export default function QueuePage() {
                     <th className="px-5 py-4 text-center w-16">STT</th>
                     <th className="px-5 py-4">Số thứ tự</th>
                     <th className="px-5 py-4">Bệnh nhân</th>
+                    <th className="px-5 py-4">Phòng / Bác sĩ</th>
                     <th className="px-5 py-4 text-center">Giờ hẹn</th>
                     <th className="px-5 py-4 text-center">Check-in</th>
                     <th className="px-5 py-4 text-center">Thời gian chờ</th>
@@ -316,7 +540,26 @@ export default function QueuePage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 text-sm">
-                  {currentTabPatients.map((item, idx) => (
+                  {currentTabPatients.map((item, idx) => {
+                    const blockingExam =
+                      item.status === 'Đang chờ' || item.status === 'Bỏ lượt'
+                        ? getBlockingExam(item)
+                        : null;
+                    const blockingReason = blockingExam
+                      ? formatBlockingExaminationMessage(
+                          {
+                            id: item.id,
+                            doctorId: item.doctorId,
+                            room: item.rawRoom ?? null,
+                            doctorName: item.doctor,
+                            queueNumber: item.queueNumber,
+                            patientName: item.name,
+                          },
+                          blockingExam
+                        )
+                      : undefined;
+
+                    return (
                     <tr key={item.id} className="hover:bg-gray-50/50 transition-colors">
                       <td className="px-5 py-4 text-center font-medium text-gray-500">{idx + 1}</td>
                       <td className="px-5 py-4 font-black text-orange-500 text-base">{item.queueNumber}</td>
@@ -329,31 +572,76 @@ export default function QueuePage() {
                           </div>
                         </div>
                       </td>
+                      <td className="px-5 py-4 max-w-[220px]">
+                        <div className="font-semibold text-gray-800 text-xs truncate" title={item.room}>{item.room}</div>
+                        <div className="text-[11px] text-gray-500 truncate">{item.doctor}</div>
+                      </td>
                       <td className="px-5 py-4 text-center font-semibold text-gray-900">{item.appointmentTime}</td>
                       <td className="px-5 py-4 text-center text-gray-500">{item.checkInTime}</td>
                       <td className="px-5 py-4 text-center font-bold text-orange-600">{item.waitTime}</td>
                       <td className="px-5 py-4 text-center">
                         {item.status === 'Đang chờ' && (
-                          <div className="flex items-center justify-center gap-1">
-                            <button onClick={() => handleCallPatient(item.id)} disabled={isActionLoading} className="px-3 py-1.5 border border-blue-200 text-blue-600 bg-blue-50 hover:bg-blue-600 hover:text-white font-medium rounded-lg text-xs transition-colors flex items-center gap-1.5">
-                              <Volume2 size={14}/> Gọi số
-                            </button>
-                            <button onClick={() => handleUpdateStatus(item.id, 'BỎ LƯỢT')} title="Bỏ lượt" disabled={isActionLoading} className="w-8 h-[28px] border border-red-200 text-red-500 hover:bg-red-50 hover:text-red-600 rounded-lg flex items-center justify-center transition-colors">
-                              <XSquare size={14}/>
-                            </button>
+                          <div className="flex flex-col items-center gap-1">
+                            <div className="flex items-center justify-center gap-1">
+                              <button
+                                onClick={() => handleCallPatient(item.id)}
+                                disabled={isActionLoading || Boolean(blockingExam)}
+                                title={blockingReason || 'Gọi bệnh nhân vào khám'}
+                                className={
+                                  blockingExam
+                                    ? 'px-3 py-1.5 border border-gray-200 text-gray-400 bg-gray-100 font-medium rounded-lg text-xs flex items-center gap-1.5 cursor-not-allowed'
+                                    : 'px-3 py-1.5 border border-blue-200 text-blue-600 bg-blue-50 hover:bg-blue-600 hover:text-white font-medium rounded-lg text-xs transition-colors flex items-center gap-1.5'
+                                }
+                              >
+                                {blockingExam ? <Lock size={13} /> : <Volume2 size={14} />}
+                                {blockingExam ? 'Đang bận' : 'Gọi số'}
+                              </button>
+                              <button onClick={() => handleUpdateStatus(item.id, 'BỎ LƯỢT')} title="Bỏ lượt" disabled={isActionLoading} className="w-8 h-[28px] border border-red-200 text-red-500 hover:bg-red-50 hover:text-red-600 rounded-lg flex items-center justify-center transition-colors">
+                                <XSquare size={14}/>
+                              </button>
+                            </div>
+                            {blockingExam && (
+                              <span
+                                title={blockingReason}
+                                className="text-[10px] font-medium text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full whitespace-nowrap"
+                              >
+                                Chờ {blockingExam.queueNumber || blockingExam.patientName} khám xong
+                              </span>
+                            )}
                           </div>
                         )}
                         {item.status === 'Bỏ lượt' && (
-                           <button onClick={() => handleCallPatient(item.id)} disabled={isActionLoading} className="px-3 py-1.5 border border-orange-200 text-orange-600 bg-orange-50 hover:bg-orange-500 hover:text-white font-medium rounded-lg text-xs transition-colors flex items-center gap-1.5">
-                             <RotateCcw size={14}/> Gọi lại
-                           </button>
+                          <div className="flex flex-col items-center gap-1">
+                            <button
+                              onClick={() => handleCallPatient(item.id)}
+                              disabled={isActionLoading || Boolean(blockingExam)}
+                              title={blockingReason || 'Gọi lại bệnh nhân vào khám'}
+                              className={
+                                blockingExam
+                                  ? 'px-3 py-1.5 border border-gray-200 text-gray-400 bg-gray-100 font-medium rounded-lg text-xs flex items-center gap-1.5 cursor-not-allowed'
+                                  : 'px-3 py-1.5 border border-orange-200 text-orange-600 bg-orange-50 hover:bg-orange-500 hover:text-white font-medium rounded-lg text-xs transition-colors flex items-center gap-1.5'
+                              }
+                            >
+                              {blockingExam ? <Lock size={13} /> : <RotateCcw size={14} />}
+                              {blockingExam ? 'Đang bận' : 'Gọi lại'}
+                            </button>
+                            {blockingExam && (
+                              <span
+                                title={blockingReason}
+                                className="text-[10px] font-medium text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full whitespace-nowrap"
+                              >
+                                Chờ {blockingExam.queueNumber || blockingExam.patientName} khám xong
+                              </span>
+                            )}
+                          </div>
                         )}
                         {item.status === 'Đã khám' && (
                           <span className="text-xs font-bold text-green-600">Hoàn thành</span>
                         )}
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
               )}
@@ -368,19 +656,37 @@ export default function QueuePage() {
             </div>
             
             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-3">
-              <button onClick={handleCallNext} disabled={isActionLoading || waitingPatients.length === 0} className="flex items-center gap-3 p-3 rounded-xl border border-blue-100 bg-blue-50 hover:bg-blue-100 transition-colors text-left group">
+              <button
+                onClick={handleCallNext}
+                disabled={isActionLoading || !nextCallableWaiting}
+                title={nextWaitingBlockedMessage || undefined}
+                className="flex items-center gap-3 p-3 rounded-xl border border-blue-100 bg-blue-50 hover:bg-blue-100 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-blue-50 transition-colors text-left group"
+              >
                 <div className="w-10 h-10 rounded-lg bg-white flex items-center justify-center text-blue-600 shadow-sm group-hover:scale-110 transition-transform"><Volume2 size={20}/></div>
                 <div>
                   <div className="text-sm font-bold text-blue-900">Gọi số tiếp theo</div>
-                  <div className="text-[10px] text-blue-600/70">Gọi bệnh nhân tiếp theo trong hàng đợi</div>
+                  <div className={`text-[10px] ${waitingPatients.length > 0 && !nextCallableWaiting ? 'text-amber-700 font-medium' : 'text-blue-600/70'}`}>
+                    {waitingPatients.length > 0 && !nextCallableWaiting
+                      ? 'Phòng/bác sĩ hiện đều đang khám'
+                      : 'Gọi bệnh nhân tiếp theo trong hàng đợi'}
+                  </div>
                 </div>
               </button>
               
-              <button disabled={skippedPatients.length === 0 || isActionLoading} onClick={() => skippedPatients.length > 0 && handleCallPatient(skippedPatients[0].id)} className="flex items-center gap-3 p-3 rounded-xl border border-gray-100 hover:bg-gray-50 transition-colors text-left group">
+              <button
+                disabled={isActionLoading || !nextCallableSkipped}
+                title={nextSkippedBlockedMessage || undefined}
+                onClick={() => nextCallableSkipped && handleCallPatient(nextCallableSkipped.id)}
+                className="flex items-center gap-3 p-3 rounded-xl border border-gray-100 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white transition-colors text-left group"
+              >
                 <div className="w-10 h-10 rounded-lg bg-gray-50 flex items-center justify-center text-green-600 group-hover:scale-110 transition-transform"><RotateCcw size={20}/></div>
                 <div>
                   <div className="text-sm font-bold text-gray-800">Gọi lại số</div>
-                  <div className="text-[10px] text-gray-500">Gọi lại bệnh nhân bỏ lượt</div>
+                  <div className={`text-[10px] ${skippedPatients.length > 0 && !nextCallableSkipped ? 'text-amber-700 font-medium' : 'text-gray-500'}`}>
+                    {skippedPatients.length > 0 && !nextCallableSkipped
+                      ? 'Phòng/bác sĩ hiện đang bận khám'
+                      : 'Gọi lại bệnh nhân bỏ lượt'}
+                  </div>
                 </div>
               </button>
 

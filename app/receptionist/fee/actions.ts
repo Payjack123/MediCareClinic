@@ -4,6 +4,7 @@ import prisma from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
 import { ARRIVED_APPOINTMENT_STATUSES, UNPAID_INVOICE_STATUSES } from '@/lib/billing';
 import { normalizeBookingDate, vietnamDateTime } from '@/lib/booking-utils';
+import { generateUniquePaymentRef, withUniqueCodeRetry } from '@/lib/code-generator';
 
 function formatFeeInvoice(invoice: any) {
   const hasInsurance = !!invoice.patient?.patientProfile?.bhyt;
@@ -211,22 +212,42 @@ export async function payInvoice(invoiceId: number, paymentMethod: string) {
     };
 
     const method = paymentMethodMap[paymentMethod] || 'Khác';
-    const vn = vietnamDateTime();
-    const compactDate = vn.date.replace(/-/g, '').slice(2);
-    const paymentRef = `BL-${compactDate}-${String(invoiceId).padStart(3, '0')}${Math.floor(100 + Math.random() * 900)}`;
-
-    const updatedInvoice = await prisma.invoice.update({
+    const existingInvoice = await prisma.invoice.findUnique({
       where: { id: invoiceId },
-      data: {
-        status: 'Đã thanh toán',
-        paymentMethod: method,
-        paymentDate: new Date(),
-        paymentRef,
-      },
-      include: {
-        appointment: true,
-      },
+      select: { paymentRef: true },
     });
+
+    const updatedInvoice = existingInvoice?.paymentRef
+      ? await prisma.invoice.update({
+          where: { id: invoiceId },
+          data: {
+            status: 'Đã thanh toán',
+            paymentMethod: method,
+            paymentDate: new Date(),
+            paymentRef: existingInvoice.paymentRef,
+          },
+          include: {
+            appointment: true,
+          },
+        })
+      : await withUniqueCodeRetry(
+          (attempt) => generateUniquePaymentRef(prisma, invoiceId, attempt),
+          (paymentRef) =>
+            prisma.invoice.update({
+              where: { id: invoiceId },
+              data: {
+                status: 'Đã thanh toán',
+                paymentMethod: method,
+                paymentDate: new Date(),
+                paymentRef,
+              },
+              include: {
+                appointment: true,
+              },
+            }),
+          'paymentRef'
+        );
+    const paymentRef = updatedInvoice.paymentRef || '';
 
     if (updatedInvoice.appointmentId) {
       await prisma.appointment.update({

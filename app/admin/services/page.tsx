@@ -91,8 +91,8 @@ export default function AdminServicesPage() {
   const handleLogout = async () => { await performLogout('/login'); };
 
   const handleSaveService = async () => {
-    if (!newService.id || !newService.name || !newService.departmentId) {
-      toast.error('Vui lòng nhập Mã DV, Tên DV và Khoa phụ trách');
+    if (!newService.name || !newService.departmentId) {
+      toast.error('Vui lòng nhập Tên DV và Khoa phụ trách');
       return;
     }
     
@@ -291,10 +291,10 @@ export default function AdminServicesPage() {
               <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4 max-h-[70vh] overflow-y-auto">
                 
                 <div className="col-span-full md:col-span-1">
-                  <label className="block text-sm font-bold text-slate-700 mb-1">Mã DV <span className="text-red-500">*</span></label>
+                  <label className="block text-sm font-bold text-slate-700 mb-1">Mã DV</label>
                   <input 
                     type="text" 
-                    placeholder="VD: DV005" 
+                    placeholder="Để trống để hệ thống tự tạo (VD: DV005)" 
                     className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:border-blue-500 outline-none"
                     value={newService.id} onChange={e => setNewService({...newService, id: e.target.value.toUpperCase()})}
                   />

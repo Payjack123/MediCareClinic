@@ -32,7 +32,7 @@ export async function getDoctorMedicalRecords() {
 
     const formattedRecords = records.map(record => ({
       id: record.id,
-      code: `BA${record.id.toString().padStart(5, '0')}`,
+      code: record.recordCode || `BA${record.id.toString().padStart(5, '0')}`,
       patientId: record.patientId,
       patientName: record.patient.fullName,
       patientCode: record.patient.patientProfile?.patientCode || `BN${record.patientId.toString().padStart(4, '0')}`,

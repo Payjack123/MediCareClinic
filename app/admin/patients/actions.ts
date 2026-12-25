@@ -3,6 +3,12 @@
 import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
 import bcrypt from 'bcryptjs';
+import {
+  generateUniquePatientCode,
+  isUniqueConstraintError,
+  normalizeCodeInput,
+  withUniqueCodeRetry,
+} from '@/lib/code-generator';
 
 export async function getPatients(filters?: { search?: string, gender?: string, status?: string }) {
   try {
@@ -51,14 +57,11 @@ export async function createPatient(data: any) {
       return { success: false, message: 'Không có quyền truy cập' };
     }
 
-    // Tự sinh mã bệnh nhân nếu không nhập
-    let code = data.patientCode;
-    if (!code) {
-      const count = await prisma.user.count({ where: { role: 'PATIENT' } });
-      code = `BN${String(count + 1000).padStart(5, '0')}`;
-    } else {
-      const existingCode = await prisma.patientProfile.findFirst({
-        where: { patientCode: code }
+    // Chuẩn hóa mã bệnh nhân nếu Admin nhập tay
+    const manualCode = normalizeCodeInput(data.patientCode);
+    if (manualCode) {
+      const existingCode = await prisma.patientProfile.findUnique({
+        where: { patientCode: manualCode }
       });
       if (existingCode) return { success: false, message: 'Mã bệnh nhân đã tồn tại!' };
     }
@@ -80,36 +83,51 @@ export async function createPatient(data: any) {
     // Mật khẩu mặc định là số điện thoại
     const hashedPassword = await bcrypt.hash(data.phone, 10);
 
-    const newPatient = await prisma.$transaction(async (tx) => {
-      const user = await tx.user.create({
-        data: {
-          fullName: data.fullName,
-          phone: data.phone,
-          email: data.email || `bn_${code.toLowerCase()}@system.local`,
-          passwordHash: hashedPassword,
-          role: 'PATIENT',
-          gender: data.gender || 'Nam',
-          dob: data.dob,
-          address: data.address,
-          status: 'Hoạt động'
-        }
+    const createWithCode = async (code: string) =>
+      prisma.$transaction(async (tx) => {
+        const user = await tx.user.create({
+          data: {
+            fullName: data.fullName,
+            phone: data.phone,
+            email: data.email || `bn_${code.toLowerCase()}@system.local`,
+            passwordHash: hashedPassword,
+            role: 'PATIENT',
+            gender: data.gender || 'Nam',
+            dob: data.dob,
+            address: data.address,
+            status: 'Hoạt động'
+          }
+        });
+
+        await tx.patientProfile.create({
+          data: {
+            userId: user.id,
+            patientCode: code,
+            cccd: data.cccd,
+            bhyt: data.bhyt,
+            insurance: data.insurance,
+          }
+        });
+
+        return user;
       });
 
-      await tx.patientProfile.create({
-        data: {
-          userId: user.id,
-          patientCode: code,
-          cccd: data.cccd,
-          bhyt: data.bhyt,
-          insurance: data.insurance,
-        }
-      });
-
-      return user;
-    });
+    const newPatient = manualCode
+      ? await createWithCode(manualCode)
+      : await withUniqueCodeRetry(
+          () => generateUniquePatientCode(prisma),
+          (code) => createWithCode(code),
+          'patientCode'
+        );
 
     return { success: true, data: newPatient, message: 'Thêm bệnh nhân thành công' };
   } catch (error) {
+    if (isUniqueConstraintError(error, 'patientCode')) {
+      return { success: false, message: 'Mã bệnh nhân đã tồn tại!' };
+    }
+    if (isUniqueConstraintError(error, 'email')) {
+      return { success: false, message: 'Email đã được sử dụng!' };
+    }
     console.error("Lỗi thêm bệnh nhân:", error);
     return { success: false, message: 'Lỗi máy chủ khi tạo bệnh nhân' };
   }
@@ -156,9 +174,10 @@ export async function updatePatient(id: number, data: any) {
       return { success: false, message: 'Không có quyền truy cập' };
     }
 
-    if (data.patientCode) {
+    const cleanedPatientCode = normalizeCodeInput(data.patientCode);
+    if (cleanedPatientCode) {
       const existingCode = await prisma.patientProfile.findFirst({
-        where: { patientCode: data.patientCode, userId: { not: id } }
+        where: { patientCode: cleanedPatientCode, userId: { not: id } }
       });
       if (existingCode) return { success: false, message: 'Mã bệnh nhân đã tồn tại ở hồ sơ khác!' };
     }
@@ -179,7 +198,7 @@ export async function updatePatient(id: number, data: any) {
       await tx.patientProfile.update({
         where: { userId: id },
         data: {
-          patientCode: data.patientCode,
+          ...(cleanedPatientCode ? { patientCode: cleanedPatientCode } : {}),
           cccd: data.cccd,
           bhyt: data.bhyt,
           insurance: data.insurance,
@@ -189,6 +208,9 @@ export async function updatePatient(id: number, data: any) {
 
     return { success: true, message: 'Cập nhật thành công' };
   } catch (error) {
+    if (isUniqueConstraintError(error, 'patientCode')) {
+      return { success: false, message: 'Mã bệnh nhân đã tồn tại ở hồ sơ khác!' };
+    }
     console.error("Lỗi cập nhật bệnh nhân:", error);
     return { success: false, message: 'Lỗi máy chủ khi cập nhật' };
   }

@@ -4,6 +4,8 @@ import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
 import { bookAppointment, BookingError } from '@/lib/booking';
 import { bookingDateAliases } from '@/lib/booking-utils';
+import { isExaminingStatus } from '@/lib/queue-rules';
+import { callAppointmentToExamination } from '@/lib/queue-service';
 import { revalidatePath } from 'next/cache';
 
 export async function getAppointments(filters?: { search?: string, date?: string, status?: string }) {
@@ -138,11 +140,23 @@ export async function updateAppointmentStatus(id: number, status: string) {
       return { success: false, message: 'Không có quyền truy cập' };
     }
 
+    if (isExaminingStatus(status)) {
+      const callRes = await callAppointmentToExamination(id, {
+        allowedStatuses: ['ĐÃ CẤP SỐ', 'BỎ LƯỢT', 'ĐÃ XÁC NHẬN', 'Đã check-in'],
+      });
+      if (!callRes.success) {
+        return { success: false, message: callRes.message || 'Không thể chuyển sang trạng thái đang khám' };
+      }
+      revalidatePath('/receptionist/queue');
+      return { success: true, message: `Chuyển trạng thái thành ${status}` };
+    }
+
     await prisma.appointment.update({
       where: { id },
       data: { status }
     });
 
+    revalidatePath('/receptionist/queue');
     return { success: true, message: `Chuyển trạng thái thành ${status}` };
   } catch (error) {
     console.error("Lỗi cập nhật trạng thái lịch hẹn:", error);

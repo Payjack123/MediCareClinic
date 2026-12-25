@@ -22,7 +22,7 @@ export async function getMedicalRecordsList() {
 
     const records = examinations.map(exam => ({
       id: exam.id,
-      code: exam.appointment?.id ? `HSBA${exam.appointment.id.toString().padStart(6, '0')}` : `HSBA${exam.id.toString().padStart(6, '0')}`,
+      code: exam.recordCode || (exam.appointment?.id ? `HSBA${exam.appointment.id.toString().padStart(6, '0')}` : `HSBA${exam.id.toString().padStart(6, '0')}`),
       date: exam.createdAt.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }),
       time: exam.createdAt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
       doctorName: exam.doctor ? `BS. ${exam.doctor.fullName}` : 'Chưa cập nhật',
@@ -98,7 +98,7 @@ export async function getMedicalRecordById(recordId: number) {
 
     const detail = {
       id: exam.id,
-      code: exam.appointment?.id ? `HSBA${exam.appointment.id.toString().padStart(6, '0')}` : `HSBA${exam.id.toString().padStart(6, '0')}`,
+      code: exam.recordCode || (exam.appointment?.id ? `HSBA${exam.appointment.id.toString().padStart(6, '0')}` : `HSBA${exam.id.toString().padStart(6, '0')}`),
       status: exam.appointment?.status === 'HOÀN THÀNH' ? 'Hoàn thành' : 'Đang điều trị',
       
       // THÔNG TIN KHÁM

@@ -93,7 +93,7 @@ export async function bookAppointment(input: BookAppointmentInput, transaction?:
   }
   const requestId = input.requestId || randomUUID();
   if (typeof requestId !== 'string' || requestId.length > 100) throw new BookingError('Yêu cầu đặt lịch không hợp lệ.');
-  const appointmentCode = `LH${createHash('sha256').update(`${input.bookedById}:${requestId}`).digest('hex').slice(0, 24).toUpperCase()}`;
+  const appointmentCode = `LH${createHash('sha256').update(`${input.bookedById}:${requestId}`).digest('hex').slice(0, 8).toUpperCase()}`;
 
   for (let attempt = 0; ; attempt++) {
     try {

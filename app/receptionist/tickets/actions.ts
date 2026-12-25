@@ -2,6 +2,7 @@
 
 import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
+import { isUniqueConstraintError } from '@/lib/code-generator';
 
 // 1. Get all checked-in appointments (status: 'ĐÃ XÁC NHẬN')
 export async function getCheckedInAppointments(dateStr: string) {
@@ -140,51 +141,62 @@ export async function getCheckedInAppointments(dateStr: string) {
   }
 }
 
-// 2. Issue a queue number for a checked-in patient
+// 2. Issue a queue number for a checked-in patient (chống trùng bằng @@unique([doctorId, bookingDate, queueNumber]) + retry)
 export async function issueQueueNumber(appointmentId: number, dateStr: string) {
   try {
-    const result = await prisma.$transaction(async (tx) => {
-      const appointment = await tx.appointment.findUnique({
-        where: { id: appointmentId }
-      });
-      
-      if (!appointment) throw new Error('Không tìm thấy lịch hẹn');
-      if (appointment.status === 'ĐÃ CẤP SỐ') throw new Error('Lịch hẹn đã được cấp số');
+    for (let attempt = 0; attempt < 6; attempt++) {
+      try {
+        const result = await prisma.$transaction(async (tx) => {
+          const appointment = await tx.appointment.findUnique({
+            where: { id: appointmentId }
+          });
+          
+          if (!appointment) throw new Error('Không tìm thấy lịch hẹn');
+          if (appointment.status === 'ĐÃ CẤP SỐ') throw new Error('Lịch hẹn đã được cấp số');
 
-      const todayAppointments = await tx.appointment.findMany({
-        where: {
-          doctorId: appointment.doctorId,
-          bookingDate: dateStr,
-          queueNumber: { not: null }
-        },
-        select: { queueNumber: true }
-      });
+          const todayAppointments = await tx.appointment.findMany({
+            where: {
+              doctorId: appointment.doctorId,
+              bookingDate: dateStr,
+              queueNumber: { not: null }
+            },
+            select: { queueNumber: true }
+          });
 
-      let nextNumber = 1;
-      if (todayAppointments.length > 0) {
-        const numbers = todayAppointments
-          .map((a: any) => parseInt(a.queueNumber?.replace('A', '') || '0'))
-          .filter((n: number) => !isNaN(n));
-        
-        if (numbers.length > 0) {
-          nextNumber = Math.max(...numbers) + 1;
+          let nextNumber = 1;
+          if (todayAppointments.length > 0) {
+            const numbers = todayAppointments
+              .map((a: any) => parseInt(a.queueNumber?.replace('A', '') || '0'))
+              .filter((n: number) => !isNaN(n));
+            
+            if (numbers.length > 0) {
+              nextNumber = Math.max(...numbers) + 1;
+            }
+          }
+
+          const newQueueString = `A${String(nextNumber + attempt).padStart(3, '0')}`;
+
+          await tx.appointment.update({
+            where: { id: appointmentId },
+            data: {
+              status: 'ĐÃ CẤP SỐ',
+              queueNumber: newQueueString
+            }
+          });
+
+          return { success: true, queueNumber: newQueueString };
+        });
+
+        return result;
+      } catch (txError) {
+        if (isUniqueConstraintError(txError, 'queueNumber') && attempt < 5) {
+          continue;
         }
+        throw txError;
       }
+    }
 
-      const newQueueString = `A${String(nextNumber).padStart(3, '0')}`;
-
-      const updated = await tx.appointment.update({
-        where: { id: appointmentId },
-        data: {
-          status: 'ĐÃ CẤP SỐ',
-          queueNumber: newQueueString
-        }
-      });
-
-      return { success: true, queueNumber: newQueueString };
-    });
-
-    return result;
+    return { success: false, message: 'Không thể cấp số lúc này. Vui lòng thử lại.' };
   } catch (error: any) {
     console.error('Lỗi khi cấp số:', error);
     return { success: false, message: error.message || 'Không thể cấp số lúc này.' };

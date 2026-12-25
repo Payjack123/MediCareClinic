@@ -205,7 +205,7 @@ export default function AdminLabTestsPage() {
                   <tbody className="divide-y divide-slate-100">
                     {labTests.length > 0 ? labTests.map((test: any) => (
                       <tr key={test.id} className="hover:bg-slate-50 transition-colors">
-                        <td className="px-6 py-4 font-bold text-slate-900">XN-{String(test.id).padStart(5, '0')}</td>
+                        <td className="px-6 py-4 font-bold text-slate-900">{test.testCode || `XN-${String(test.id).padStart(5, '0')}`}</td>
                         <td className="px-6 py-4 font-medium text-slate-900">
                           {test.patient?.fullName} <br/>
                           <span className="text-xs text-slate-500 font-normal">{test.patient?.phone} | {test.patient?.patientProfile?.patientCode}</span>

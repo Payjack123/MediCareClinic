@@ -286,6 +286,11 @@ export default function PatientAppointmentsPage() {
     return <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC]"><Loader2 className="w-10 h-10 text-[#2563EB] animate-spin" /></div>;
   }
 
+  const bookingDateParts = bookingData.date.split('-');
+  const formattedBookingDate = bookingDateParts.length === 3
+    ? `${bookingDateParts[2]}/${bookingDateParts[1]}/${bookingDateParts[0]}`
+    : bookingData.date;
+
   return (
     <div className="min-h-screen flex bg-[#F8FAFC] font-sans text-gray-800 overflow-hidden">
 
@@ -431,13 +436,11 @@ export default function PatientAppointmentsPage() {
                     <Check size={48} strokeWidth={3} />
                   </div>
                   <h2 className="text-3xl font-black text-gray-900 mb-2">Đặt lịch thành công!</h2>
-                  <p className="text-gray-600 max-w-md">Bạn đã đặt thành công <strong className="text-gray-900">{patients.filter(p => p.time).length} lịch khám</strong> vào ngày <strong className="text-[#2563EB]">{bookingData.date}/{new Date().getFullYear()}</strong>.</p>
+                  <p className="text-gray-600 max-w-md">Bạn đã đặt thành công <strong className="text-gray-900">{patients.filter(p => p.time).length} lịch khám</strong> vào ngày <strong className="text-[#2563EB]">{formattedBookingDate}</strong>.</p>
 
                   <div className={`mt-8 w-full flex gap-6 overflow-x-auto p-6 custom-scrollbar items-start ${patients.filter(p => p.time).length > 3 ? 'justify-start' : 'justify-center'}`}>
                     {patients.filter(p => p.time).map((p, idx) => {
                       const code = bookingData.finalCodes[idx] || `LK${Date.now()}`;
-                      const dateParts = bookingData.date.split('-');
-                      const formattedDate = dateParts.length === 3 ? `${dateParts[2]}/${dateParts[1]}/${dateParts[0]}` : bookingData.date;
                       return (
                         <div key={idx} className="shrink-0 w-[320px] bg-white shadow-2xl relative text-left rounded-3xl overflow-hidden ring-1 ring-gray-200/50">
                           {/* Header */}
@@ -469,7 +472,7 @@ export default function PatientAppointmentsPage() {
                           <div className="p-5 text-center bg-gray-50">
                             <p className="text-gray-500 text-xs font-bold uppercase tracking-wider">Giờ khám dự kiến</p>
                             <p className="text-5xl font-black text-gray-900 my-2">{p.time?.split(' - ')[0]}</p>
-                            <p className="text-sm font-medium text-gray-600">Ngày {formattedDate}</p>
+                            <p className="text-sm font-medium text-gray-600">Ngày {formattedBookingDate}</p>
                           </div>
 
                         </div>

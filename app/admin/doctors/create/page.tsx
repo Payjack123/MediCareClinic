@@ -35,8 +35,8 @@ export default function AddDoctorPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    // Basic validation
-    if (!formData.fullName || !formData.phone || !formData.specialty || !formData.doctorCode) {
+    // Basic validation (Mã bác sĩ có thể để trống để hệ thống tự sinh mã duy nhất)
+    if (!formData.fullName || !formData.phone || !formData.specialty) {
       toast.error('Vui lòng điền đầy đủ các thông tin bắt buộc (*)');
       return;
     }
@@ -167,14 +167,14 @@ export default function AddDoctorPage() {
                 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div>
-                    <label className="block text-sm font-bold text-slate-700 mb-2">Mã bác sĩ <span className="text-red-500">*</span></label>
+                    <label className="block text-sm font-bold text-slate-700 mb-2">Mã bác sĩ</label>
                     <div className="relative">
                       <input 
                         type="text" 
                         name="doctorCode"
                         value={formData.doctorCode}
                         onChange={handleChange}
-                        placeholder="VD: BS001"
+                        placeholder="Để trống để hệ thống tự tạo (VD: BS482910)"
                         className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none transition-all"
                       />
                       <Hash size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/>

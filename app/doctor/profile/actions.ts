@@ -3,6 +3,7 @@
 
 import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
+import { generateUniqueDoctorCode, withUniqueCodeRetry } from '@/lib/code-generator';
 
 // Hàm helper sinh lịch 7 ngày của tuần hiện tại
 function generateCurrentWeekSchedule() {
@@ -63,7 +64,7 @@ export async function getDoctorProfileData(targetDoctorId?: number) {
     const specialtyName = dProfile?.specialty?.name || dProfile?.department?.name || 'Chưa cập nhật';
 
     const profileData = {
-      id: `DOC-${doctor.id.toString().padStart(3, '0')}`,
+      id: dProfile?.doctorCode || `BS${doctor.id.toString().padStart(4, '0')}`,
       fullName: doctor.fullName,
       email: doctor.email,
       phone: doctor.phone || 'Chưa cập nhật',
@@ -131,31 +132,48 @@ export async function updateDoctorProfileData(formData: any) {
       }
     }
 
-    await prisma.doctorProfile.upsert({
+    const existingProfile = await prisma.doctorProfile.findUnique({
       where: { userId: doctorId },
-      update: {
-        specialtyId: specialtyRecord?.id || null,
-        status: formData.status, 
-        experience: (formData.experience ?? '0').toString(),
-        degree: formData.degree,
-        university: formData.university,
-        languages: formData.languages,
-        schedule: formData.schedule, // <--- BỔ SUNG LƯU LỊCH LÀM VIỆC (JSON)
-      },
-      create: {
-        userId: doctorId,
-        specialtyId: specialtyRecord?.id || null,
-        status: formData.status || 'Đang làm việc',
-        experience: (formData.experience ?? '0').toString(),
-        degree: formData.degree,
-        university: formData.university,
-        languages: formData.languages,
-        schedule: formData.schedule, // <--- BỔ SUNG LƯU LỊCH LÀM VIỆC (JSON)
-        rating: 5.0,
-        price: 150000,
-        imagePrefix: "B"
-      }
+      select: { id: true, doctorCode: true }
     });
+
+    const baseProfileData = {
+      specialtyId: specialtyRecord?.id || null,
+      status: formData.status,
+      experience: (formData.experience ?? '0').toString(),
+      degree: formData.degree,
+      university: formData.university,
+      languages: formData.languages,
+      schedule: formData.schedule,
+    };
+
+    if (existingProfile?.doctorCode) {
+      await prisma.doctorProfile.update({
+        where: { userId: doctorId },
+        data: baseProfileData,
+      });
+    } else {
+      await withUniqueCodeRetry(
+        () => generateUniqueDoctorCode(prisma),
+        async (doctorCode) => {
+          await prisma.doctorProfile.upsert({
+            where: { userId: doctorId },
+            update: { ...baseProfileData, doctorCode },
+            create: {
+              userId: doctorId,
+              ...baseProfileData,
+              status: formData.status || 'Đang làm việc',
+              doctorCode,
+              rating: 5.0,
+              price: 150000,
+              imagePrefix: "B"
+            }
+          });
+          return doctorCode;
+        },
+        'doctorCode'
+      );
+    }
 
     return { success: true, message: 'Cập nhật hồ sơ và lịch làm việc thành công!' };
   } catch (error) {

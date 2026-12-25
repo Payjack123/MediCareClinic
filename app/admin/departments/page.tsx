@@ -72,8 +72,8 @@ export default function AdminDepartmentsPage() {
   const handleLogout = async () => { await performLogout('/login'); };
 
   const handleSaveDepartment = async () => {
-    if (!newDept.id || !newDept.name) {
-      toast.error('Vui lòng nhập Mã khoa và Tên khoa');
+    if (!newDept.name) {
+      toast.error('Vui lòng nhập Tên khoa');
       return;
     }
     
@@ -241,10 +241,10 @@ export default function AdminDepartmentsPage() {
               <div className="p-6 space-y-4">
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-bold text-slate-700 mb-1">Mã khoa <span className="text-red-500">*</span></label>
+                    <label className="block text-sm font-bold text-slate-700 mb-1">Mã khoa</label>
                     <input 
                       type="text" 
-                      placeholder="VD: NTQ002" 
+                      placeholder="Để trống để tự tạo (VD: KH001)" 
                       className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:border-blue-500 outline-none"
                       value={newDept.id} onChange={e => setNewDept({...newDept, id: e.target.value.toUpperCase()})}
                     />

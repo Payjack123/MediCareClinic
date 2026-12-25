@@ -3,6 +3,12 @@
 import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
 import bcrypt from 'bcryptjs';
+import {
+  generateUniqueDoctorCode,
+  isUniqueConstraintError,
+  normalizeCodeInput,
+  withUniqueCodeRetry,
+} from '@/lib/code-generator';
 
 export async function getDoctors(filters?: { search?: string, specialty?: string, status?: string }) {
   try {
@@ -96,58 +102,76 @@ export async function createDoctor(data: any) {
       return { success: false, message: 'Email hoặc Số điện thoại đã được sử dụng!' };
     }
 
-    const existingCode = await prisma.doctorProfile.findFirst({
-      where: { doctorCode: data.doctorCode }
-    });
+    const manualCode = normalizeCodeInput(data.doctorCode);
+    if (manualCode) {
+      const existingCode = await prisma.doctorProfile.findUnique({
+        where: { doctorCode: manualCode }
+      });
 
-    if (existingCode && data.doctorCode) {
-      return { success: false, message: 'Mã bác sĩ đã tồn tại!' };
+      if (existingCode) {
+        return { success: false, message: 'Mã bác sĩ đã tồn tại!' };
+      }
     }
 
     // Default password is their phone number
     const hashedPassword = await bcrypt.hash(data.phone, 10);
 
-    // Create user and profile in a transaction
-    const newDoctor = await prisma.$transaction(async (tx) => {
-      let specialtyRecord = null;
-      if (data.specialty) {
-        specialtyRecord = await tx.specialty.findFirst({
-          where: { name: data.specialty }
-        });
-        if (!specialtyRecord) {
-          specialtyRecord = await tx.specialty.create({
-            data: { name: data.specialty }
+    const createWithCode = async (doctorCode: string) =>
+      prisma.$transaction(async (tx) => {
+        let specialtyRecord = null;
+        if (data.specialty) {
+          specialtyRecord = await tx.specialty.findFirst({
+            where: { name: data.specialty }
           });
+          if (!specialtyRecord) {
+            specialtyRecord = await tx.specialty.create({
+              data: { name: data.specialty }
+            });
+          }
         }
-      }
 
-      const user = await tx.user.create({
-        data: {
-          fullName: data.fullName,
-          email: data.email,
-          phone: data.phone,
-          passwordHash: hashedPassword,
-          role: 'DOCTOR'
-        }
+        const user = await tx.user.create({
+          data: {
+            fullName: data.fullName,
+            email: data.email || `bs_${doctorCode.toLowerCase()}@medicare.local`,
+            phone: data.phone,
+            passwordHash: hashedPassword,
+            role: 'DOCTOR'
+          }
+        });
+
+        await tx.doctorProfile.create({
+          data: {
+            userId: user.id,
+            doctorCode,
+            specialtyId: specialtyRecord?.id || null,
+            degree: data.degree,
+            experience: data.experience || 'Chưa cập nhật',
+            status: 'Hoạt động', // Đang làm việc / Hoạt động
+            certificateNumber: data.certificateNumber || null,
+          }
+        });
+
+        return user;
       });
 
-      await tx.doctorProfile.create({
-        data: {
-          userId: user.id,
-          doctorCode: data.doctorCode,
-          specialtyId: specialtyRecord?.id || null,
-          degree: data.degree,
-          experience: data.experience,
-          status: 'Hoạt động', // Đang làm việc / Hoạt động
-          certificateNumber: data.certificateNumber || null,
-        }
-      });
-
-      return user;
-    });
+    // Create user and profile in a transaction (tự sinh mã BS ngẫu nhiên 6 số duy nhất nếu Admin để trống)
+    const newDoctor = manualCode
+      ? await createWithCode(manualCode)
+      : await withUniqueCodeRetry(
+          () => generateUniqueDoctorCode(prisma),
+          (code) => createWithCode(code),
+          'doctorCode'
+        );
 
     return { success: true, data: newDoctor, message: 'Thêm bác sĩ thành công' };
   } catch (error) {
+    if (isUniqueConstraintError(error, 'doctorCode')) {
+      return { success: false, message: 'Mã bác sĩ đã tồn tại!' };
+    }
+    if (isUniqueConstraintError(error, 'email')) {
+      return { success: false, message: 'Email đã được sử dụng!' };
+    }
     console.error("Lỗi thêm bác sĩ:", error);
     return { success: false, message: 'Lỗi máy chủ khi tạo bác sĩ' };
   }
@@ -183,9 +207,10 @@ export async function updateDoctor(id: number, data: any) {
     }
 
     // Check code duplication for other doctors
-    if (data.doctorCode) {
+    const cleanedDoctorCode = normalizeCodeInput(data.doctorCode);
+    if (cleanedDoctorCode) {
       const existingCode = await prisma.doctorProfile.findFirst({
-        where: { doctorCode: data.doctorCode, userId: { not: id } }
+        where: { doctorCode: cleanedDoctorCode, userId: { not: id } }
       });
       if (existingCode) return { success: false, message: 'Mã bác sĩ đã tồn tại!' };
     }
@@ -215,7 +240,7 @@ export async function updateDoctor(id: number, data: any) {
       await tx.doctorProfile.update({
         where: { userId: id },
         data: {
-          doctorCode: data.doctorCode,
+          ...(cleanedDoctorCode ? { doctorCode: cleanedDoctorCode } : {}),
           specialtyId: specialtyRecord?.id || null,
           degree: data.degree,
           experience: data.experience,
@@ -226,6 +251,9 @@ export async function updateDoctor(id: number, data: any) {
 
     return { success: true, message: 'Cập nhật thành công' };
   } catch (error) {
+    if (isUniqueConstraintError(error, 'doctorCode')) {
+      return { success: false, message: 'Mã bác sĩ đã tồn tại!' };
+    }
     console.error("Lỗi cập nhật bác sĩ:", error);
     return { success: false, message: 'Lỗi máy chủ khi cập nhật' };
   }

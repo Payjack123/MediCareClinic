@@ -78,21 +78,33 @@ export async function GET(req: NextRequest) {
       const salt = await bcrypt.genSalt(10);
       const passwordHash = await bcrypt.hash(randomPassword, salt);
 
-      user = await prisma.user.create({
-        data: {
-          fullName: name || 'Bệnh nhân',
-          email,
-          passwordHash,
-          role: 'PATIENT',
-          avatar: picture || null,
-          status: 'Hoạt động',
-          patientProfile: {
-            create: {
-              patientCode: `BN${Math.floor(100000 + Math.random() * 900000)}`,
+      for (let attempt = 0; attempt < 8; attempt++) {
+        try {
+          user = await prisma.user.create({
+            data: {
+              fullName: name || 'Bệnh nhân',
+              email,
+              passwordHash,
+              role: 'PATIENT',
+              avatar: picture || null,
+              status: 'Hoạt động',
+              patientProfile: {
+                create: {
+                  patientCode: `BN${crypto.randomInt(100000, 1000000)}`,
+                },
+              },
             },
-          },
-        },
-      });
+          });
+          break;
+        } catch (err: unknown) {
+          const prismaErr = err as { code?: string };
+          if (prismaErr?.code === 'P2002' && attempt < 7) continue;
+          throw err;
+        }
+      }
+      if (!user) {
+        return NextResponse.redirect(`${baseUrl}/login?error=ServerError`);
+      }
     } else if (picture && !user.avatar) {
       // Cập nhật avatar nếu người dùng chưa có
       try {

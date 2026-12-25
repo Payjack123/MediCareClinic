@@ -2,6 +2,8 @@
 
 import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
+import { bookingDateAliases } from '@/lib/booking-utils';
+import { extractDisplayPatientName } from '@/lib/queue-rules';
 
 export async function getMySchedules(year: number, month: number) {
   try {
@@ -55,22 +57,17 @@ export async function getMySchedules(year: number, month: number) {
       }
     });
 
-    const monthStr = String(month).padStart(2, '0');
-    const yearStr = String(year);
-
-    const monthAppointments = allAppointments.filter(apt => {
-       const parts = apt.bookingDate.split('/');
-       return parts[1] === monthStr && parts[2] === yearStr;
-    });
-
     // Format the schedules to include appointment stats
     const formattedSchedules = schedules.map(schedule => {
       // Convert schedule.date (YYYY-MM-DD) to DD/MM/YYYY
       const parts = schedule.date.split('-');
       const formattedDate = `${parts[2]}/${parts[1]}/${parts[0]}`;
 
-      // Get appointments for this day
-      const dayAppointments = monthAppointments.filter(apt => apt.bookingDate === formattedDate);
+      // Get appointments for this day (hỗ trợ cả DD/MM/YYYY và YYYY-MM-DD)
+      const dayAliases = bookingDateAliases(schedule.date);
+      const dayAppointments = allAppointments.filter(apt =>
+        dayAliases.length > 0 ? dayAliases.includes(apt.bookingDate) : apt.bookingDate === formattedDate
+      );
 
       // Now we might have multiple time slots in the schedule.timeSlots
       // The requirement treats a "Ca khám" (Shift) as a combination of Date and a block of time.
@@ -109,15 +106,32 @@ export async function getMySchedules(year: number, month: number) {
       let waitingApt = 0;
 
       const aptDetails = dayAppointments.map(apt => {
-         if (apt.status === 'Đã khám') completedApt++;
-         else if (apt.status === 'Đang khám') examiningApt++;
-         else if (apt.status !== 'Đã hủy' && apt.status !== 'Không đến') waitingApt++;
+         let uiStatus = apt.status || 'Đã đặt';
+         if (apt.status === 'HOÀN THÀNH' || apt.status === 'Đã khám') {
+           uiStatus = 'Đã khám';
+           completedApt++;
+         } else if (apt.status === 'ĐANG KHÁM' || apt.status === 'Đang khám') {
+           uiStatus = 'Đang khám';
+           examiningApt++;
+         } else if (apt.status === 'ĐÃ HỦY' || apt.status === 'Đã hủy') {
+           uiStatus = 'Đã hủy';
+         } else if (apt.status === 'BỎ LƯỢT' || apt.status === 'Không đến') {
+           uiStatus = 'Bỏ lượt';
+         } else if (apt.status === 'ĐÃ XÁC NHẬN' || apt.status === 'ĐÃ CẤP SỐ' || apt.status === 'Đã check-in') {
+           uiStatus = 'Đã check-in';
+           waitingApt++;
+         } else {
+           uiStatus = 'Đã đặt';
+           waitingApt++;
+         }
 
          return {
            id: apt.id,
+           patientId: apt.patientId,
            code: apt.appointmentCode || `LH-${apt.id}`,
-           patientName: apt.patient.fullName,
-           status: apt.status
+           patientName: extractDisplayPatientName(apt.patient.fullName, apt.reason),
+           status: uiStatus,
+           rawStatus: apt.status
          };
       });
 

@@ -15,6 +15,7 @@ export async function getExaminations(filters?: { search?: string, fromDate?: st
 
     if (filters?.search) {
       whereClause.OR = [
+        { recordCode: { contains: filters.search } },
         { patient: { fullName: { contains: filters.search } } },
         { patient: { phone: { contains: filters.search } } },
         { patient: { patientProfile: { patientCode: { contains: filters.search } } } },
