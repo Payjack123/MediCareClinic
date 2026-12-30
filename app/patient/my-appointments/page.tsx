@@ -1,12 +1,21 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  CalendarDays, Calendar, Hourglass, CheckCircle2, XCircle, X, UserCircle2,
-  Search, CalendarRange, Clock, MapPin, User, Stethoscope, Loader2,
-  Info, Trash2, Star, CheckCircle, AlertCircle, AlertTriangle, ArrowRight, Activity
+  CalendarDays,
+  Calendar,
+  Hourglass,
+  XCircle,
+  X,
+  Search,
+  Loader2,
+  Trash2,
+  CheckCircle,
+  AlertCircle,
+  AlertTriangle,
+  ArrowRight
 } from 'lucide-react';
 import QRCode from 'react-qr-code';
 import PatientSidebar from '@/app/patient/Sidebar';
@@ -17,7 +26,7 @@ import PatientAccount from '@/components/PatientAccount';
 
 export default function MyAppointmentsPage() {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState('Tất cả');
+  const activeTab = 'Tất cả';
   const [selectedAppointment, setSelectedAppointment] = useState<any>(null);
   const [userData, setUserData] = useState<any>(null);
   const [appointments, setAppointments] = useState<any[]>([]);
@@ -37,8 +46,6 @@ export default function MyAppointmentsPage() {
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
-
-  const tabs = ['Tất cả', 'Sắp tới', 'Quá hạn', 'Đã hủy'];
 
   const overdueAppointments = appointments.filter(a => a.status === 'Quá hạn' || a.isOverdue);
 

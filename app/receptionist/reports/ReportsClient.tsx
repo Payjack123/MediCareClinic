@@ -1,12 +1,28 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { 
-  TrendingUp, Calendar, Users, UserCheck, CheckCircle2, Clock, 
-  Wallet, CreditCard, Banknote, QrCode, ShieldPlus, Printer, 
-  Download, RefreshCw, Search, Filter, ChevronRight, AlertCircle, 
-  Building2, Stethoscope, FileText, X, ChevronDown, Check, 
-  Sparkles, ArrowUpRight, BarChart3, AlertTriangle, Layers, Award
+import { useState } from 'react';
+import {
+  TrendingUp,
+  Calendar,
+  Users,
+  UserCheck,
+  CheckCircle2,
+  Clock,
+  Wallet,
+  Banknote,
+  QrCode,
+  ShieldPlus,
+  Printer,
+  Download,
+  RefreshCw,
+  Search,
+  Building2,
+  Stethoscope,
+  FileText,
+  X,
+  Check,
+  Sparkles,
+  BarChart3
 } from 'lucide-react';
 import dayjs from 'dayjs';
 import DoctorAvatar from '@/components/DoctorAvatar';

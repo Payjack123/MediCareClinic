@@ -1,12 +1,9 @@
 'use client';
 
-import React, { useState, useEffect, use } from 'react';
+import { useState, useEffect, use } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  ArrowLeft, CalendarDays, UserCircle2, MapPin, 
-  Printer, FileText, Pill, Activity, ChevronRight, Loader2, Download
-} from 'lucide-react';
+import { ArrowLeft, CalendarDays, MapPin, Printer, FileText, Pill, Activity, ChevronRight, Loader2 } from 'lucide-react';
 import PatientSidebar from '@/app/patient/Sidebar';
 import { getMedicalHistoryById } from '../actions';
 import PatientAccount from '@/components/PatientAccount';

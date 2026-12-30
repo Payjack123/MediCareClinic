@@ -1,11 +1,8 @@
 'use client';
-import React, { useState, useEffect, use } from 'react';
+import { useState, useEffect, use } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { 
-  Clock, ArrowLeft, Loader2, Building2, ShieldCheck, UserPlus, X,
-  DoorOpen, Stethoscope, Users, CheckCircle, Plus
-} from 'lucide-react';
+import { Clock, ArrowLeft, Loader2, Building2, ShieldCheck, UserPlus, X, DoorOpen, Users, CheckCircle, Plus } from 'lucide-react';
 import dayjs from 'dayjs';
 import toast from 'react-hot-toast';
 

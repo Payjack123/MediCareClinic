@@ -1,13 +1,7 @@
 'use client';
-import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import {
-  Bell, Search, Pill, User, Clock,
-  CalendarDays, Download, Printer, Filter, ShieldCheck,
-  ChevronRight, CalendarClock, ChevronDown, CheckCircle2,
-  Lock, Calendar, FileText, ClipboardList, Stethoscope
-} from 'lucide-react';
+import { Search, Pill, User, Clock, Filter, ShieldCheck, ChevronRight, ChevronDown, CheckCircle2, FileText } from 'lucide-react';
 import PatientSidebar from '@/app/patient/Sidebar';
 import { getPatientPrescriptionsData } from '@/app/patient/prescriptions/actions';
 import PatientAccount from '@/components/PatientAccount';

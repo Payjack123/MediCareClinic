@@ -1,11 +1,21 @@
 'use client';
-import React, { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { getDoctorMedicalRecordById } from "@/app/doctor/records/detail/actions";
 import {
-   ArrowLeft, Search, Bell, Activity, Stethoscope, Clock, Calendar, Plus, Printer,
-   ChevronRight, FileText, Pill, FlaskConical, History, Save, HeartPulse
+  ArrowLeft,
+  Activity,
+  Stethoscope,
+  Clock,
+  Calendar,
+  Plus,
+  ChevronRight,
+  FileText,
+  Pill,
+  FlaskConical,
+  History,
+  HeartPulse
 } from "lucide-react";
 import DoctorSidebar from "@/app/doctor/Sidebar";
 import DoctorAccount from "@/components/DoctorAccount";

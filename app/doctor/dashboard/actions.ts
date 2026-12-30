@@ -3,18 +3,10 @@
 
 import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
-import {
-  generateUniqueLabTestCode,
-  generateUniquePrescriptionCode,
-  generateUniqueRecordCode,
-  withUniqueCodeRetry,
-} from '@/lib/code-generator';
 import { bookingDateAliases, vietnamDateTime } from '@/lib/booking-utils';
 import { buildDoctorTodayTimeline } from '@/lib/doctor-schedule-timeline';
 import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/session';
 import { syncOverdueAppointmentsAndNotify } from '@/lib/appointment-overdue';
-import { validateDoctorClinicalAccess } from '@/lib/clinical-guard';
-import { completeExaminationByAppointmentOrPatient } from '@/lib/examination-completion';
 
 async function resolveDoctorId(): Promise<number | null> {
   const cookieStore = await cookies();
@@ -95,147 +87,5 @@ export async function getDoctorDashboardData() {
   } catch (error) {
     console.error('Lỗi lấy dữ liệu bác sĩ:', error);
     return { success: false, message: 'Lỗi server' };
-  }
-}
-
-// 2. LƯU KẾT QUẢ KHÁM BỆNH
-export async function saveExamination(data: { appointmentId: number, patientId: number, symptoms: string, diagnosis: string, notes: string }) {
-  try {
-    const doctorId = await resolveDoctorId();
-    if (!doctorId) return { success: false, message: 'Chưa đăng nhập' };
-
-    const access = await validateDoctorClinicalAccess({
-      patientId: data.patientId,
-      doctorId,
-      appointmentId: data.appointmentId,
-      action: 'medical_record',
-      allowTodayUnpaidCompleted: false,
-    });
-    if (!access.allowed || !access.appointment) {
-      return { success: false, message: access.message || 'Không có lượt khám hợp lệ để lưu bệnh án.' };
-    }
-
-    await withUniqueCodeRetry(
-      (attempt) => generateUniqueRecordCode(prisma, new Date(), attempt),
-      async (recordCode) => {
-        await prisma.examination.create({
-          data: {
-            recordCode,
-            appointmentId: access.appointment!.id,
-            patientId: data.patientId,
-            doctorId: doctorId,
-            symptoms: data.symptoms,
-            diagnosis: data.diagnosis,
-            notes: data.notes
-          }
-        });
-        return recordCode;
-      },
-      'recordCode'
-    );
-
-    await completeExaminationByAppointmentOrPatient({
-      appointmentId: access.appointment.id,
-      patientId: data.patientId,
-      doctorId,
-    });
-
-    return { success: true, message: 'Đã lưu bệnh án thành công!' };
-  } catch (error) {
-    return { success: false, message: 'Lỗi khi lưu bệnh án.' };
-  }
-}
-
-// 3. LƯU ĐƠN THUỐC
-export async function savePrescription(patientId: number, items: any[]) {
-  try {
-    const doctorId = await resolveDoctorId();
-    if (!doctorId) return { success: false, message: 'Chưa đăng nhập' };
-
-    const access = await validateDoctorClinicalAccess({
-      patientId,
-      doctorId,
-      action: 'prescription',
-    });
-    if (!access.allowed) {
-      return { success: false, message: access.message || 'Không có lượt khám hợp lệ để lưu đơn thuốc.' };
-    }
-
-    await withUniqueCodeRetry(
-      (attempt) => generateUniquePrescriptionCode(prisma, new Date(), attempt),
-      async (code) => {
-        await prisma.prescription.create({
-          data: {
-            patientId,
-            doctorId,
-            code,
-            items: {
-              create: items.map(item => ({
-                medicationName: item.name,
-                dosage: item.dosage,
-                instructions: item.time,
-                remaining: item.qty,
-                statusText: 'Đang dùng',
-                iconType: 'pill'
-              }))
-            }
-          }
-        });
-        return code;
-      },
-      'code'
-    );
-    return { success: true, message: 'Đã lưu đơn thuốc!' };
-  } catch (error) {
-    return { success: false, message: 'Lỗi khi lưu đơn thuốc.' };
-  }
-}
-
-// 4. GỬI YÊU CẦU XÉT NGHIỆM
-export async function saveLabRequests(patientId: number, tests: string[], notes: string) {
-  try {
-    const doctorId = await resolveDoctorId();
-    if (!doctorId) return { success: false, message: 'Chưa đăng nhập' };
-
-    const access = await validateDoctorClinicalAccess({
-      patientId,
-      doctorId,
-      action: 'lab_order',
-    });
-    if (!access.allowed || !access.appointment) {
-      return { success: false, message: access.message || 'Không có lượt khám hợp lệ để chỉ định xét nghiệm.' };
-    }
-
-    const doctor = await prisma.user.findUnique({ where: { id: doctorId } });
-
-    for (const testName of tests) {
-      await withUniqueCodeRetry(
-        (attempt) => generateUniqueLabTestCode(prisma, new Date(), attempt),
-        async (testCode) => {
-          await prisma.labTest.create({
-            data: {
-              testCode,
-              patientId,
-              testName,
-              date: new Date(),
-              doctorName: doctor?.fullName || 'Bác sĩ',
-              result: 'Đang chờ kết quả',
-              statusType: 'PENDING',
-              notes: JSON.stringify({
-                doctorId,
-                appointmentId: access.appointment!.id,
-                reason: notes,
-              }),
-            }
-          });
-          return testCode;
-        },
-        'testCode'
-      );
-    }
-
-    return { success: true, message: 'Đã gửi yêu cầu xét nghiệm!' };
-  } catch (error) {
-    return { success: false, message: 'Lỗi khi gửi yêu cầu.' };
   }
 }

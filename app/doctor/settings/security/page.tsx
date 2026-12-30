@@ -1,5 +1,4 @@
 'use client';
-import React from 'react';
 import { Lock, Shield, Laptop, Smartphone, CheckCircle2 } from 'lucide-react';
 import DoctorSidebar from '@/app/doctor/Sidebar';
 import DoctorAccount from '@/components/DoctorAccount';

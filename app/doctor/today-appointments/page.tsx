@@ -1,11 +1,21 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { 
-  CalendarDays, ChevronLeft, ChevronRight, RefreshCw, 
-  Search, Filter, Eye, Edit2, MoreVertical, CheckCircle2, Clock, XCircle, User, Stethoscope, Phone, Trash2
+import {
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  RefreshCw,
+  Search,
+  Eye,
+  CheckCircle2,
+  Clock,
+  XCircle,
+  User,
+  Stethoscope,
+  Trash2
 } from 'lucide-react';
 import { getDoctorAppointmentsData, completeDoctorAppointment } from '@/app/doctor/today-appointments/actions';
 import { notifyNotificationsUpdated } from '@/lib/notifications-client';
@@ -14,7 +24,6 @@ import DoctorAccount from '@/components/DoctorAccount';
 import PatientAvatar from '@/components/PatientAvatar';
 
 export default function TodayAppointmentsPage() {
-  const router = useRouter();
   const [isLoading, setIsLoading] = useState(true);
   const [data, setData] = useState<any>(null);
   const [completingId, setCompletingId] = useState<number | null>(null);
@@ -82,9 +91,7 @@ export default function TodayAppointmentsPage() {
   // Tính toán số liệu phụ (Đang khám)
   const total = data?.appointments?.length || 0;
   const completed = data?.stats?.completed || 0;
-  const waiting = data?.stats?.waiting || 0;
   const canceled = data?.stats?.canceled || 0;
-  const inProgress = Math.max(0, total - completed - waiting - canceled); // Giả định nếu có trạng thái khác
 
   const getPercent = (val: number) => {
     if (total === 0) return '0%';

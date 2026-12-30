@@ -1,4 +1,3 @@
-import React from 'react';
 import SettingsClient from './SettingsClient';
 import { getReceptionistSettings } from './actions';
 

@@ -19,44 +19,93 @@ export async function getAdminDashboardData() {
 
     await syncOverdueAppointmentsAndNotify();
 
-    // 2. Lấy các chỉ số KPI tổng quan
+    // 2. Truy vấn song song toàn bộ dữ liệu KPI, biểu đồ và danh sách gần đây
+    const today = dayjs();
+    const last7Days = Array.from({ length: 7 }).map((_, i) => today.subtract(6 - i, 'day').format('YYYY-MM-DD'));
+
     const [
       totalPatients,
       totalAppointments,
-      totalInvoices
+      totalInvoices,
+      revenueAgg,
+      apptsBySpec,
+      invoicesWithAppt,
+      apptsLast7Days,
+      upcomingAppointmentsRaw,
+      recentInvoicesRaw,
+      recentNotifications,
     ] = await Promise.all([
       prisma.user.count({ where: { role: 'PATIENT' } }),
       prisma.appointment.count(),
-      prisma.invoice.count()
+      prisma.invoice.count(),
+      prisma.invoice.aggregate({ _sum: { finalAmount: true } }),
+      prisma.appointment.groupBy({
+        by: ['specialty'],
+        _count: { specialty: true },
+        orderBy: { _count: { specialty: 'desc' } },
+        take: 6
+      }),
+      prisma.invoice.findMany({
+        where: { status: 'Đã thanh toán' },
+        select: {
+          finalAmount: true,
+          appointment: { select: { specialty: true } }
+        }
+      }),
+      prisma.appointment.findMany({
+        where: { bookingDate: { in: last7Days } },
+        select: { bookingDate: true }
+      }),
+      prisma.appointment.findMany({
+        take: 5,
+        orderBy: [
+          { bookingDate: 'asc' },
+          { bookingTime: 'asc' }
+        ],
+        where: {
+          status: { notIn: ['HOÀN THÀNH', 'ĐÃ HỦY', 'QUÁ HẠN', 'BỎ LƯỢT'] }
+        },
+        select: {
+          id: true,
+          bookingTime: true,
+          patientId: true,
+          status: true,
+          patient: { select: { fullName: true } },
+          doctor: { select: { fullName: true } }
+        }
+      }),
+      prisma.invoice.findMany({
+        take: 5,
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          invoiceCode: true,
+          finalAmount: true,
+          status: true,
+          patient: { select: { fullName: true } }
+        }
+      }),
+      prisma.notification.findMany({
+        take: 5,
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          message: true,
+          type: true,
+          createdAt: true
+        }
+      }),
     ]);
 
-    const invoices = await prisma.invoice.findMany({
-      select: { finalAmount: true }
-    });
-    
-    // Tổng doanh thu từ tất cả hóa đơn (có thể điều chỉnh logic chỉ lấy hóa đơn đã thanh toán)
-    const totalRevenue = invoices.reduce((acc, curr) => acc + curr.finalAmount, 0);
+    const totalRevenue = revenueAgg._sum.finalAmount ?? 0;
 
     // 3. Cơ cấu bệnh nhân (hoặc lịch hẹn) theo khoa
-    const apptsBySpec = await prisma.appointment.groupBy({
-      by: ['specialty'],
-      _count: { specialty: true },
-      orderBy: { _count: { specialty: 'desc' } },
-      take: 6
-    });
-    
     const patientsBySpecialty = apptsBySpec.map(s => ({
       name: s.specialty || 'Khác',
       percentage: totalAppointments > 0 ? Math.round((s._count.specialty / totalAppointments) * 100) : 0
     }));
 
     // 4. Doanh thu theo khoa
-    // Vì bảng Invoice liên kết với Appointment, ta cần lấy thông qua Appointment
-    const invoicesWithAppt = await prisma.invoice.findMany({
-      include: { appointment: true },
-      where: { status: 'Đã thanh toán' }
-    });
-
     const revenueMap: Record<string, number> = {};
     invoicesWithAppt.forEach(inv => {
       const spec = inv.appointment?.specialty || 'Khác';
@@ -69,18 +118,6 @@ export async function getAdminDashboardData() {
     })).sort((a, b) => b.amount - a.amount).slice(0, 5);
 
     // 5. Lịch khám 7 ngày qua (để vẽ biểu đồ)
-    const today = dayjs();
-    const last7Days = Array.from({ length: 7 }).map((_, i) => today.subtract(6 - i, 'day').format('YYYY-MM-DD'));
-    
-    const apptsLast7Days = await prisma.appointment.findMany({
-      where: {
-        bookingDate: {
-          in: last7Days
-        }
-      },
-      select: { bookingDate: true }
-    });
-
     const apptCountByDayMap: Record<string, number> = {};
     apptsLast7Days.forEach(a => {
       apptCountByDayMap[a.bookingDate] = (apptCountByDayMap[a.bookingDate] || 0) + 1;
@@ -92,21 +129,6 @@ export async function getAdminDashboardData() {
     }));
 
     // 6. Lịch hẹn sắp tới
-    const upcomingAppointmentsRaw = await prisma.appointment.findMany({
-      take: 5,
-      orderBy: [
-        { bookingDate: 'asc' },
-        { bookingTime: 'asc' }
-      ],
-      where: {
-        status: { notIn: ['HOÀN THÀNH', 'ĐÃ HỦY', 'QUÁ HẠN', 'BỎ LƯỢT'] }
-      },
-      include: {
-        patient: true,
-        doctor: true
-      }
-    });
-
     const upcomingAppointments = upcomingAppointmentsRaw.map(app => ({
       id: app.id,
       time: app.bookingTime,
@@ -117,12 +139,6 @@ export async function getAdminDashboardData() {
     }));
 
     // 7. Hóa đơn gần đây
-    const recentInvoicesRaw = await prisma.invoice.findMany({
-      take: 5,
-      orderBy: { createdAt: 'desc' },
-      include: { patient: true }
-    });
-
     const recentInvoices = recentInvoicesRaw.map(inv => ({
       id: inv.id,
       invoiceCode: inv.invoiceCode,
@@ -130,18 +146,6 @@ export async function getAdminDashboardData() {
       amount: inv.finalAmount,
       status: inv.status
     }));
-
-    // 8. Thông báo hệ thống
-    const recentNotifications = await prisma.notification.findMany({
-      take: 5,
-      orderBy: { createdAt: 'desc' },
-      select: {
-        id: true,
-        message: true,
-        type: true,
-        createdAt: true
-      }
-    });
 
     return {
       success: true,

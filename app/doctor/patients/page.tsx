@@ -1,12 +1,9 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  Users, UserPlus, CalendarDays, Activity, ChevronLeft, ChevronRight,
-  Eye, FileText, Search, Bell, Clock, Plus
-} from 'lucide-react';
+import { Users, ChevronLeft, ChevronRight, Eye, FileText, Search, Clock, Plus } from 'lucide-react';
 import DoctorSidebar from "@/app/doctor/Sidebar";
 import DoctorAccount from "@/components/DoctorAccount";
 import PatientAvatar from "@/components/PatientAvatar";
@@ -16,7 +13,6 @@ export default function DoctorPatientsPage() {
   const router = useRouter();
 
   const [patients, setPatients] = useState<any[]>([]);
-  const [kpis, setKpis] = useState<any>({});
   const [doctorInfo, setDoctorInfo] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -31,7 +27,6 @@ export default function DoctorPatientsPage() {
     const res = await getDoctorPatientsData();
     if (res.success && res.data) {
       setPatients(res.data.patients);
-      setKpis(res.data.kpis);
       setDoctorInfo(res.data.doctorInfo);
     } else {
       router.push('/login');
@@ -42,14 +37,6 @@ export default function DoctorPatientsPage() {
   useEffect(() => {
     fetchData();
   }, [router]);
-
-  const stats = {
-    total: kpis?.total || 0,
-    following: kpis?.inTreatment || 0,
-    new: kpis?.new || 0,
-    revisit: patients.filter(p => p.status === 'Tái khám').length,
-    completed: kpis?.completed || 0
-  };
 
   const getStatusStyle = (status: string) => {
     switch (status) {

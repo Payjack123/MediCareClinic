@@ -1,9 +1,18 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { 
-  Search, Calendar, Filter, CheckCircle, XCircle, 
-  Clock, MoreVertical, Loader2, Phone, User, CheckSquare, AlertTriangle
+import {
+  Search,
+  Calendar,
+  Filter,
+  CheckCircle,
+  XCircle,
+  Clock,
+  MoreVertical,
+  Loader2,
+  Phone,
+  CheckSquare,
+  AlertTriangle
 } from 'lucide-react';
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";

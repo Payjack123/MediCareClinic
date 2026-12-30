@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { CalendarDays, Clock, MapPin, Loader2, ArrowRight } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { CalendarDays, Clock, MapPin, Loader2 } from 'lucide-react';
 import DoctorSidebar from '@/app/doctor/Sidebar';
 import DoctorAccount from '@/components/DoctorAccount';
 import { getMySchedules } from './actions';

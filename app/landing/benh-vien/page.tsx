@@ -1,10 +1,6 @@
-import React from 'react';
 import Link from 'next/link';
 import prisma from '@/lib/prisma';
-import { 
-  Phone, Mail, MapPin,
-  Activity, Building2, Users, Menu
-} from 'lucide-react';
+import { Phone, Mail, MapPin, Activity, Building2 } from 'lucide-react';
 import BenhVienSearchSection from './BenhVienSearchSection';
 import LandingNavbar from '../components/LandingNavbar';
 

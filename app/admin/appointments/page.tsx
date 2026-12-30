@@ -1,13 +1,12 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { 
   Search, Clock, Plus, Eye, Filter, CalendarDays
 } from 'lucide-react';
 import dayjs from 'dayjs';
-import toast from 'react-hot-toast';
 
 import Sidebar from '@/app/admin/Sidebar';
 import AdminAccount from '@/components/AdminAccount';

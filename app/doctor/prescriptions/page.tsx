@@ -1,12 +1,9 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  Pill, CheckCircle2, Clock, Calendar, Search, Star,
-  Plus, FileText, XCircle
-} from 'lucide-react';
+import { Pill, CheckCircle2, Calendar, Search, Plus, FileText, XCircle } from 'lucide-react';
 import DoctorSidebar from "@/app/doctor/Sidebar";
 import DoctorAccount from "@/components/DoctorAccount";
 import { getDoctorPrescriptionsData } from '@/app/doctor/prescriptions/actions';

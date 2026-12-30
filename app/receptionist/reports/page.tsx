@@ -1,4 +1,3 @@
-import React from 'react';
 import ReportsClient from './ReportsClient';
 import { getReceptionistReportData, getFilterOptions } from './actions';
 

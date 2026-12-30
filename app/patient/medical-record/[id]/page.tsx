@@ -1,6 +1,5 @@
 'use client';
-import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
+import { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { 
   ChevronLeft, Loader2, FolderOpen, Calendar, User, 

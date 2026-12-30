@@ -1,10 +1,19 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { 
-  Search, Filter, User, Phone, MapPin, Loader2, 
-  CreditCard, ShieldPlus, MoreVertical, FileText,
-  Calendar, CheckCircle2, UserPlus, Clock
+import {
+  Search,
+  Filter,
+  User,
+  Phone,
+  Loader2,
+  CreditCard,
+  ShieldPlus,
+  MoreVertical,
+  FileText,
+  Calendar,
+  CheckCircle2,
+  Clock
 } from 'lucide-react';
 import PatientAvatar from '@/components/PatientAvatar';
 import { getPatients } from './actions';

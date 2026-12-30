@@ -1,11 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
-import { 
-  Calendar, Clock, Sun, Sunset, MapPin, CheckCircle2, 
-  ShieldCheck, ChevronRight, Sparkles, CreditCard
-} from 'lucide-react';
+import { Calendar, Sun, Sunset, MapPin, CheckCircle2, ShieldCheck, ChevronRight, Sparkles, CreditCard } from 'lucide-react';
 
 interface Props {
   doctorId: number;

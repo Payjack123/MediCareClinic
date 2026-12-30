@@ -1,10 +1,19 @@
 'use client';
 
-import React, { useState, useEffect, Suspense } from 'react';
-import { 
-  Search, Calendar, Phone, Fingerprint, Activity, Users,
-  Stethoscope, MapPin, Check, Info, CheckCircle2, Ticket,
-  Printer, ArrowRight, RotateCw, Clock, User, Loader2, ShieldCheck
+import { useState, useEffect, Suspense } from 'react';
+import {
+  Search,
+  Calendar,
+  Activity,
+  Stethoscope,
+  Check,
+  Info,
+  CheckCircle2,
+  ArrowRight,
+  RotateCw,
+  Clock,
+  Loader2,
+  ShieldCheck
 } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -19,7 +28,7 @@ function CheckInContent() {
   const initialAppointmentIdParam = searchParams.get('appointmentId');
   const initialAppointmentId = initialAppointmentIdParam ? parseInt(initialAppointmentIdParam, 10) : undefined;
 
-  const [searchType, setSearchType] = useState('Mã lịch hẹn');
+  const searchType = 'Mã lịch hẹn';
   const [searchQuery, setSearchQuery] = useState(initialQuery);
   
   const [appointments, setAppointments] = useState<any[]>([]);

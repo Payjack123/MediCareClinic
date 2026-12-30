@@ -1,9 +1,5 @@
-import React from 'react';
 import Link from 'next/link';
-import { 
-  Phone, Mail, MapPin, Search, ChevronRight, Calendar,
-  Activity, Users, Menu, Clock, TrendingUp, Tag
-} from 'lucide-react';
+import { Phone, Mail, MapPin, Search, ChevronRight, Calendar, Activity, Users, Menu, Clock, Tag } from 'lucide-react';
 import LandingNavbar from '../components/LandingNavbar';
 
 export default function BaiVietPage() {

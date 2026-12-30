@@ -1,7 +1,6 @@
 'use client';
-import React from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { 
   LayoutDashboard, Users, CalendarDays, FileText, Pill, TestTube, 
   Settings, Activity, Building2, ShieldCheck, Receipt, Stethoscope, 
@@ -11,7 +10,6 @@ import { performLogout } from '@/lib/auth-client';
 
 export default function Sidebar() {
   const pathname = usePathname();
-  const router = useRouter();
 
   const handleLogout = async () => {
     await performLogout('/login');

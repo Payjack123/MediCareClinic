@@ -1,11 +1,19 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { 
-  Clock, Settings, Save, Loader2,
-  Building2, CalendarClock, CreditCard, MailWarning, ShieldAlert,
-  DatabaseBackup, ListOrdered, CheckCircle2
+import {
+  Clock,
+  Settings,
+  Save,
+  Loader2,
+  Building2,
+  CalendarClock,
+  CreditCard,
+  MailWarning,
+  ShieldAlert,
+  DatabaseBackup,
+  ListOrdered
 } from 'lucide-react';
 import dayjs from 'dayjs';
 import toast from 'react-hot-toast';

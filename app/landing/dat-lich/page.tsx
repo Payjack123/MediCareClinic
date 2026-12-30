@@ -1,4 +1,3 @@
-import React from 'react';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/prisma';

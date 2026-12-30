@@ -1,12 +1,25 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  LayoutDashboard, CalendarDays, FileText, Pill, TestTube, ChevronRight,
-  Bell, Settings, LogOut, Search, Activity, User, Wallet,
-  HeartPulse, ArrowRight, Clock, Stethoscope, Loader2, CheckCircle2
+  LayoutDashboard,
+  CalendarDays,
+  FileText,
+  Pill,
+  TestTube,
+  Bell,
+  LogOut,
+  Search,
+  User,
+  Wallet,
+  HeartPulse,
+  ArrowRight,
+  Clock,
+  Stethoscope,
+  Loader2,
+  CheckCircle2
 } from 'lucide-react';
 
 import { getPatientDashboardData } from '@/app/patient/dashboard/actions';
@@ -44,27 +57,6 @@ export default function PatientDashboard() {
 
   const handleLogout = async () => {
     await performLogout('/login');
-  };
-
-  const parseDate = (dateString: string) => {
-    if (!dateString) return { dayOfWeek: 'Ngày', day: '--', month: '--' };
-
-    let dateObj: Date;
-    if (dateString.includes('-')) {
-      dateObj = new Date(dateString); // YYYY-MM-DD
-    } else if (dateString.includes('/')) {
-      const parts = dateString.split('/'); // DD/MM/YYYY
-      dateObj = new Date(`${parts[2]}-${parts[1]}-${parts[0]}`);
-    } else {
-      return { dayOfWeek: 'Ngày', day: '--', month: '--' };
-    }
-
-    const days = ["CN", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
-    const dayOfWeek = days[dateObj.getDay()] || 'Ngày';
-    const day = String(dateObj.getDate()).padStart(2, '0');
-    const month = String(dateObj.getMonth() + 1).padStart(2, '0');
-
-    return { dayOfWeek, day, month };
   };
 
   const getStatusStyle = (status: string) => {
@@ -212,9 +204,7 @@ export default function PatientDashboard() {
                 <h3 className="font-bold text-gray-900">Lịch khám sắp tới</h3>
               </div>
               <div className="p-5 flex-1 flex flex-col gap-4">
-                {data.appointments.length > 0 ? data.appointments.map((apt: any) => {
-                  const parsedDate = parseDate(apt.bookingDate);
-                  return (
+                {data.appointments.length > 0 ? data.appointments.map((apt: any) => (
                     <div key={apt.id} className="border border-gray-100 rounded-2xl p-4 hover:shadow-md transition group bg-white">
                       <div className="flex justify-between items-start mb-3">
                         <div className="flex items-center gap-2">
@@ -233,8 +223,7 @@ export default function PatientDashboard() {
                         <LayoutDashboard size={16} className="text-gray-400 group-hover:text-blue-500 transition-colors" /> <span>Phòng: {apt.room || 'Chưa xếp'}</span>
                       </div>
                     </div>
-                  );
-                }) : (
+                )) : (
                   <p className="text-sm text-gray-500 text-center py-4">Chưa có lịch khám sắp tới</p>
                 )}
                 <Link href="/patient/appointments" className="mt-auto block text-center py-3 w-full bg-blue-50 text-blue-600 rounded-xl font-bold text-sm hover:bg-blue-600 hover:text-white transition">Xem chi tiết lịch</Link>

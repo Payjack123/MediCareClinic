@@ -1,9 +1,7 @@
 'use client';
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { 
-  Bell, Settings, User, Loader2
-} from 'lucide-react';
+import { User, Loader2 } from 'lucide-react';
 
 import { getPatientSettingsData, updatePatientProfile } from '@/app/patient/settings/actions';
 import PatientSidebar from '@/app/patient/Sidebar';

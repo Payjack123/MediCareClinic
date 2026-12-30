@@ -69,8 +69,6 @@ export async function getPatientMedicalRecordsData() {
       if (patient.patientProfile) patient.patientProfile.patientCode = generatedCode;
     }
 
-    console.log("FETCHING PATIENT RECORDS FOR ID:", patientId, "HAS AIMESSAGE?", !!patient.healthMetric?.aiMessage);
-
     // 1. Chuẩn bị thông tin cá nhân
     const patientInfo = {
       name: patient.fullName,

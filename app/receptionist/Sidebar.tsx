@@ -4,8 +4,22 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  Home, UserCheck, Ticket, Users, CalendarDays, CalendarClock, CalendarRange,
-  Search, MessageSquare, LogOut, HeartPulse, CreditCard, FileText, ShieldPlus, BarChart3, Settings, Headset
+  Home,
+  UserCheck,
+  Ticket,
+  Users,
+  CalendarDays,
+  CalendarClock,
+  CalendarRange,
+  Search,
+  MessageSquare,
+  LogOut,
+  HeartPulse,
+  CreditCard,
+  FileText,
+  ShieldPlus,
+  BarChart3,
+  Settings
 } from 'lucide-react';
 import NotificationBell from '@/components/NotificationBell';
 import ReceptionistAccount, { useCurrentReceptionist } from '@/components/ReceptionistAccount';

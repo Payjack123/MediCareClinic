@@ -1,11 +1,8 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import Link from 'next/link';
-import { 
-  Search, MapPin, Star, CheckCircle2, ChevronDown, Filter, X, 
-  Building2, Phone, Clock, ShieldCheck, Stethoscope
-} from 'lucide-react';
+import { Search, MapPin, Star, CheckCircle2, ChevronDown, Filter, X } from 'lucide-react';
 
 interface Clinic {
   id: number;

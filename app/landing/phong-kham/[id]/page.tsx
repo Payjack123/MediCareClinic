@@ -1,12 +1,23 @@
-import React from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import prisma from '@/lib/prisma';
-import { 
-  Phone, Mail, MapPin, Calendar, Clock, ShieldCheck, 
-  CheckCircle2, Star, Building2, Stethoscope, Award, 
-  ChevronRight, Users, Activity, ArrowLeft, HeartPulse, 
-  Sparkles, FileText, Check, AlertCircle, Share2
+import {
+  Phone,
+  Mail,
+  MapPin,
+  Calendar,
+  Clock,
+  ShieldCheck,
+  CheckCircle2,
+  Star,
+  Building2,
+  Stethoscope,
+  ChevronRight,
+  Users,
+  Activity,
+  ArrowLeft,
+  Sparkles,
+  FileText
 } from 'lucide-react';
 import LandingNavbar from '@/app/landing/components/LandingNavbar';
 

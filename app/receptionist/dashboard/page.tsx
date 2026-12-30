@@ -1,4 +1,3 @@
-import React from 'react';
 import { 
   Users, CheckCircle2, Clock, Activity, ClipboardCheck, 
   ChevronLeft, ChevronRight, Phone, Stethoscope, 

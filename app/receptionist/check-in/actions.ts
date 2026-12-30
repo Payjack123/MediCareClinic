@@ -20,9 +20,6 @@ export async function searchAppointment(query: string, searchType?: string, appo
         : undefined
     );
 
-    const todayDate = new Date();
-    const todayStr = `${String(todayDate.getDate()).padStart(2, '0')}/${String(todayDate.getMonth() + 1).padStart(2, '0')}/${todayDate.getFullYear()}`;
-
     const cleanQuery = query.trim();
     let whereClause: any = {};
 
@@ -221,26 +218,6 @@ export async function confirmCheckIn(appointmentId: number) {
   } catch (error) {
     console.error("Error confirming check-in:", error);
     return { success: false, error: "Lỗi hệ thống khi check-in." };
-  }
-}
-
-export async function confirmPayment(appointmentId: number) {
-  try {
-    const app = await prisma.appointment.findUnique({
-      where: { id: appointmentId },
-      include: { patient: { select: { fullName: true } } },
-    });
-    if (!app) return { success: false, error: "Lịch hẹn không tồn tại." };
-
-    await prisma.appointment.update({
-      where: { id: appointmentId },
-      data: { paymentStatus: 'ĐÃ THANH TOÁN' }
-    });
-
-    return { success: true };
-  } catch (error) {
-    console.error("Error confirming payment:", error);
-    return { success: false, error: "Lỗi hệ thống khi thu tiền." };
   }
 }
 

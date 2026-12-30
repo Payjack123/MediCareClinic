@@ -1,12 +1,24 @@
-import React from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import prisma from '@/lib/prisma';
-import { 
-  Phone, Mail, MapPin, Calendar, Clock, ShieldCheck, 
-  CheckCircle2, Star, Building2, Stethoscope, Award, 
-  ChevronRight, Users, Activity, ArrowLeft, HeartPulse, 
-  GraduationCap, Languages, FileCheck2, UserCheck, Briefcase
+import {
+  Phone,
+  MapPin,
+  Calendar,
+  ShieldCheck,
+  CheckCircle2,
+  Star,
+  Building2,
+  Stethoscope,
+  Award,
+  ChevronRight,
+  Activity,
+  ArrowLeft,
+  GraduationCap,
+  Languages,
+  FileCheck2,
+  UserCheck,
+  Briefcase
 } from 'lucide-react';
 import BacSiScheduleSection from './BacSiScheduleSection';
 import LandingNavbar from '@/app/landing/components/LandingNavbar';

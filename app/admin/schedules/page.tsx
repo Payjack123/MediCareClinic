@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { getDoctors, getDoctorSchedules, assignSchedule, getClinics } from './actions';
 import { filterClinicsForDoctor } from '@/lib/location-utils';
 import { 

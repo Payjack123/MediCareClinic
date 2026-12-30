@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, Suspense } from 'react';
+import { useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Landmark, CheckCircle2, Loader2, X } from 'lucide-react';
 import { mockConfirmPayment } from '@/app/patient/payments/invoices/actions';

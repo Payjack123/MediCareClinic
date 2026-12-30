@@ -1,11 +1,21 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import {
-   ChevronLeft, Calendar, User, Phone, MapPin, Droplets, Activity,
-   Clock, FileText, Pill, FlaskConical, Stethoscope, Eye, AlertTriangle
+  ChevronLeft,
+  Calendar,
+  User,
+  Phone,
+  MapPin,
+  Droplets,
+  Activity,
+  Clock,
+  FileText,
+  Stethoscope,
+  Eye,
+  AlertTriangle
 } from 'lucide-react';
 import DoctorSidebar from "@/app/doctor/Sidebar";
 import DoctorAccount from "@/components/DoctorAccount";

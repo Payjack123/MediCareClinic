@@ -1,11 +1,20 @@
-import React from 'react';
 import Link from 'next/link';
 import prisma from '@/lib/prisma';
 import {
-  Phone, Mail, MapPin, Search, ChevronRight,
-  Shield, CheckCircle2, Clock, Activity, Building2,
-  Users, Stethoscope, Award,
-  Menu, Star, CalendarDays
+  Phone,
+  Mail,
+  MapPin,
+  Search,
+  ChevronRight,
+  Shield,
+  CheckCircle2,
+  Clock,
+  Activity,
+  Building2,
+  Stethoscope,
+  Award,
+  Star,
+  CalendarDays
 } from 'lucide-react';
 import LandingBookingSection from './components/LandingBookingSection';
 import LandingNavbar, { type UserAuth } from './components/LandingNavbar';
@@ -75,10 +84,9 @@ export default async function HomePage() {
   const isLoggedIn = false;
   const bookingLink = '/landing/dat-lich';
 
-  // Lấy dữ liệu thật 2 bệnh viện từ database
-  let rawFacilities: FacilityItem[] = [];
-  try {
-    rawFacilities = await prisma.facility.findMany({
+  // Truy vấn song song danh sách cơ sở bệnh viện và bác sĩ từ database
+  const [rawFacilities, rawDoctors]: [FacilityItem[], DoctorItem[]] = await Promise.all([
+    prisma.facility.findMany({
       where: { status: 'Hoạt động' },
       include: {
         clinics: {
@@ -88,15 +96,11 @@ export default async function HomePage() {
         }
       },
       orderBy: { id: 'asc' }
-    });
-  } catch (e) {
-    console.error('Error fetching facilities:', e);
-  }
-
-  // Lấy dữ liệu thật danh sách Bác sĩ từ database
-  let rawDoctors: DoctorItem[] = [];
-  try {
-    rawDoctors = await prisma.doctorProfile.findMany({
+    }).catch((e) => {
+      console.error('Error fetching facilities:', e);
+      return [] as FacilityItem[];
+    }),
+    prisma.doctorProfile.findMany({
       where: {
         status: 'Đang làm việc'
       },
@@ -120,10 +124,11 @@ export default async function HomePage() {
       },
       orderBy: { id: 'asc' },
       take: 8
-    });
-  } catch (e) {
-    console.error('Error fetching doctors:', e);
-  }
+    }).catch((e) => {
+      console.error('Error fetching doctors:', e);
+      return [] as DoctorItem[];
+    }),
+  ]);
 
   return (
     <div className="min-h-screen bg-[#f8fafc] text-gray-800 font-sans relative">

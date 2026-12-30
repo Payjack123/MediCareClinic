@@ -1,6 +1,6 @@
 'use client';
 import React, { useState, useEffect } from 'react';
-import { User, Camera, Save, Loader2 } from 'lucide-react';
+import { Camera, Save, Loader2 } from 'lucide-react';
 import DoctorSidebar from '@/app/doctor/Sidebar';
 import DoctorAccount, { updateCurrentDoctor } from '@/components/DoctorAccount';
 import DoctorAvatar from '@/components/DoctorAvatar';

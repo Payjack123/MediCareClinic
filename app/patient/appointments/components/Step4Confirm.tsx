@@ -1,5 +1,19 @@
-import React, { useState } from 'react';
-import { ArrowLeft, CheckCircle2, FileText, Info, LayoutDashboard, Loader2, CreditCard, X, User, Calendar, Clock, Building, UserRound, Stethoscope } from 'lucide-react';
+import { useState } from 'react';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  FileText,
+  Info,
+  LayoutDashboard,
+  Loader2,
+  CreditCard,
+  X,
+  User,
+  Calendar,
+  Clock,
+  Building,
+  UserRound
+} from 'lucide-react';
 import toast from 'react-hot-toast';
 
 interface Step4ConfirmProps {
@@ -17,21 +31,6 @@ export default function Step4Confirm({
   setStep, patients, setPatients, activePatientId, bookingData, bookingMethod, isSubmitting, onConfirmBooking
 }: Step4ConfirmProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
-
-  const getSpecialtyFromClinic = (clinicName: string) => {
-    if (!clinicName) return 'Đa Khoa';
-    const name = clinicName.toLowerCase();
-    if (name.includes('tim mạch')) return 'Tim mạch';
-    if (name.includes('da liễu')) return 'Da liễu';
-    if (name.includes('cơ xương khớp')) return 'Cơ xương khớp';
-    if (name.includes('mắt')) return 'Mắt';
-    if (name.includes('tai mũi họng')) return 'Tai mũi họng';
-    if (name.includes('nội tiết')) return 'Nội tiết';
-    if (name.includes('răng hàm mặt')) return 'Răng hàm mặt';
-    if (name.includes('nội tổng quát')) return 'Nội tổng quát';
-    if (name.includes('thần kinh')) return 'Nội - Thần Kinh';
-    return 'Đa Khoa';
-  };
 
   const getClinicName = (method: string | null, data: any) => {
     if (method === 'clinic') return data.specialty;

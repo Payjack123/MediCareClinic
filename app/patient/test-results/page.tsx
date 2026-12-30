@@ -1,19 +1,13 @@
 'use client';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import {
-  FileText, Search, Bell, ChevronRight, Activity,
-  Filter, Download, Printer, CheckCircle2, Clock,
-  AlertCircle, XCircle, Beaker, FileImage, Stethoscope, ChevronLeft
-} from 'lucide-react';
+import { Search, Activity, CheckCircle2, Clock, XCircle, Beaker, FileImage, Stethoscope } from 'lucide-react';
 import PatientSidebar from '@/app/patient/Sidebar';
 import { getTestResults } from './actions';
 import PatientAccount from '@/components/PatientAccount';
 import NotificationBell from '@/components/NotificationBell';
 
 export default function TestResultsPage() {
-  const router = useRouter();
   const [data, setData] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 

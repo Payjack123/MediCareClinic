@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { CalendarDays, Users, Check, ArrowLeft, ArrowRight, Info, HeartPulse, Activity, Stethoscope, X, Phone, User, Loader2, Eye, Calendar, Smile, Bone, CheckCircle2, Landmark, ChevronDown } from 'lucide-react';
 import QRCode from 'react-qr-code';

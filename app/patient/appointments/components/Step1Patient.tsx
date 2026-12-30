@@ -1,4 +1,3 @@
-import React from 'react';
 import { Users, Check, Phone, Calendar, Trash2, Plus, ArrowRight } from 'lucide-react';
 
 interface Step1PatientProps {

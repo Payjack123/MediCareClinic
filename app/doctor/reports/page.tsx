@@ -1,26 +1,27 @@
 'use client';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { performLogout } from '@/lib/auth-client'; // <-- Import useRouter
 import {
-  LayoutDashboard, CalendarDays, Users, FileText, Pill, TestTube,
-  BarChart3, Bell, User, Settings, LogOut, Search,
-  CheckCircle2, Activity, Printer,
-  TrendingUp, Star, DollarSign, Download, ArrowUpRight
+  CalendarDays,
+  Users,
+  Pill,
+  Search,
+  CheckCircle2,
+  Activity,
+  Printer,
+  TrendingUp,
+  DollarSign,
+  Download,
+  ArrowUpRight
 } from 'lucide-react';
 
 import DoctorSidebar from "@/app/doctor/Sidebar";
 import DoctorAccount from "@/components/DoctorAccount";
 
 export default function ReportsPage() {
-  const router = useRouter(); // <-- Khởi tạo router
   const [dateRange, setDateRange] = useState('Tháng này');
-
-  // Hàm xử lý đăng xuất
-  const handleLogout = async () => {
-    await performLogout('/login');
-  };
 
   return (
     <div className="min-h-screen flex bg-gray-50 font-sans text-gray-800 overflow-hidden">

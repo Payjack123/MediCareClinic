@@ -1,10 +1,19 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { 
-  CalendarDays, MapPin, Loader2, ChevronLeft, ChevronRight, 
-  Calendar, Clock, CheckCircle2, User, Users, FileText, Stethoscope
+import {
+  CalendarDays,
+  MapPin,
+  Loader2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  CheckCircle2,
+  User,
+  Users,
+  FileText,
+  Stethoscope
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import DoctorSidebar from '@/app/doctor/Sidebar';

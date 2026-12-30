@@ -1,9 +1,7 @@
 'use client';
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { 
-  Bell, Lock, KeyRound, ShieldCheck, Mail, Phone, CheckCircle2, Loader2
-} from 'lucide-react';
+import { Lock, KeyRound, ShieldCheck, Mail, Phone, CheckCircle2, Loader2 } from 'lucide-react';
 
 import { getPatientSettingsData, updatePatientPassword } from '@/app/patient/settings/actions';
 import PatientSidebar from '@/app/patient/Sidebar';

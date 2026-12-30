@@ -1,7 +1,6 @@
 'use server';
 
 import prisma from '@/lib/prisma';
-import { cookies } from 'next/headers';
 import { isUniqueConstraintError } from '@/lib/code-generator';
 
 // 1. Get all checked-in appointments (status: 'ĐÃ XÁC NHẬN')
@@ -28,22 +27,10 @@ export async function getCheckedInAppointments(dateStr: string) {
       ]
     });
 
-    const patientIds = Array.from(new Set(appointments.map((a) => a.patientId)));
-    const checkInNotifs = patientIds.length > 0
-      ? await prisma.notification.findMany({
-          where: {
-            userId: { in: patientIds },
-            title: { in: ['Check-in lịch khám thành công', 'Cập nhật trạng thái lịch hẹn'] }
-          },
-          orderBy: { createdAt: 'desc' },
-          select: { userId: true, message: true, createdAt: true }
-        })
-      : [];
-
-    const result = await Promise.all(appointments.map(async (appointment: any) => {
+    // Tách trước thông tin người thân & gom mã BN để truy vấn 1 lần (tránh N+1 query)
+    const parsedMeta = appointments.map((appointment: any) => {
       let displayPatientName = appointment.patient.fullName;
       let displayPhone = appointment.patient.phone || 'Chưa cập nhật';
-      let displayCccd = appointment.patient.patientProfile?.cccd || 'Chưa cập nhật';
       let isForRelative = false;
       let extractedPatientCode = 'Chưa cập nhật';
 
@@ -58,32 +45,65 @@ export async function getCheckedInAppointments(dateStr: string) {
           if (extractedPatientCode === 'Không có') extractedPatientCode = 'Chưa cập nhật';
         }
 
-        const cccdMatch = appointment.reason.match(/- CCCD: (.*?) - SĐT:/);
-        if (cccdMatch) {
-          const extractedCccd = cccdMatch[1].trim();
-          displayCccd = extractedCccd === 'Không có' ? 'Chưa cập nhật' : extractedCccd;
-        }
-
         const phoneMatch = appointment.reason.match(/- SĐT: (.*?) - ĐC:/);
         if (phoneMatch) displayPhone = phoneMatch[1].trim();
       }
 
+      return { displayPatientName, displayPhone, isForRelative, extractedPatientCode };
+    });
+
+    const patientIds = Array.from(new Set(appointments.map((a) => a.patientId)));
+    const relativeCodes = Array.from(
+      new Set(
+        parsedMeta
+          .filter((m) => m.isForRelative && m.extractedPatientCode !== 'Chưa cập nhật')
+          .map((m) => m.extractedPatientCode)
+      )
+    );
+
+    const [checkInNotifs, relativeUsers] = await Promise.all([
+      patientIds.length > 0
+        ? prisma.notification.findMany({
+            where: {
+              userId: { in: patientIds },
+              title: { in: ['Check-in lịch khám thành công', 'Cập nhật trạng thái lịch hẹn'] }
+            },
+            orderBy: { createdAt: 'desc' },
+            select: { userId: true, message: true, createdAt: true }
+          })
+        : Promise.resolve([]),
+      relativeCodes.length > 0
+        ? prisma.user.findMany({
+            where: { patientProfile: { patientCode: { in: relativeCodes } } },
+            select: {
+              gender: true,
+              dob: true,
+              patientProfile: { select: { patientCode: true } }
+            }
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const relativeByCode = new Map<string, { gender: string | null; dob: string | null }>();
+    for (const u of relativeUsers) {
+      const code = u.patientProfile?.patientCode;
+      if (code && !relativeByCode.has(code)) {
+        relativeByCode.set(code, { gender: u.gender, dob: u.dob });
+      }
+    }
+
+    const result = appointments.map((appointment: any, idx: number) => {
+      const { displayPatientName, displayPhone, isForRelative, extractedPatientCode } = parsedMeta[idx];
+
       let finalGender = isForRelative ? 'Chưa cập nhật' : (appointment.patient.gender || 'Chưa cập nhật');
       let finalDob = isForRelative ? 'Chưa cập nhật' : (appointment.patient.dob || 'Chưa cập nhật');
-      let finalPatientCode = isForRelative ? extractedPatientCode : (appointment.patient.patientProfile?.patientCode || 'Chưa cập nhật');
+      const finalPatientCode = isForRelative ? extractedPatientCode : (appointment.patient.patientProfile?.patientCode || 'Chưa cập nhật');
 
-      // Fetch relative details if possible
       if (isForRelative && extractedPatientCode !== 'Chưa cập nhật') {
-        try {
-          const relativeUser = await prisma.user.findFirst({
-            where: { patientProfile: { patientCode: extractedPatientCode } }
-          });
-          if (relativeUser) {
-            finalGender = relativeUser.gender || 'Chưa cập nhật';
-            finalDob = relativeUser.dob || 'Chưa cập nhật';
-          }
-        } catch (e) {
-          console.error("Lỗi khi tìm người thân:", e);
+        const relativeUser = relativeByCode.get(extractedPatientCode);
+        if (relativeUser) {
+          finalGender = relativeUser.gender || 'Chưa cập nhật';
+          finalDob = relativeUser.dob || 'Chưa cập nhật';
         }
       }
 
@@ -132,7 +152,7 @@ export async function getCheckedInAppointments(dateStr: string) {
         address: appointment.patient.address || 'Chưa cập nhật',
         queueNumber: (appointment as any).queueNumber || null // Type workaround for newly added field
       };
-    }));
+    });
 
     return { success: true, data: result };
   } catch (error) {

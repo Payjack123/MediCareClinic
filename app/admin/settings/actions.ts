@@ -122,7 +122,7 @@ export async function getSystemLogs() {
   }
 }
 
-export async function logSystemAction(user: string, action: string, ip: string) {
+async function logSystemAction(user: string, action: string, ip: string) {
   try {
     let setting = await prisma.systemSetting.findUnique({
       where: { key: 'system_logs' }

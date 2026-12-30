@@ -1,13 +1,24 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { 
-  LayoutDashboard, CalendarDays, Users, FileText, Pill, TestTube, 
-  BarChart3, Bell, User, Settings, LogOut, Search, Star, 
-  Activity, MapPin, Phone, Mail, Calendar, Award, Briefcase, 
-  Clock, Edit, CheckCircle2, ThumbsUp, ShieldCheck, Loader2, X, Save, CalendarPlus
+import {
+  Star,
+  MapPin,
+  Phone,
+  Mail,
+  Calendar,
+  Award,
+  Briefcase,
+  Clock,
+  Edit,
+  CheckCircle2,
+  ThumbsUp,
+  ShieldCheck,
+  Loader2,
+  X,
+  Save,
+  CalendarPlus
 } from 'lucide-react';
 
 import DoctorSidebar from "@/app/doctor/Sidebar";

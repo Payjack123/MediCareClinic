@@ -1,11 +1,19 @@
 'use client';
-import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
+import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import {
-  FileText, Search, Bell, ChevronRight, Activity, 
-  Filter, Download, Printer, CheckCircle2, Clock,
-  AlertCircle, XCircle, Beaker, FileImage, Stethoscope, ChevronLeft
+  FileText,
+  Activity,
+  Download,
+  Printer,
+  CheckCircle2,
+  Clock,
+  AlertCircle,
+  XCircle,
+  Beaker,
+  FileImage,
+  Stethoscope,
+  ChevronLeft
 } from 'lucide-react';
 import PatientSidebar from '@/app/patient/Sidebar';
 import { getTestResults } from '../actions';

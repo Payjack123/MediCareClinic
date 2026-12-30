@@ -1,17 +1,26 @@
 'use client';
 import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { 
-  LayoutDashboard, CalendarDays, FileText, Pill, TestTube, 
-  Bell, Settings, LogOut, Search, Activity, User, Wallet, 
-  ShieldCheck, Lock, Smartphone, Monitor, AlertTriangle, 
-  CheckCircle2, Mail, Phone, Trash2, KeyRound, Loader2
+import {
+  Bell,
+  Settings,
+  Activity,
+  User,
+  ShieldCheck,
+  Lock,
+  Smartphone,
+  Monitor,
+  AlertTriangle,
+  CheckCircle2,
+  Mail,
+  Phone,
+  Trash2,
+  KeyRound,
+  Loader2
 } from 'lucide-react';
 
 import { getPatientSettingsData, updatePatientProfile, updatePatientPassword } from '@/app/patient/settings/actions';
 import PatientSidebar from '@/app/patient/Sidebar';
-import { performLogout } from '@/lib/auth-client';
 import PatientAccount from '@/components/PatientAccount';
 import PatientAvatar from '@/components/PatientAvatar';
 import NotificationBell from '@/components/NotificationBell';
@@ -52,10 +61,6 @@ export default function PatientSettingsPage() {
     };
     fetchData();
   }, [router]);
-
-  const handleLogout = async () => {
-    await performLogout('/login');
-  };
 
   const toggleNoti = (key: keyof typeof notiSettings) => {
     setNotiSettings(prev => ({ ...prev, [key]: !prev[key] }));

@@ -1,6 +1,6 @@
 'use client';
 import React, { useState, useEffect } from 'react';
-import { Bell, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import PatientSidebar from '@/app/patient/Sidebar';
 import { getPatientBillingData } from '@/app/patient/payments/invoices/actions';
 import { useRouter } from 'next/navigation';

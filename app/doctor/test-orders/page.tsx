@@ -5,9 +5,19 @@ import DoctorAccount from "@/components/DoctorAccount";
 import PatientAvatar from "@/components/PatientAvatar";
 import { notifyNotificationsUpdated } from "@/lib/notifications-client";
 import {
-  TestTube, Plus, Search, FileText, Clock, AlertTriangle,
-  CheckCircle, X, Check, FileSignature, Save, ChevronRight, Filter, User,
-  Phone, Calendar, CreditCard, Hash, Eye
+  Plus,
+  Search,
+  FileText,
+  Clock,
+  AlertTriangle,
+  X,
+  Check,
+  FileSignature,
+  Save,
+  ChevronRight,
+  User,
+  CreditCard,
+  Eye
 } from 'lucide-react';
 import { getTestOrders, searchPatients, createTestOrder } from './actions';
 

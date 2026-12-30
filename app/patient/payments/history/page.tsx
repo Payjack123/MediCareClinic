@@ -1,11 +1,21 @@
 'use client';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  Search, Bell, ChevronDown, Calendar, RotateCcw,
-  Eye, Download, CreditCard, Banknote, Building, Info, HelpCircle,
-  ChevronLeft, ChevronRight, AlertTriangle
+  Search,
+  ChevronDown,
+  RotateCcw,
+  Eye,
+  Download,
+  CreditCard,
+  Banknote,
+  Building,
+  Info,
+  HelpCircle,
+  ChevronLeft,
+  ChevronRight,
+  AlertTriangle
 } from 'lucide-react';
 import PatientSidebar from '@/app/patient/Sidebar';
 import { getPaymentHistoryData } from '@/app/patient/payments/history/actions';

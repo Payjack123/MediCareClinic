@@ -94,25 +94,6 @@ export async function getPatientPrescriptionsData() {
   }
 }
 
-export async function completePrescription(id: number) {
-  try {
-    await prisma.prescription.update({
-      where: { id },
-      data: { status: 'Đã hoàn thành' }
-    });
-
-    await prisma.prescriptionItem.updateMany({
-      where: { prescriptionId: id },
-      data: { statusText: 'Đã hoàn thành' }
-    });
-
-    return { success: true, message: 'Đã hoàn thành đơn thuốc!' };
-  } catch (error: any) {
-    console.error("Lỗi completePrescription:", error);
-    return { success: false, message: 'Lỗi server', error: error.message };
-  }
-}
-
 export async function getPrescriptionById(id: number) {
   try {
     const cookieStore = await cookies();

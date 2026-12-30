@@ -1,11 +1,8 @@
 'use client';
-import React, { useState, useEffect, use } from 'react';
+import { useState, useEffect, use } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { 
-  ArrowLeft, Download, Printer, Save, Send,
-  User, Stethoscope, FileText, CalendarClock, Trash2, Plus, Loader2, XCircle
-} from 'lucide-react';
+import { ArrowLeft, Download, Printer, Save, Send, FileText, CalendarClock, Trash2, Plus, Loader2, XCircle } from 'lucide-react';
 import DoctorSidebar from '@/app/doctor/Sidebar';
 import DoctorAccount from '@/components/DoctorAccount';
 import { notifyNotificationsUpdated } from '@/lib/notifications-client';

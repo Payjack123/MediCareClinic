@@ -1,12 +1,20 @@
 'use client';
-import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { 
-  LayoutDashboard, Users, CalendarDays, FileText, Pill, TestTube, 
-  Bell, Settings, LogOut, Search, Activity, User, Building2, 
-  ShieldCheck, Wallet, Receipt, Stethoscope, BriefcaseMedical, 
-  CreditCard, Loader2, TrendingUp, TrendingDown, Clock, CheckCircle2
+import {
+  Users,
+  CalendarDays,
+  TestTube,
+  Bell,
+  Search,
+  User,
+  Wallet,
+  Receipt,
+  Loader2,
+  TrendingUp,
+  TrendingDown,
+  Clock,
+  CheckCircle2
 } from 'lucide-react';
 
 import { getAdminDashboardData } from '@/app/admin/dashboard/actions';

@@ -1,11 +1,9 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { 
-  Search, Clock, Eye, Filter, CalendarDays, Pill, Printer, Download
-} from 'lucide-react';
+import { Search, Clock, Eye, Filter, CalendarDays, Pill } from 'lucide-react';
 import dayjs from 'dayjs';
 import toast from 'react-hot-toast';
 

@@ -1,12 +1,9 @@
 'use client';
-import React, { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { getInitialCreateData, createDoctorMedicalRecord } from '@/app/doctor/records/create/actions';
-import {
-   ArrowLeft, Search, Bell, ChevronRight, X, Save,
-   User, Activity, Stethoscope, FileText, CalendarClock, AlertTriangle
-} from 'lucide-react';
+import { ArrowLeft, Search, X, Save, User, Activity, Stethoscope, FileText, CalendarClock, AlertTriangle } from 'lucide-react';
 import DoctorSidebar from '@/app/doctor/Sidebar';
 import DoctorAccount from '@/components/DoctorAccount';
 import PatientAvatar from '@/components/PatientAvatar';
@@ -32,7 +29,7 @@ function DoctorMedicalRecordCreateContent() {
    const [medicalHistory, setMedicalHistory] = useState('');
    const [bloodPressure, setBloodPressure] = useState('');
    const [heartRate, setHeartRate] = useState('');
-   const [respiratoryRate, setRespiratoryRate] = useState('');
+   const respiratoryRate = '';
    const [temperature, setTemperature] = useState('');
    const [spO2, setSpO2] = useState('');
    const [weight, setWeight] = useState('');

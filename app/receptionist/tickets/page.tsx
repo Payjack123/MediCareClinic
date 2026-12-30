@@ -1,9 +1,21 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import {
-  Search, Calendar, RefreshCcw, User, Phone, MapPin,
-  Printer, ArrowRight, Info, CheckCircle2, Check, ChevronLeft, ChevronRight, Activity, Loader2, Clock
+  Search,
+  RefreshCcw,
+  User,
+  Phone,
+  MapPin,
+  Printer,
+  ArrowRight,
+  Info,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Activity,
+  Loader2,
+  Clock
 } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import DatePicker from "react-datepicker";
@@ -461,7 +473,6 @@ function TicketsContent() {
                   queueList.map((item, idx) => {
                     const isKhambenh = item.status === 'Đang khám';
                     const isCho = item.status === 'Đang chờ';
-                    const isXong = item.status === 'Đã khám';
 
                     return (
                       <div key={idx} className={`flex items-center gap-3 p-3 rounded-xl border ${isKhambenh ? 'bg-green-50/50 border-green-200 shadow-sm' : isCho ? 'bg-white border-orange-100' : 'bg-gray-50/50 border-gray-100 opacity-60'}`}>

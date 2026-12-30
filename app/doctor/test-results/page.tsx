@@ -5,10 +5,21 @@ import DoctorAccount from "@/components/DoctorAccount";
 import PatientAvatar from "@/components/PatientAvatar";
 import { notifyNotificationsUpdated } from "@/lib/notifications-client";
 import {
-  Search, CheckCircle2,
-  Filter, Calendar, User, TestTube, Clock, CheckCircle,
-  AlertCircle, AlertTriangle, FileText, ChevronRight, Pill,
-  Save, FileSignature, Activity, Loader2, X, Eye
+  Search,
+  CheckCircle2,
+  Calendar,
+  TestTube,
+  Clock,
+  CheckCircle,
+  AlertCircle,
+  FileText,
+  ChevronRight,
+  Save,
+  FileSignature,
+  Activity,
+  Loader2,
+  X,
+  Eye
 } from "lucide-react";
 import { getLabResults, evaluateLabResult } from './actions';
 

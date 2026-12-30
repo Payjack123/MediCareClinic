@@ -1,18 +1,13 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import {
-   Search, Filter, Plus, Calendar, User, FileText, ChevronRight, MoreVertical, Eye, Stethoscope, Pill, FlaskConical, Bell
-} from 'lucide-react';
+import { Search, Filter, Plus, Calendar, FileText, MoreVertical, Eye } from 'lucide-react';
 import DoctorSidebar from "@/app/doctor/Sidebar";
 import DoctorAccount from "@/components/DoctorAccount";
 import { getDoctorMedicalRecords } from './actions';
 
 export default function DoctorMedicalRecordsPage() {
-   const router = useRouter();
-
    const [records, setRecords] = useState<any[]>([]);
    const [doctorInfo, setDoctorInfo] = useState<any>(null);
    const [isLoading, setIsLoading] = useState(true);

@@ -1,5 +1,4 @@
 'use client';
-import React from 'react';
 import DoctorSidebar from '@/app/doctor/Sidebar';
 import DoctorAccount from '@/components/DoctorAccount';
 

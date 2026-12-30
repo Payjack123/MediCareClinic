@@ -1,11 +1,7 @@
 'use client';
-import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { 
-  Folder, Search, Filter, Loader2, FileText, ChevronRight,
-  Calendar, User, Stethoscope, Activity, MapPin, SearchX 
-} from 'lucide-react';
+import { Folder, Search, Filter, Loader2, ChevronRight, Stethoscope, SearchX } from 'lucide-react';
 
 import PatientSidebar from '@/app/patient/Sidebar';
 import { getMedicalRecordsList } from '@/app/patient/medical-record/actions';

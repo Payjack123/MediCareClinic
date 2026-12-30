@@ -1,12 +1,26 @@
 'use client';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  HeartPulse, ShieldCheck, FileText, Pill, CalendarDays,
-  Droplet, Scale, User, Bell, Phone, Mail, MapPin,
-  AlertCircle, Link2, Search, ArrowRight, ChevronRight, Stethoscope,
-  Beaker, CheckCircle2, History, Syringe, Users, Loader2, Calendar, ClipboardList, Weight, Scissors
+  HeartPulse,
+  ShieldCheck,
+  FileText,
+  Pill,
+  CalendarDays,
+  Droplet,
+  Scale,
+  User,
+  Phone,
+  Mail,
+  MapPin,
+  AlertCircle,
+  Link2,
+  ArrowRight,
+  Beaker,
+  Loader2,
+  Calendar,
+  ClipboardList
 } from 'lucide-react';
 
 import { getPatientMedicalRecordsData } from '@/app/patient/records/actions';
@@ -50,11 +64,9 @@ export default function PatientRecordsPage() {
     visitHistory,
     currentMedications,
     allergies,
-    chronicDiseases,
     recentLabs,
   } = data;
 
-  const displayChronicDiseases = chronicDiseases || [];
   const displayVisitHistory = (visitHistory || []).slice(0, 4);
 
   return (

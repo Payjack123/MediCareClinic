@@ -1,10 +1,6 @@
-import React from 'react';
 import Link from 'next/link';
 import prisma from '@/lib/prisma';
-import {
-  Phone, Mail, MapPin,
-  Activity, Users, Menu
-} from 'lucide-react';
+import { Phone, Mail, MapPin, Activity } from 'lucide-react';
 import BacSiSearchSection from './BacSiSearchSection';
 import LandingNavbar from '../components/LandingNavbar';
 

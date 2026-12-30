@@ -1,6 +1,5 @@
-import React from 'react';
 import Link from 'next/link';
-import { Phone, Activity, Users, Menu, MapPin, Mail } from 'lucide-react';
+import { Phone, Activity, MapPin, Mail } from 'lucide-react';
 import MediCareAIChatbot from './MediCareAIChatbot';
 import LandingNavbar from '../components/LandingNavbar';
 

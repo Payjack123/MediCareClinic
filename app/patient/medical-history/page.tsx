@@ -1,13 +1,17 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  CalendarDays, Calendar, CheckCircle2, UserCircle2, Search,
-  Clock, MapPin, User, Stethoscope, Loader2, Download,
-  Printer, ChevronRight, FileText, Pill, Activity, Bell,
-  Stethoscope as StethoscopeIcon, History, Trash2
+  CalendarDays,
+  CheckCircle2,
+  UserCircle2,
+  Search,
+  Loader2,
+  ChevronRight,
+  Stethoscope as StethoscopeIcon,
+  History,
+  Trash2
 } from 'lucide-react';
 import PatientSidebar from '@/app/patient/Sidebar';
 import { getMedicalHistoryData } from './actions';
@@ -107,10 +111,6 @@ export default function MedicalHistoryPage() {
   if (isLoading) {
     return <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC]"><Loader2 className="w-10 h-10 text-[#2563EB] animate-spin" /></div>;
   }
-
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
-  };
 
   return (
     <div className="min-h-screen flex bg-[#F8FAFC] font-sans text-gray-800 overflow-hidden">
@@ -341,11 +341,3 @@ export default function MedicalHistoryPage() {
     </div>
   );
 }
-
-const InfoIcon = ({ size, className }: any) => (
-  <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-    <circle cx="12" cy="12" r="10"></circle>
-    <line x1="12" y1="16" x2="12" y2="12"></line>
-    <line x1="12" y1="8" x2="12.01" y2="8"></line>
-  </svg>
-);

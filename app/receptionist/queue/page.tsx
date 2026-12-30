@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   RefreshCcw, Phone,
   Clock, Volume2, RotateCcw, XSquare, Printer, Settings, Activity, Loader2, Lock

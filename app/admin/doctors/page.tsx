@@ -1,11 +1,9 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { 
-  Search, User, Loader2, Plus, Edit, Eye, Filter, Lock, Unlock, Stethoscope, Clock
-} from 'lucide-react';
+import { Search, Loader2, Plus, Edit, Eye, Filter, Lock, Unlock, Stethoscope, Clock } from 'lucide-react';
 import dayjs from 'dayjs';
 
 import Sidebar from '@/app/admin/Sidebar';

@@ -1,11 +1,18 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { 
-  CalendarDays, ChevronLeft, ChevronRight, RefreshCw, 
-  Search, Eye, Edit2, MoreVertical, CheckCircle2, Clock, XCircle, Calendar, Trash2
+import {
+  CalendarDays,
+  ChevronRight,
+  Search,
+  Eye,
+  MoreVertical,
+  CheckCircle2,
+  Clock,
+  XCircle,
+  Calendar,
+  Trash2
 } from 'lucide-react';
 import { getAllDoctorAppointments } from '@/app/doctor/my-appointments/actions';
 import DoctorSidebar from '@/app/doctor/Sidebar';
@@ -13,7 +20,6 @@ import DoctorAccount from '@/components/DoctorAccount';
 import PatientAvatar from '@/components/PatientAvatar';
 
 export default function MyAppointmentsPage() {
-  const router = useRouter();
   const [isLoading, setIsLoading] = useState(true);
   const [data, setData] = useState<any>(null);
   const [statusFilter, setStatusFilter] = useState('ALL');

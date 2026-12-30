@@ -45,7 +45,6 @@ export async function getTestResults() {
       let doctorNotes = '';
 
       if (parsedNotes && typeof parsedNotes === 'object') {
-        console.log("DEBUG parsedNotes:", parsedNotes);
         const parsedIndicators = parsedNotes.indices || parsedNotes.indicators || [];
         if (Array.isArray(parsedIndicators) && parsedIndicators.length > 0) {
           indicators = parsedIndicators.map((ind: any) => {

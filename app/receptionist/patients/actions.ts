@@ -1,8 +1,6 @@
 'use server';
 
 import prisma from '@/lib/prisma';
-import bcrypt from "bcryptjs";
-import { generateUniquePatientCode, withUniqueCodeRetry } from '@/lib/code-generator';
 
 export async function getPatients(searchQuery: string, statusFilter: string) {
   try {
@@ -83,68 +81,5 @@ export async function getPatients(searchQuery: string, statusFilter: string) {
   } catch (error) {
     console.error('Lỗi khi lấy danh sách bệnh nhân:', error);
     return { success: false, data: [], message: 'Đã xảy ra lỗi' };
-  }
-}
-
-export async function createPatientRecord(data: {
-  fullName: string;
-  phone: string;
-  email: string;
-  cccd: string;
-  bhyt: string;
-  dob: string;
-  gender: string;
-  address: string;
-}) {
-  try {
-    const existingUser = await prisma.user.findFirst({
-      where: {
-        OR: [
-          { email: data.email },
-          { phone: data.phone }
-        ]
-      }
-    });
-
-    if (existingUser) {
-      return { success: false, message: "Email hoặc Số điện thoại đã tồn tại trên hệ thống!" };
-    }
-
-    const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash("123456", salt); // Mật khẩu mặc định
-
-    // Tạo mã BN duy nhất có kiểm tra trùng + retry trên ràng buộc @unique
-    const patientCode = await withUniqueCodeRetry(
-      () => generateUniquePatientCode(prisma),
-      async (code) => {
-        await prisma.user.create({
-          data: {
-            fullName: data.fullName,
-            email: data.email,
-            phone: data.phone,
-            passwordHash: hashedPassword,
-            role: "PATIENT",
-            dob: data.dob,
-            gender: data.gender,
-            address: data.address,
-            status: "Hoạt động",
-            patientProfile: {
-              create: {
-                patientCode: code,
-                cccd: data.cccd,
-                bhyt: data.bhyt
-              }
-            }
-          }
-        });
-        return code;
-      },
-      "patientCode"
-    );
-
-    return { success: true, message: "Thêm bệnh nhân thành công", patientCode: patientCode };
-  } catch (error) {
-    console.error("Lỗi khi thêm bệnh nhân:", error);
-    return { success: false, message: "Đã xảy ra lỗi hệ thống" };
   }
 }

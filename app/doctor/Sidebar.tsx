@@ -2,12 +2,24 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import {
-  Activity, LayoutDashboard, CalendarDays, Calendar, CalendarCheck, Users,
-  FileText, Pill, TestTube, BarChart3, Bell, User, Settings, LogOut,
-  ChevronUp, ChevronDown, Edit, ImageIcon, Stethoscope, ClipboardList,
-  Microscope, HeartPulse, ArrowLeftToLine, Shield
+  LayoutDashboard,
+  CalendarDays,
+  Calendar,
+  CalendarCheck,
+  Users,
+  FileText,
+  Pill,
+  TestTube,
+  Bell,
+  User,
+  LogOut,
+  ChevronUp,
+  ChevronDown,
+  Edit,
+  Microscope,
+  HeartPulse,
+  Shield
 } from 'lucide-react';
 import { performLogout } from '@/lib/auth-client';
 import DoctorAvatar from '@/components/DoctorAvatar';
@@ -36,7 +48,6 @@ type NavGroup = {
 };
 
 export default function DoctorSidebar({ activePage }: { activePage: string }) {
-  const router = useRouter();
   const currentDoctor = useCurrentDoctor();
   const [isMenuOpen, setIsMenuOpen] = useState<string>(
     activePage.startsWith('prescriptions') ? 'prescriptions' : ''

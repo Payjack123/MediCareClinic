@@ -1,9 +1,20 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { 
-  Search, Filter, Receipt, FileText, Printer, ArrowRight, Eye, 
-  CheckCircle2, Clock, XCircle, AlertCircle, AlertTriangle, Calendar, ShieldPlus
+import {
+  Search,
+  Filter,
+  Receipt,
+  Printer,
+  ArrowRight,
+  Eye,
+  CheckCircle2,
+  Clock,
+  XCircle,
+  AlertCircle,
+  AlertTriangle,
+  Calendar,
+  ShieldPlus
 } from 'lucide-react';
 import { getInvoices } from './actions';
 import { useRouter } from 'next/navigation';

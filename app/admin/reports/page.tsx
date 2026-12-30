@@ -1,14 +1,8 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { 
-  LayoutDashboard, Users, CalendarDays, FileText, Pill, TestTube, 
-  Settings, LogOut, Search, Activity, User, Building2, 
-  ShieldCheck, Wallet, Receipt, Stethoscope, BriefcaseMedical, 
-  CreditCard, Loader2, TrendingUp, Filter, Printer, Download, Clock
-} from 'lucide-react';
+import { Users, CalendarDays, Wallet, Receipt, Loader2, TrendingUp, Filter, Printer, Download, Clock } from 'lucide-react';
 
 import { getAdminReportsData, getFilterOptions, ReportFilters } from '@/app/admin/reports/actions';
 import dayjs from 'dayjs';

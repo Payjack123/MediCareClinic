@@ -1,11 +1,8 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import Link from 'next/link';
-import { 
-  Search, MapPin, Star, CheckCircle2, ChevronDown, Filter, X, 
-  Award, Briefcase, DollarSign, Calendar
-} from 'lucide-react';
+import { Search, MapPin, Star, ChevronDown, Filter, X, Award, Briefcase } from 'lucide-react';
 import { getLocationKey } from '@/lib/location-utils';
 
 interface Doctor {

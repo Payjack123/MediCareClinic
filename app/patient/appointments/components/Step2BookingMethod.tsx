@@ -1,4 +1,3 @@
-import React from 'react';
 import { ArrowLeft, ArrowRight, Stethoscope, MapPin, ChevronDown, Check, HeartPulse, Search, User, Landmark } from 'lucide-react';
 import { getLocationKey } from '@/lib/location-utils';
 

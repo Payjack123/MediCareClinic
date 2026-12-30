@@ -15,12 +15,6 @@ export interface ReportFilterParams {
   doctorId?: number;
 }
 
-// Convert YYYY-MM-DD to DD/MM/YYYY
-function formatToDDMMYYYY(dateStr: string): string {
-  const [year, month, day] = dateStr.split('-');
-  return `${day}/${month}/${year}`;
-}
-
 // Generate all DD/MM/YYYY and YYYY-MM-DD dates in a range
 function getDatesInRange(startStr: string, endStr: string): { ddmm: string[]; iso: string[] } {
   const ddmm: string[] = [];
@@ -143,7 +137,7 @@ export async function getReceptionistReportData(filters: ReportFilterParams = {}
     }
 
     // Execute queries
-    const [appointments, invoices, doctors] = await Promise.all([
+    const [appointments, invoices] = await Promise.all([
       prisma.appointment.findMany({
         where: apptWhere,
         include: {
@@ -171,10 +165,6 @@ export async function getReceptionistReportData(filters: ReportFilterParams = {}
         orderBy: {
           createdAt: 'desc'
         }
-      }),
-      prisma.user.findMany({
-        where: { role: 'DOCTOR' },
-        select: { id: true, fullName: true }
       })
     ]);
 
@@ -182,10 +172,6 @@ export async function getReceptionistReportData(filters: ReportFilterParams = {}
     const totalAppointments = appointments.length;
 
     const checkedInStatuses = ['ĐÃ XÁC NHẬN', 'ĐANG KHÁM', 'HOÀN THÀNH', 'Đã check-in', 'Đã khám', 'ĐÃ ĐẾN'];
-    const waitingStatuses = ['CHỜ XÁC NHẬN', 'Đang chờ', 'Đã đặt', 'ĐÃ XÁC NHẬN'];
-    const examiningStatuses = ['ĐANG KHÁM', 'Đang khám'];
-    const completedStatuses = ['HOÀN THÀNH', 'Đã khám'];
-    const cancelledStatuses = ['ĐÃ HỦY', 'Đã hủy', 'Không đến', 'Vắng mặt', 'QUÁ HẠN', 'Quá hạn'];
 
     let checkedInCount = 0;
     let waitingCount = 0;
@@ -234,10 +220,6 @@ export async function getReceptionistReportData(filters: ReportFilterParams = {}
     let cashCount = 0;
     let transferAmount = 0;
     let transferCount = 0;
-    let cardAmount = 0;
-    let cardCount = 0;
-    let otherAmount = 0;
-    let otherCount = 0;
 
     invoices.forEach((inv) => {
       const isPaid = inv.status === 'Đã thanh toán' || inv.status === 'ĐÃ THANH TOÁN';
@@ -261,8 +243,6 @@ export async function getReceptionistReportData(filters: ReportFilterParams = {}
         pendingRevenue += inv.finalAmount || 0;
       }
     });
-
-    const totalCashierCollected = cashAmount + transferAmount;
 
     // 3. Hourly Traffic Distribution (07:00 to 18:00)
     const timeSlots = [

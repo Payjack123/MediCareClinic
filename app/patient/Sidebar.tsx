@@ -1,7 +1,6 @@
 'use client';
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import {
   LayoutDashboard, CalendarDays, CalendarCheck, FileText, Pill, HeartPulse,
   Settings, LogOut, Activity, Wallet, History, MessageSquare
@@ -9,7 +8,6 @@ import {
 import { performLogout } from '@/lib/auth-client';
 
 export default function PatientSidebar({ activePage }: { activePage: string }) {
-  const router = useRouter();
   const [unreadMessages, setUnreadMessages] = useState(0);
 
   const sidebarRef = useRef<HTMLDivElement>(null);
