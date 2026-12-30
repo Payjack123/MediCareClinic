@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import {
   CalendarDays, Calendar, Hourglass, CheckCircle2, XCircle, X, UserCircle2,
   Search, CalendarRange, Clock, MapPin, User, Stethoscope, Loader2,
-  Info, Trash2, Star, CheckCircle, AlertCircle, ArrowRight, Activity
+  Info, Trash2, Star, CheckCircle, AlertCircle, AlertTriangle, ArrowRight, Activity
 } from 'lucide-react';
 import QRCode from 'react-qr-code';
 import PatientSidebar from '@/app/patient/Sidebar';
@@ -38,11 +38,14 @@ export default function MyAppointmentsPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
-  const tabs = ['Tất cả', 'Sắp tới', 'Đã hủy'];
+  const tabs = ['Tất cả', 'Sắp tới', 'Quá hạn', 'Đã hủy'];
+
+  const overdueAppointments = appointments.filter(a => a.status === 'Quá hạn' || a.isOverdue);
 
   const stats = [
     { label: 'Tất cả lịch hẹn', count: appointments.length, desc: 'Tất cả các lịch hẹn', icon: CalendarDays, color: 'text-blue-500', bg: 'bg-blue-50' },
-    { label: 'Sắp tới', count: appointments.filter(a => a.status === 'Sắp tới').length, desc: 'Đang chờ phòng khám xác nhận', icon: Hourglass, color: 'text-yellow-500', bg: 'bg-yellow-50' },
+    { label: 'Sắp tới', count: appointments.filter(a => a.status === 'Sắp tới').length, desc: 'Đang chờ khám theo lịch', icon: Hourglass, color: 'text-yellow-500', bg: 'bg-yellow-50' },
+    { label: 'Quá hạn', count: overdueAppointments.length, desc: 'Lịch hẹn đã quá thời gian khám', icon: AlertTriangle, color: 'text-orange-600', bg: 'bg-orange-50' },
     { label: 'Đã hủy', count: appointments.filter(a => a.status === 'Đã hủy').length, desc: 'Lịch hẹn đã hủy', icon: XCircle, color: 'text-red-500', bg: 'bg-red-50' },
   ];
 
@@ -54,6 +57,12 @@ export default function MyAppointmentsPage() {
         setAppointments(res.data.appointments);
         if (res.data.appointments.length > 0) {
           setSelectedAppointment(res.data.appointments[0]);
+        }
+        if (
+          (res.data.newlyMarkedOverdueCount ?? 0) > 0 ||
+          res.data.appointments.some((a: any) => a.status === 'Quá hạn' || a.isOverdue)
+        ) {
+          notifyNotificationsUpdated();
         }
       } else {
         router.push('/login');
@@ -166,7 +175,7 @@ export default function MyAppointmentsPage() {
 
 
             {/* STATS CARDS */}
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-8">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
               {stats.map((stat, idx) => (
                 <div key={idx} className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-start gap-4 hover:shadow-md transition-all">
                   <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${stat.bg} ${stat.color}`}>
@@ -203,6 +212,10 @@ export default function MyAppointmentsPage() {
                     <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                       <option value="">Tất cả trạng thái</option>
                       <option value="Sắp tới">Sắp tới</option>
+                      <option value="Đã Check-in">Đã Check-in</option>
+                      <option value="Đang khám">Đang khám</option>
+                      <option value="Đã khám xong">Đã khám xong</option>
+                      <option value="Quá hạn">Quá hạn</option>
                       <option value="Đã hủy">Đã hủy</option>
                     </select>
                   </div>
@@ -400,6 +413,21 @@ export default function MyAppointmentsPage() {
                   >
                     Hủy lịch hẹn
                   </button>
+                </div>
+              )}
+
+              {selectedAppointment.status === 'Quá hạn' && (
+                <div className="mt-4 space-y-2.5">
+                  <div className="bg-orange-50 border border-orange-200 text-orange-800 rounded-xl p-3 text-xs font-medium text-center">
+                    Lịch hẹn này đã quá thời gian khám và không còn hiệu lực check-in.
+                  </div>
+                  <Link
+                    href="/patient/appointments"
+                    onClick={() => setIsModalOpen(false)}
+                    className="w-full bg-[#2563EB] text-white py-3 rounded-xl font-bold hover:bg-blue-700 shadow-lg transition flex items-center justify-center gap-1.5 text-sm"
+                  >
+                    Đặt lại lịch khám mới <ArrowRight size={16} />
+                  </Link>
                 </div>
               )}
             </div>

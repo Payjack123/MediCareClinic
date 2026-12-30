@@ -30,6 +30,9 @@ export default function PatientDashboard() {
       const res = await getPatientDashboardData();
       if (res.success) {
         setData(res.data);
+        if ((res.data?.newlyMarkedOverdueCount ?? 0) > 0) {
+          notifyNotificationsUpdated();
+        }
       } else {
         // Nếu lỗi (chưa đăng nhập), đẩy về trang login
         router.push('/login');
@@ -45,22 +48,22 @@ export default function PatientDashboard() {
 
   const parseDate = (dateString: string) => {
     if (!dateString) return { dayOfWeek: 'Ngày', day: '--', month: '--' };
-    
+
     let dateObj: Date;
     if (dateString.includes('-')) {
-       dateObj = new Date(dateString); // YYYY-MM-DD
+      dateObj = new Date(dateString); // YYYY-MM-DD
     } else if (dateString.includes('/')) {
-       const parts = dateString.split('/'); // DD/MM/YYYY
-       dateObj = new Date(`${parts[2]}-${parts[1]}-${parts[0]}`);
+      const parts = dateString.split('/'); // DD/MM/YYYY
+      dateObj = new Date(`${parts[2]}-${parts[1]}-${parts[0]}`);
     } else {
-       return { dayOfWeek: 'Ngày', day: '--', month: '--' };
+      return { dayOfWeek: 'Ngày', day: '--', month: '--' };
     }
 
     const days = ["CN", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
     const dayOfWeek = days[dateObj.getDay()] || 'Ngày';
     const day = String(dateObj.getDate()).padStart(2, '0');
     const month = String(dateObj.getMonth() + 1).padStart(2, '0');
-    
+
     return { dayOfWeek, day, month };
   };
 
@@ -68,6 +71,8 @@ export default function PatientDashboard() {
     if (status === 'ĐÃ XÁC NHẬN') return 'bg-green-50 text-green-600 border-green-100';
     if (status === 'CHỜ XÁC NHẬN') return 'bg-yellow-50 text-yellow-600 border-yellow-100';
     if (status === 'HOÀN THÀNH') return 'bg-blue-50 text-blue-600 border-blue-100';
+    if (status === 'QUÁ HẠN' || status === 'Quá hạn') return 'bg-orange-50 text-orange-600 border-orange-200';
+    if (status === 'ĐÃ HỦY' || status === 'Đã hủy') return 'bg-red-50 text-red-600 border-red-100';
     return 'bg-gray-50 text-gray-600 border-gray-100';
   };
 
@@ -121,25 +126,25 @@ export default function PatientDashboard() {
 
         {/* SCROLLABLE CONTENT */}
         <div className="flex-1 overflow-y-auto p-4 md:p-8 animate-in fade-in duration-500">
-          
+
           {/* USER INFO HEADER */}
           <div className="bg-gradient-to-r from-blue-600 to-blue-800 rounded-3xl p-8 mb-6 text-white shadow-lg relative overflow-hidden flex items-center justify-center text-center">
-             <div className="absolute top-0 right-0 opacity-10">
-               <HeartPulse size={150} />
-             </div>
-             <div className="relative z-10 flex flex-col items-center">
-                <Link
-                  href="/landing"
-                  prefetch={false}
-                  title="Về trang chủ MediCare"
-                  aria-label="Về trang chủ MediCare"
-                  className="mb-4 rounded-full transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
-                >
-                  <PatientAvatar fullName={data.user.fullName} size="md" />
-                </Link>
-                <h1 className="text-3xl font-bold mb-1">Dashboard Bệnh Nhân</h1>
-                <p className="text-blue-100 text-lg">{data.user.fullName}</p>
-             </div>
+            <div className="absolute top-0 right-0 opacity-10">
+              <HeartPulse size={150} />
+            </div>
+            <div className="relative z-10 flex flex-col items-center">
+              <Link
+                href="/landing"
+                prefetch={false}
+                title="Về trang chủ MediCare"
+                aria-label="Về trang chủ MediCare"
+                className="mb-4 rounded-full transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+              >
+                <PatientAvatar fullName={data.user.fullName} size="md" />
+              </Link>
+              <h1 className="text-3xl font-bold mb-1">Dashboard Bệnh Nhân</h1>
+              <p className="text-blue-100 text-lg">{data.user.fullName}</p>
+            </div>
           </div>
 
           {/* THÔNG BÁO NỔI BẬT TỪ BÁC SĨ KHI ĐÃ CÓ KẾT QUẢ XÉT NGHIỆM & KÊ ĐƠN THUỐC */}
@@ -199,7 +204,7 @@ export default function PatientDashboard() {
 
           {/* ROW 1: 3 Columns */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-            
+
             {/* LỊCH KHÁM SẮP TỚI */}
             <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden flex flex-col h-full hover:shadow-md transition-shadow">
               <div className="p-5 border-b border-gray-50 flex items-center gap-3">
@@ -213,8 +218,8 @@ export default function PatientDashboard() {
                     <div key={apt.id} className="border border-gray-100 rounded-2xl p-4 hover:shadow-md transition group bg-white">
                       <div className="flex justify-between items-start mb-3">
                         <div className="flex items-center gap-2">
-                           <CalendarDays size={16} className="text-blue-500" />
-                           <span className="font-bold text-gray-800">{apt.bookingDate}</span>
+                          <CalendarDays size={16} className="text-blue-500" />
+                          <span className="font-bold text-gray-800">{apt.bookingDate}</span>
                         </div>
                         <span className={`px-2 py-1 rounded text-xs font-bold ${getStatusStyle(apt.status)}`}>{apt.status}</span>
                       </div>
@@ -255,22 +260,22 @@ export default function PatientDashboard() {
                     notif.type === 'PRESCRIPTION'
                       ? 'bg-purple-50 text-purple-600'
                       : notif.type === 'LAB'
-                      ? 'bg-teal-50 text-teal-600'
-                      : notif.type === 'APPOINTMENT'
-                      ? 'bg-blue-50 text-blue-600'
-                      : notif.type === 'PAYMENT'
-                      ? 'bg-emerald-50 text-emerald-600'
-                      : 'bg-amber-50 text-amber-600';
+                        ? 'bg-teal-50 text-teal-600'
+                        : notif.type === 'APPOINTMENT'
+                          ? 'bg-blue-50 text-blue-600'
+                          : notif.type === 'PAYMENT'
+                            ? 'bg-emerald-50 text-emerald-600'
+                            : 'bg-amber-50 text-amber-600';
                   const NotifIcon =
                     notif.type === 'PRESCRIPTION'
                       ? Pill
                       : notif.type === 'LAB'
-                      ? TestTube
-                      : notif.type === 'APPOINTMENT'
-                      ? CalendarDays
-                      : notif.type === 'PAYMENT'
-                      ? Wallet
-                      : Bell;
+                        ? TestTube
+                        : notif.type === 'APPOINTMENT'
+                          ? CalendarDays
+                          : notif.type === 'PAYMENT'
+                            ? Wallet
+                            : Bell;
                   return (
                     <div
                       key={notif.id}
@@ -290,9 +295,8 @@ export default function PatientDashboard() {
                           router.push(notif.link);
                         }
                       }}
-                      className={`flex gap-3 items-start border-b border-gray-50 pb-3 last:border-0 hover:bg-gray-50 p-2 rounded-xl transition-colors cursor-pointer ${
-                        !notif.isRead ? 'bg-blue-50/30' : ''
-                      }`}
+                      className={`flex gap-3 items-start border-b border-gray-50 pb-3 last:border-0 hover:bg-gray-50 p-2 rounded-xl transition-colors cursor-pointer ${!notif.isRead ? 'bg-blue-50/30' : ''
+                        }`}
                     >
                       <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${iconBox}`}>
                         <NotifIcon size={15} />
@@ -342,7 +346,7 @@ export default function PatientDashboard() {
                     <span className="font-bold">{data.user.phone || 'Chưa cập nhật'}</span>
                   </div>
                 </div>
-                
+
                 <div className="grid grid-cols-2 gap-3 mt-2">
                   <div className="border border-gray-100 rounded-xl p-3 text-center bg-white shadow-sm">
                     <p className="text-xs text-gray-500 mb-1">Nhóm máu</p>
@@ -369,7 +373,7 @@ export default function PatientDashboard() {
 
           {/* ROW 2: 3 Columns */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-            
+
             {/* HỒ SƠ BỆNH ÁN GẦN ĐÂY */}
             <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden flex flex-col h-full hover:shadow-md transition-shadow">
               <div className="p-5 border-b border-gray-50 flex items-center gap-3">
@@ -385,11 +389,11 @@ export default function PatientDashboard() {
                     </div>
                     <p className="font-bold text-gray-900 mb-2 line-clamp-2 leading-relaxed">{data.medicalRecord.diagnosis}</p>
                     <div className="flex items-center gap-2 mt-4 pt-4 border-t border-indigo-100/50">
-                        <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600"><Stethoscope size={14}/></div>
-                        <div>
-                            <p className="text-xs text-gray-500">Bác sĩ điều trị</p>
-                            <p className="text-sm font-bold text-gray-800">BS. {data.medicalRecord.doctor?.fullName}</p>
-                        </div>
+                      <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600"><Stethoscope size={14} /></div>
+                      <div>
+                        <p className="text-xs text-gray-500">Bác sĩ điều trị</p>
+                        <p className="text-sm font-bold text-gray-800">BS. {data.medicalRecord.doctor?.fullName}</p>
+                      </div>
                     </div>
                   </div>
                 ) : (
@@ -408,13 +412,13 @@ export default function PatientDashboard() {
               <div className="p-5 flex-1 flex flex-col gap-3">
                 {data.prescription?.items?.length > 0 ? (
                   <div className="space-y-3">
-                    {data.prescription.items.slice(0,3).map((item: any) => (
+                    {data.prescription.items.slice(0, 3).map((item: any) => (
                       <div key={item.id} className="flex items-center gap-3 border-b border-gray-50 pb-3 last:border-0 hover:bg-gray-50 p-2 rounded-lg transition-colors cursor-pointer group">
-                         <div className="w-10 h-10 bg-purple-50 text-purple-500 rounded-lg flex items-center justify-center shrink-0 group-hover:bg-purple-100 group-hover:scale-110 transition-all"><Pill size={16} /></div>
-                         <div className="flex-1 min-w-0">
-                           <p className="font-bold text-gray-900 text-sm truncate">{item.medicationName}</p>
-                           <p className="text-xs text-gray-500 truncate mt-1">{item.dosage} • {item.instructions}</p>
-                         </div>
+                        <div className="w-10 h-10 bg-purple-50 text-purple-500 rounded-lg flex items-center justify-center shrink-0 group-hover:bg-purple-100 group-hover:scale-110 transition-all"><Pill size={16} /></div>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-bold text-gray-900 text-sm truncate">{item.medicationName}</p>
+                          <p className="text-xs text-gray-500 truncate mt-1">{item.dosage} • {item.instructions}</p>
+                        </div>
                       </div>
                     ))}
                     {data.prescription.items.length > 3 && <p className="text-xs text-center text-gray-400 pt-1">+ {data.prescription.items.length - 3} thuốc khác</p>}
@@ -445,19 +449,18 @@ export default function PatientDashboard() {
                           className="flex items-center justify-between border-b border-gray-50 pb-3 last:border-0 hover:bg-gray-50 p-2 rounded-lg transition-colors cursor-pointer"
                         >
                           <div className="flex items-center gap-3 flex-1 min-w-0 pr-2">
-                              <div className="w-8 h-8 rounded-full bg-teal-50 text-teal-500 flex items-center justify-center shrink-0"><TestTube size={14}/></div>
-                              <div className="flex-1 min-w-0">
-                                  <p className="font-bold text-sm text-gray-900 truncate" title={test.testName}>{test.testName}</p>
-                                  <p className="text-xs text-gray-500 mt-0.5">{new Date(test.date).toLocaleDateString('vi-VN')}</p>
-                              </div>
+                            <div className="w-8 h-8 rounded-full bg-teal-50 text-teal-500 flex items-center justify-center shrink-0"><TestTube size={14} /></div>
+                            <div className="flex-1 min-w-0">
+                              <p className="font-bold text-sm text-gray-900 truncate" title={test.testName}>{test.testName}</p>
+                              <p className="text-xs text-gray-500 mt-0.5">{new Date(test.date).toLocaleDateString('vi-VN')}</p>
+                            </div>
                           </div>
-                          <span className={`text-[10px] font-bold px-2 py-1 rounded-full shrink-0 ${
-                            isPending
+                          <span className={`text-[10px] font-bold px-2 py-1 rounded-full shrink-0 ${isPending
                               ? 'bg-yellow-50 text-yellow-600 border border-yellow-100'
                               : isEvaluated
-                              ? 'bg-green-50 text-green-700 border border-green-100'
-                              : 'bg-teal-50 text-teal-600 border border-teal-100'
-                          }`}>
+                                ? 'bg-green-50 text-green-700 border border-green-100'
+                                : 'bg-teal-50 text-teal-600 border border-teal-100'
+                            }`}>
                             {isPending ? 'Chờ KQ' : isEvaluated ? 'Đã đánh giá' : 'Đã có KQ'}
                           </span>
                         </Link>
@@ -481,9 +484,9 @@ export default function PatientDashboard() {
             </div>
             <div className="p-6">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-center">
-                
+
                 <div className="col-span-1 md:col-span-2">
-                  <h4 className="font-bold text-gray-800 mb-4 flex items-center gap-2"><FileText size={16} className="text-gray-400"/> Các hóa đơn gần đây</h4>
+                  <h4 className="font-bold text-gray-800 mb-4 flex items-center gap-2"><FileText size={16} className="text-gray-400" /> Các hóa đơn gần đây</h4>
                   {data.invoices?.length > 0 ? (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       {data.invoices.map((inv: any) => (
@@ -501,27 +504,27 @@ export default function PatientDashboard() {
                     </div>
                   ) : (
                     <div className="bg-gray-50 rounded-xl p-8 text-center">
-                        <p className="text-sm text-gray-500">Chưa có hóa đơn nào</p>
+                      <p className="text-sm text-gray-500">Chưa có hóa đơn nào</p>
                     </div>
                   )}
                 </div>
 
                 <div className="bg-gradient-to-br from-rose-50 to-orange-50 p-6 rounded-3xl border border-rose-100 flex flex-col items-center justify-center text-center h-full relative overflow-hidden">
                   <div className="absolute top-0 right-0 p-4 opacity-10">
-                    <Wallet size={80}/>
+                    <Wallet size={80} />
                   </div>
                   <div className="relative z-10 w-full flex flex-col items-center">
-                      <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm mb-4 text-rose-500">
-                          <Wallet size={24} />
-                      </div>
-                      <p className="text-sm font-bold text-gray-600 mb-1">Tổng nợ chưa thanh toán</p>
-                      <p className="text-3xl font-black text-rose-600 mb-6 drop-shadow-sm">
-                        {data.invoices?.filter((i:any)=>i.status==='Chờ thanh toán').reduce((acc:number, cur:any) => acc + cur.finalAmount, 0).toLocaleString('vi-VN') || '0'} <span className="text-xl">₫</span>
-                      </p>
-                      <Link href="/patient/billing" className="w-full py-3.5 bg-rose-500 text-white rounded-xl font-bold text-sm hover:bg-rose-600 hover:shadow-lg hover:shadow-rose-500/30 transition-all active:scale-95 flex items-center justify-center gap-2">
-                        Thanh toán ngay <ArrowRight size={16}/>
-                      </Link>
-                      <p className="text-[10px] font-medium text-rose-600/70 mt-4">* Có hỗ trợ thanh toán qua BHYT</p>
+                    <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm mb-4 text-rose-500">
+                      <Wallet size={24} />
+                    </div>
+                    <p className="text-sm font-bold text-gray-600 mb-1">Tổng nợ chưa thanh toán</p>
+                    <p className="text-3xl font-black text-rose-600 mb-6 drop-shadow-sm">
+                      {data.invoices?.filter((i: any) => i.status === 'Chờ thanh toán').reduce((acc: number, cur: any) => acc + cur.finalAmount, 0).toLocaleString('vi-VN') || '0'} <span className="text-xl">₫</span>
+                    </p>
+                    <Link href="/patient/billing" className="w-full py-3.5 bg-rose-500 text-white rounded-xl font-bold text-sm hover:bg-rose-600 hover:shadow-lg hover:shadow-rose-500/30 transition-all active:scale-95 flex items-center justify-center gap-2">
+                      Thanh toán ngay <ArrowRight size={16} />
+                    </Link>
+                    <p className="text-[10px] font-medium text-rose-600/70 mt-4">* Có hỗ trợ thanh toán qua BHYT</p>
                   </div>
                 </div>
               </div>

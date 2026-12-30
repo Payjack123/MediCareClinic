@@ -3,13 +3,15 @@ import React, { useState, useEffect, use } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { 
-  Bell, User, Clock, ArrowLeft, Save, Loader2, Users, Mail, Phone, Hash, CreditCard, MapPin, 
+  User, Clock, ArrowLeft, Save, Loader2, Users, Mail, Phone, Hash, CreditCard, MapPin, 
   CalendarDays, Stethoscope, Shield, Receipt, Edit
 } from 'lucide-react';
 import dayjs from 'dayjs';
 import toast from 'react-hot-toast';
 
 import Sidebar from '@/app/admin/Sidebar';
+import AdminAccount from '@/components/AdminAccount';
+import PatientAvatar from '@/components/PatientAvatar';
 import { getPatientById, updatePatient, updatePatientStatus } from '@/app/admin/patients/actions';
 
 export default function PatientDetailsPage({ params }: { params: Promise<{ patientId: string }> }) {
@@ -120,7 +122,7 @@ export default function PatientDetailsPage({ params }: { params: Promise<{ patie
       <Sidebar />
       <main className="flex-1 flex flex-col h-screen overflow-hidden">
         {/* TOP HEADER */}
-        <header className="h-20 bg-white border-b border-slate-200 flex items-center justify-between px-8 shrink-0 z-10 shadow-sm">
+        <header className="h-20 bg-white border-b border-slate-200 flex items-center justify-between px-8 shrink-0 z-30 shadow-sm">
           <div className="flex items-center gap-6">
             <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
               <Users className="text-blue-600"/> Chi tiết Bệnh nhân
@@ -130,6 +132,7 @@ export default function PatientDetailsPage({ params }: { params: Promise<{ patie
             <div className="text-sm font-medium text-slate-500 bg-slate-100 px-4 py-2 rounded-full border border-slate-200 flex items-center gap-2">
               <Clock size={16}/> {currentDateTime}
             </div>
+            <AdminAccount />
           </div>
         </header>
 
@@ -165,9 +168,7 @@ export default function PatientDetailsPage({ params }: { params: Promise<{ patie
 
               {/* PATIENT HEADER CARD */}
               <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex items-center gap-6">
-                <div className="w-20 h-20 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold text-3xl border-4 border-white shadow-md shrink-0">
-                  {formData.fullName?.charAt(0) || 'BN'}
-                </div>
+                <PatientAvatar fullName={formData.fullName} size="md" />
                 <div>
                   <h2 className="text-2xl font-black text-slate-900 mb-1">{formData.fullName} - {formData.patientCode}</h2>
                   <div className="flex items-center gap-4 text-sm font-medium text-slate-600">

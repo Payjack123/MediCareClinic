@@ -4,6 +4,7 @@
 import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
 import dayjs from 'dayjs';
+import { syncOverdueAppointmentsAndNotify } from '@/lib/appointment-overdue';
 
 export async function getAdminDashboardData() {
   try {
@@ -15,6 +16,8 @@ export async function getAdminDashboardData() {
     if (!userIdStr || userRole !== 'admin') {
       return { success: false, message: 'Không có quyền truy cập' };
     }
+
+    await syncOverdueAppointmentsAndNotify();
 
     // 2. Lấy các chỉ số KPI tổng quan
     const [
@@ -96,7 +99,7 @@ export async function getAdminDashboardData() {
         { bookingTime: 'asc' }
       ],
       where: {
-        status: { notIn: ['HOÀN THÀNH', 'ĐÃ HỦY'] }
+        status: { notIn: ['HOÀN THÀNH', 'ĐÃ HỦY', 'QUÁ HẠN', 'BỎ LƯỢT'] }
       },
       include: {
         patient: true,

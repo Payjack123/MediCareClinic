@@ -2,6 +2,8 @@
 
 import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
+import { isOverdueAppointmentStatus, OVERDUE_APPOINTMENT_UI_LABEL } from '@/lib/appointment-due';
+import { syncOverdueAppointmentsAndNotify } from '@/lib/appointment-overdue';
 
 export async function getAllDoctorAppointments() {
   try {
@@ -16,6 +18,8 @@ export async function getAllDoctorAppointments() {
     });
 
     if (!doctor) return { success: false, message: 'Không tìm thấy bác sĩ' };
+
+    await syncOverdueAppointmentsAndNotify({ doctorId });
 
     const appointments = await prisma.appointment.findMany({
       where: {
@@ -43,12 +47,14 @@ export async function getAllDoctorAppointments() {
         uiStatus = 'Đã khám';
       } else if (apt.status === 'ĐÃ HỦY' || apt.status === 'BỎ LƯỢT') {
         uiStatus = 'Đã hủy';
+      } else if (isOverdueAppointmentStatus(apt.status)) {
+        uiStatus = OVERDUE_APPOINTMENT_UI_LABEL;
       } else if (apt.status === 'CHỜ XÁC NHẬN') {
         uiStatus = 'Đã đặt';
       }
 
       if (uiStatus === 'Đã khám') completed++;
-      else if (uiStatus === 'Đã hủy' || uiStatus === 'Không đến') canceled++;
+      else if (uiStatus === 'Đã hủy' || uiStatus === 'Không đến' || uiStatus === OVERDUE_APPOINTMENT_UI_LABEL) canceled++;
       else upcoming++; // Any other status is Upcoming (Sắp tới/Chờ xác nhận)
 
       let parsedNote = apt.reason || '';

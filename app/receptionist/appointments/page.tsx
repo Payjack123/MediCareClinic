@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Search, Calendar, Filter, CheckCircle, XCircle, 
-  Clock, MoreVertical, Loader2, Phone, User, CheckSquare
+  Clock, MoreVertical, Loader2, Phone, User, CheckSquare, AlertTriangle
 } from 'lucide-react';
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
@@ -70,6 +70,9 @@ export default function AppointmentsPage() {
       case 'ĐÃ HỦY':
       case 'BỎ LƯỢT':
         return <span className="px-2.5 py-1 bg-red-50 text-red-600 border border-red-200 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-1.5"><XCircle size={12}/> Đã hủy</span>;
+      case 'QUÁ HẠN':
+      case 'Quá hạn':
+        return <span className="px-2.5 py-1 bg-orange-50 text-orange-700 border border-orange-200 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-1.5"><AlertTriangle size={12}/> Quá hạn</span>;
       default:
         return <span className="px-2.5 py-1 bg-gray-100 text-gray-600 rounded-lg text-xs font-bold">{status}</span>;
     }
@@ -138,6 +141,7 @@ export default function AppointmentsPage() {
                 <option value="ALL">Tất cả trạng thái</option>
                 <option value="CHỜ XÁC NHẬN">Chờ xác nhận</option>
                 <option value="ĐÃ XÁC NHẬN">Đã Check-in</option>
+                <option value="QUÁ HẠN">Quá hạn</option>
                 <option value="ĐÃ HỦY">Đã hủy</option>
               </select>
             </div>

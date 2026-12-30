@@ -9,6 +9,7 @@ import dayjs from 'dayjs';
 import toast from 'react-hot-toast';
 
 import Sidebar from '@/app/admin/Sidebar';
+import AdminAccount from '@/components/AdminAccount';
 import { getAppointmentById, updateAppointmentStatus } from '@/app/admin/appointments/actions';
 
 export default function AppointmentDetailsPage({ params }: { params: Promise<{ appointmentId: string }> }) {
@@ -61,7 +62,10 @@ export default function AppointmentDetailsPage({ params }: { params: Promise<{ a
       case 'Đã check-in': return 'bg-amber-100 text-amber-700 border-amber-200';
       case 'Đang khám': return 'bg-purple-100 text-purple-700 border-purple-200';
       case 'Đã khám': return 'bg-emerald-100 text-emerald-700 border-emerald-200';
-      case 'Đã hủy': return 'bg-red-100 text-red-700 border-red-200';
+      case 'Đã hủy':
+      case 'ĐÃ HỦY': return 'bg-red-100 text-red-700 border-red-200';
+      case 'QUÁ HẠN':
+      case 'Quá hạn': return 'bg-orange-100 text-orange-700 border-orange-200';
       case 'Không đến': return 'bg-slate-100 text-slate-700 border-slate-200';
       default: return 'bg-slate-100 text-slate-700 border-slate-200';
     }
@@ -73,7 +77,7 @@ export default function AppointmentDetailsPage({ params }: { params: Promise<{ a
       <main className="flex-1 flex flex-col h-screen overflow-hidden">
         
         {/* TOP HEADER */}
-        <header className="h-20 bg-white border-b border-slate-200 flex items-center justify-between px-8 shrink-0 z-10 shadow-sm">
+        <header className="h-20 bg-white border-b border-slate-200 flex items-center justify-between px-8 shrink-0 z-30 shadow-sm">
           <div className="flex items-center gap-6">
             <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
               <CalendarDays className="text-blue-600"/> Chi tiết Lịch hẹn
@@ -83,6 +87,7 @@ export default function AppointmentDetailsPage({ params }: { params: Promise<{ a
             <div className="text-sm font-medium text-slate-500 bg-slate-100 px-4 py-2 rounded-full border border-slate-200 flex items-center gap-2">
               <Clock size={16}/> {currentDateTime}
             </div>
+            <AdminAccount />
           </div>
         </header>
 
@@ -208,7 +213,7 @@ export default function AppointmentDetailsPage({ params }: { params: Promise<{ a
                       </button>
                     )}
 
-                    {!['Đã khám', 'Đã hủy', 'Không đến'].includes(appointment.status) && (
+                    {!['Đã khám', 'HOÀN THÀNH', 'Đã hủy', 'ĐÃ HỦY', 'Không đến', 'QUÁ HẠN', 'Quá hạn'].includes(appointment.status) && (
                       <button 
                         onClick={() => handleStatusChange('Đã hủy')}
                         className="px-6 py-2.5 bg-white border border-red-200 text-red-600 rounded-xl font-bold hover:bg-red-50 transition"

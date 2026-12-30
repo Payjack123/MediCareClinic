@@ -4,9 +4,10 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ChevronLeft, CalendarDays, Loader2, Wallet, Users, Info, Building2, FileText, User,
-  CheckCircle2, Receipt, Copy, Check
+  CheckCircle2, Receipt, Copy, Check, AlertTriangle
 } from 'lucide-react';
 import { getPatientBillingData } from '@/app/patient/payments/invoices/actions';
+import { notifyNotificationsUpdated } from '@/lib/notifications-client';
 
 function InvoiceDetailContent() {
   const router = useRouter();
@@ -32,6 +33,9 @@ function InvoiceDetailContent() {
       const res = await getPatientBillingData();
       if (res.success && res.data) {
         setData(res.data);
+        if (res.data.kpis?.overdueCount > 0) {
+          notifyNotificationsUpdated();
+        }
       } else {
         router.push('/login');
       }
@@ -63,6 +67,8 @@ function InvoiceDetailContent() {
     );
   }
 
+  const isOverdue = Boolean(activeInvoice.isOverdue || activeInvoice.status === 'Quá hạn');
+
   return (
     <div className="w-full max-w-4xl mx-auto space-y-6">
       
@@ -74,12 +80,29 @@ function InvoiceDetailContent() {
         </Link>
       </div>
 
+      {isOverdue && (
+        <div className="bg-red-50 border border-red-200 rounded-2xl p-4 md:p-5 flex items-start gap-3 text-red-800 shadow-sm animate-in fade-in duration-300">
+          <div className="p-2 bg-red-100 text-red-600 rounded-xl shrink-0">
+            <AlertTriangle size={20} />
+          </div>
+          <div className="space-y-1">
+            <p className="font-bold text-sm md:text-base text-red-700">
+              Thông báo: Hóa đơn đã quá hạn thanh toán!
+            </p>
+            <p className="text-xs md:text-sm text-red-700/90 leading-relaxed">
+              Hóa đơn <strong>{activeInvoice.id}</strong> đã vượt quá thời hạn thanh toán tối đa 3 ngày kể từ ngày tạo ({activeInvoice.date} — hạn cuối: <strong>{activeInvoice.dueDateTime || activeInvoice.dueDate}</strong>). Vui lòng thanh toán ngay để hoàn tất công nợ viện phí.
+            </p>
+          </div>
+        </div>
+      )}
+
       <div className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-gray-100 animate-in fade-in slide-in-from-bottom-4 duration-500">
         
         <div className="flex items-center justify-between mb-8 pb-6 border-b border-gray-100">
           <h2 className="font-bold text-xl text-gray-900">Thông tin chi tiết</h2>
-          <span className={`px-3 py-1.5 rounded-lg text-sm font-bold ${activeInvoice.status === 'Chờ thanh toán' || activeInvoice.status === 'Chưa thanh toán' ? 'bg-orange-100 text-orange-700' : activeInvoice.status === 'Quá hạn' ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`}>
-            {activeInvoice.status}
+          <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-bold ${isOverdue ? 'bg-red-100 text-red-700 border border-red-200' : activeInvoice.status === 'Hủy' || activeInvoice.status === 'Đã hủy' ? 'bg-gray-100 text-gray-600 border border-gray-200' : activeInvoice.status === 'Chờ thanh toán' || activeInvoice.status === 'Chưa thanh toán' ? 'bg-orange-100 text-orange-700' : 'bg-green-100 text-green-700'}`}>
+            {isOverdue && <AlertTriangle size={15} />}
+            {isOverdue ? 'Đã quá hạn' : activeInvoice.status}
           </span>
         </div>
 
@@ -95,7 +118,14 @@ function InvoiceDetailContent() {
           </div>
           <div>
             <p className="text-sm text-gray-500 flex items-center gap-1.5 mb-1"><CalendarDays size={16}/> Hạn thanh toán</p>
-            <p className="font-bold text-red-500 text-lg">{activeInvoice.dueDate}</p>
+            <p className={`font-bold text-lg ${activeInvoice.status === 'Đã thanh toán' ? 'text-gray-800' : 'text-red-500'}`}>
+              {activeInvoice.dueDate}
+            </p>
+            {isOverdue && (
+              <p className="text-xs mt-0.5 font-semibold text-red-600">
+                Đã quá hạn ({activeInvoice.overdueDays || 1} ngày)
+              </p>
+            )}
           </div>
           <div>
             <p className="text-sm text-gray-500 flex items-center gap-1.5 mb-1"><Building2 size={16}/> Cơ sở khám</p>
@@ -186,7 +216,14 @@ function InvoiceDetailContent() {
           </div>
         </div>
 
-        {activeInvoice.status === 'Đã thanh toán' ? (
+        {activeInvoice.status === 'Hủy' || activeInvoice.status === 'Đã hủy' ? (
+          <div className="mt-8 pt-6 border-t border-gray-100">
+            <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 text-sm text-gray-600 flex items-center gap-2">
+              <Info size={18} className="shrink-0 text-gray-500" />
+              Hóa đơn này đã được hủy do lịch khám bị hủy trước khi hoàn tất khám. Bạn không cần thanh toán hóa đơn này.
+            </div>
+          </div>
+        ) : activeInvoice.status === 'Đã thanh toán' ? (
           <div className="mt-8 pt-6 border-t border-gray-100">
             <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-5 space-y-4">
               <div className="flex items-center gap-2 text-emerald-700 font-bold text-sm">
@@ -239,16 +276,23 @@ function InvoiceDetailContent() {
           </div>
         ) : (
           <div className="mt-8 pt-6 border-t border-gray-100 flex flex-col md:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-2 text-sm text-orange-600 bg-orange-50 px-4 py-2 rounded-lg border border-orange-100 w-full md:w-auto">
-              <Info size={18} />
-              Vui lòng thanh toán trước hạn để không bị hủy lịch
-            </div>
+            {isOverdue ? (
+              <div className="flex items-center gap-2 text-sm text-red-700 bg-red-50 px-4 py-2.5 rounded-lg border border-red-200 font-semibold w-full md:w-auto">
+                <AlertTriangle size={18} className="shrink-0" />
+                Hóa đơn đã quá hạn thanh toán (hạn cuối: {activeInvoice.dueDateTime || activeInvoice.dueDate}). Vui lòng thanh toán ngay.
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 text-sm text-orange-600 bg-orange-50 px-4 py-2 rounded-lg border border-orange-100 w-full md:w-auto">
+                <Info size={18} className="shrink-0" />
+                Vui lòng thanh toán trước hạn ({activeInvoice.dueDate})
+              </div>
+            )}
             
             <button 
               onClick={() => router.push(`/patient/payments/invoices/checkout?id=${activeInvoice.id}`)}
-              className="w-full md:w-auto bg-[#2563EB] hover:bg-blue-700 text-white px-8 py-3.5 rounded-xl font-bold shadow-lg shadow-blue-200 transition-all"
+              className={`w-full md:w-auto text-white px-8 py-3.5 rounded-xl font-bold shadow-lg transition-all ${isOverdue ? 'bg-red-600 hover:bg-red-700 shadow-red-200' : 'bg-[#2563EB] hover:bg-blue-700 shadow-blue-200'}`}
             >
-              Tiếp tục thanh toán
+              {isOverdue ? 'Thanh toán ngay' : 'Tiếp tục thanh toán'}
             </button>
           </div>
         )}

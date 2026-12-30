@@ -3,9 +3,23 @@
 import prisma from '@/lib/prisma';
 import { createNotification } from '@/app/actions/notifications';
 import { syncPatientInvoices } from '@/lib/billing';
+import { vietnamDateTime } from '@/lib/booking-utils';
+import { getInsuranceBenefit } from '@/lib/insurance-benefits';
+import {
+  getPatientBhytVerificationsMap,
+  resolveBhytVerificationStatus,
+} from '@/lib/insurance-verification';
+import { evaluateAppointmentOverdue, isOverdueAppointmentStatus } from '@/lib/appointment-due';
+import { syncOverdueAppointmentsAndNotify } from '@/lib/appointment-overdue';
 
 export async function searchAppointment(query: string, searchType?: string, appointmentId?: number) {
   try {
+    await syncOverdueAppointmentsAndNotify(
+      appointmentId && Number.isSafeInteger(appointmentId) && appointmentId > 0
+        ? { appointmentId }
+        : undefined
+    );
+
     const todayDate = new Date();
     const todayStr = `${String(todayDate.getDate()).padStart(2, '0')}/${String(todayDate.getMonth() + 1).padStart(2, '0')}/${todayDate.getFullYear()}`;
 
@@ -61,6 +75,11 @@ export async function searchAppointment(query: string, searchType?: string, appo
       return parseDate(b.bookingDate) - parseDate(a.bookingDate);
     });
 
+    const verifyMap = await getPatientBhytVerificationsMap(
+      appointments.map((a) => a.patientId)
+    );
+    const policyDate = vietnamDateTime().date;
+
     // Format the response for the frontend (Map to array)
     const result = await Promise.all(appointments.map(async appointment => {
       let displayPatientName = appointment.patient.fullName;
@@ -113,8 +132,17 @@ export async function searchAppointment(query: string, searchType?: string, appo
         }
       }
 
+      const verifyRecord = isForRelative ? null : verifyMap.get(appointment.patientId) || null;
+      const bhytVerificationStatus = isForRelative
+        ? 'NONE'
+        : resolveBhytVerificationStatus(appointment.patient.patientProfile, verifyRecord);
+      const bhytBenefit = isForRelative
+        ? null
+        : getInsuranceBenefit(appointment.patient.patientProfile?.insuranceGroup, policyDate);
+
       return {
         id: appointment.id,
+        patientId: appointment.patientId,
         patientName: displayPatientName,
         patientCode: finalPatientCode,
         dob: finalDob,
@@ -122,6 +150,11 @@ export async function searchAppointment(query: string, searchType?: string, appo
         phone: displayPhone,
         cccd: displayCccd,
         bhyt: finalBhyt,
+        bhytRegistrationPlace: isForRelative ? '' : (appointment.patient.patientProfile?.insurance || ''),
+        bhytGroupCode: isForRelative ? '' : (appointment.patient.patientProfile?.insuranceGroup || ''),
+        bhytGroupLabel: bhytBenefit?.label || (finalBhyt !== 'Chưa cập nhật' ? 'Mức hưởng tiêu chuẩn (80%)' : ''),
+        bhytCoveragePercent: finalBhyt !== 'Chưa cập nhật' ? (bhytBenefit?.coveragePercent ?? 80) : 0,
+        bhytVerificationStatus,
         appointmentCode: appointment.appointmentCode || `LH${appointment.bookingDate.replace(/\//g, '').substring(0, 6)}-${String(appointment.id).padStart(5, '0')}`,
         bookingDate: appointment.bookingDate,
         bookingTime: appointment.bookingTime,
@@ -150,6 +183,14 @@ export async function confirmCheckIn(appointmentId: number) {
       include: { patient: { select: { fullName: true } } },
     });
     if (!app) return { success: false, error: "Lịch hẹn không tồn tại." };
+    if (isOverdueAppointmentStatus(app.status)) {
+      return { success: false, error: "Lịch hẹn này đã quá hạn khám, không thể check-in." };
+    }
+    const overdueEval = evaluateAppointmentOverdue(app.bookingDate, app.bookingTime, app.status);
+    if (overdueEval.isOverdue) {
+      await syncOverdueAppointmentsAndNotify({ appointmentId: app.id });
+      return { success: false, error: "Lịch hẹn này đã quá giờ khám và vừa được chuyển sang trạng thái Quá hạn." };
+    }
     if (app.status !== 'CHỜ XÁC NHẬN') return { success: false, error: "Lịch hẹn đã được xử lý." };
 
     await prisma.appointment.update({
@@ -157,16 +198,11 @@ export async function confirmCheckIn(appointmentId: number) {
       data: { status: 'ĐÃ XÁC NHẬN' }
     });
 
-    // Sau khi lễ tân xác nhận bệnh nhân đã đến, bắt đầu phát sinh phí khám (150k) vào hóa đơn
-    const syncedInvoice = await syncPatientInvoices(app.patientId);
-
-    const feeNote = syncedInvoice
-      ? ` Phí khám đã được ghi nhận vào hóa đơn ${syncedInvoice.invoiceCode}.`
-      : '';
+    // KHÔNG tạo hóa đơn 150k ngay lúc check-in — hóa đơn sẽ được tổng hợp đầy đủ 1 lần khi bác sĩ hoàn tất khám
     await createNotification(
       app.patientId,
       'Check-in lịch khám thành công',
-      `Lịch hẹn ${app.appointmentCode || `#${app.id}`} ngày ${app.bookingDate} lúc ${app.bookingTime} đã được lễ tân xác nhận check-in.${feeNote}`,
+      `Lịch hẹn ${app.appointmentCode || `#${app.id}`} ngày ${app.bookingDate} lúc ${app.bookingTime} đã được lễ tân xác nhận check-in. Hóa đơn viện phí sẽ được tổng hợp đầy đủ sau khi bác sĩ hoàn tất khám.`,
       'SUCCESS',
       '/patient/my-appointments'
     );

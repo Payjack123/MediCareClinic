@@ -24,6 +24,9 @@ function loadModule(relativePath, dependencies = {}) {
 
 const dates = loadModule('lib/booking-utils.ts');
 const benefits = loadModule('lib/insurance-benefits.ts');
+const insuranceVerification = loadModule('lib/insurance-verification.ts', {
+  '@/lib/prisma': { __esModule: true, default: {} },
+});
 const patientAvatar = loadModule('components/PatientAvatar.tsx');
 const patientAccount = loadModule('components/PatientAccount.tsx', { './PatientAvatar': patientAvatar });
 
@@ -40,6 +43,8 @@ function setup({ userId = '1', role = 'PATIENT', status = 'Hoạt động', prof
     'next/cache': { revalidatePath: route => state.invalidated.push(route) },
     '@/lib/booking-utils': dates,
     '@/lib/insurance-benefits': benefits,
+    '@/lib/insurance-verification': insuranceVerification,
+    '@/app/actions/notifications': { createNotification: async () => ({ success: true }) },
     '@/lib/prisma': {
       user: { findUnique: async query => {
         state.reads.push(query);
@@ -180,6 +185,8 @@ test('the page renders the real patient, an empty insurance state and retry cont
     'next/navigation': { useRouter: () => ({ replace() {} }) },
     '@/app/patient/Sidebar': () => null,
     '@/components/PatientAccount': patientAccount,
+    '@/components/NotificationBell': () => null,
+    '@/lib/notifications-client': { notifyNotificationsUpdated: () => {} },
     '@/lib/booking-utils': dates,
     '@/lib/insurance-benefits': benefits,
     './actions': actions,
@@ -218,6 +225,8 @@ test('CSV export uses the selected patient history and escapes spreadsheet formu
     'next/navigation': { useRouter: () => ({ replace() {} }) },
     '@/app/patient/Sidebar': () => null,
     '@/components/PatientAccount': patientAccount,
+    '@/components/NotificationBell': () => null,
+    '@/lib/notifications-client': { notifyNotificationsUpdated: () => {} },
     '@/lib/booking-utils': dates,
     '@/lib/insurance-benefits': benefits,
     './actions': actions,
@@ -310,6 +319,8 @@ test('the card editor derives a read-only percentage from the selected group', a
     'next/navigation': { useRouter: () => ({ replace() {} }) },
     '@/app/patient/Sidebar': () => null,
     '@/components/PatientAccount': patientAccount,
+    '@/components/NotificationBell': () => null,
+    '@/lib/notifications-client': { notifyNotificationsUpdated: () => {} },
     '@/lib/booking-utils': dates,
     '@/lib/insurance-benefits': benefits,
     './actions': actions,

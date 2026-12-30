@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Search, Filter, Receipt, FileText, Printer, ArrowRight, Eye, 
-  CheckCircle2, Clock, XCircle, AlertCircle, Calendar, ShieldPlus
+  CheckCircle2, Clock, XCircle, AlertCircle, AlertTriangle, Calendar, ShieldPlus
 } from 'lucide-react';
 import { getInvoices } from './actions';
 import { useRouter } from 'next/navigation';
@@ -52,6 +52,13 @@ export default function InvoicesPage() {
       return (
         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700 border border-green-200">
           <CheckCircle2 className="w-3 h-3" /> Đã TT
+        </span>
+      );
+    }
+    if (status === 'Quá hạn') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-700 border border-red-200">
+          <AlertTriangle className="w-3 h-3" /> Đã quá hạn
         </span>
       );
     }
@@ -112,6 +119,7 @@ export default function InvoicesPage() {
           >
             <option value="ALL">Tất cả trạng thái</option>
             <option value="Chờ thanh toán">Chưa thanh toán</option>
+            <option value="Quá hạn">Đã quá hạn</option>
             <option value="Đã thanh toán">Đã thanh toán</option>
             <option value="Hủy">Đã hủy</option>
           </select>
@@ -169,7 +177,12 @@ export default function InvoicesPage() {
                       </div>
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-600">
-                      {new Date(inv.createdAt).toLocaleDateString('vi-VN')}
+                      <div>{inv.issuedDate || new Date(inv.createdAt).toLocaleDateString('vi-VN')}</div>
+                      {inv.dueDate && (
+                        <div className={`text-xs mt-0.5 font-medium ${inv.isOverdue ? 'text-red-600' : 'text-gray-400'}`}>
+                          Hạn TT: {inv.dueDate}
+                        </div>
+                      )}
                     </td>
                     <td className="px-6 py-4 text-right">
                       <span className="font-medium text-gray-900">{inv.finalAmount.toLocaleString('vi-VN')}đ</span>
@@ -192,7 +205,7 @@ export default function InvoicesPage() {
                         >
                           <Printer className="w-4 h-4" />
                         </button>
-                        {inv.status !== 'Đã thanh toán' && (
+                        {inv.status !== 'Đã thanh toán' && inv.status !== 'Hủy' && inv.status !== 'Đã hủy' && (
                           <button 
                             onClick={() => router.push(`/receptionist/fee/${encodeURIComponent(inv.invoiceCode)}`)}
                             className="p-1.5 text-green-600 hover:bg-green-100 rounded-lg transition-colors"
@@ -251,13 +264,34 @@ export default function InvoicesPage() {
                   <p className="font-medium text-gray-900">{selectedInvoice.patientCode}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-gray-500 mb-1 uppercase tracking-wider font-semibold">Ngày khám</p>
+                  <p className="text-xs text-gray-500 mb-1 uppercase tracking-wider font-semibold">Ngày tạo</p>
                   <div className="flex items-center gap-1.5 text-gray-900 font-medium">
                     <Calendar className="w-4 h-4 text-gray-400" />
-                    {new Date(selectedInvoice.createdAt).toLocaleDateString('vi-VN')}
+                    {selectedInvoice.issuedDate || new Date(selectedInvoice.createdAt).toLocaleDateString('vi-VN')}
                   </div>
                 </div>
+                {selectedInvoice.dueDate && (
+                  <div>
+                    <p className="text-xs text-gray-500 mb-1 uppercase tracking-wider font-semibold">Hạn thanh toán</p>
+                    <div className={`flex items-center gap-1.5 font-semibold ${selectedInvoice.isOverdue ? 'text-red-600' : 'text-orange-600'}`}>
+                      <Clock className="w-4 h-4" />
+                      {selectedInvoice.dueDate}
+                    </div>
+                  </div>
+                )}
               </div>
+
+              {selectedInvoice.isOverdue && (
+                <div className="bg-red-50 border border-red-200 rounded-xl p-4 flex items-start gap-2.5 text-red-700 text-sm">
+                  <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold">Hóa đơn đã quá hạn thanh toán!</p>
+                    <p className="text-xs text-red-700/90 mt-0.5">
+                      Đã quá hạn tối đa 3 ngày kể từ ngày tạo (hạn cuối: {selectedInvoice.dueDateTime || selectedInvoice.dueDate}).
+                    </p>
+                  </div>
+                </div>
+              )}
 
               {/* Services Table */}
               <div>
@@ -327,7 +361,7 @@ export default function InvoicesPage() {
                 <button className="flex items-center gap-2 px-4 py-2 text-gray-700 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 font-medium transition-colors">
                   <Printer className="w-4 h-4" /> In hóa đơn
                 </button>
-                {selectedInvoice.status !== 'Đã thanh toán' && (
+                {selectedInvoice.status !== 'Đã thanh toán' && selectedInvoice.status !== 'Hủy' && selectedInvoice.status !== 'Đã hủy' && (
                   <button 
                     onClick={() => router.push(`/receptionist/fee/${encodeURIComponent(selectedInvoice.invoiceCode)}`)}
                     className="flex items-center gap-2 px-5 py-2 text-white bg-blue-600 rounded-lg hover:bg-blue-700 font-medium transition-colors shadow-sm"

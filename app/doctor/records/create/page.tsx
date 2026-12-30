@@ -5,11 +5,16 @@ import Link from 'next/link';
 import { getInitialCreateData, createDoctorMedicalRecord } from '@/app/doctor/records/create/actions';
 import {
    ArrowLeft, Search, Bell, ChevronRight, X, Save,
-   User, Activity, Stethoscope, FileText, CalendarClock
+   User, Activity, Stethoscope, FileText, CalendarClock, AlertTriangle
 } from 'lucide-react';
 import DoctorSidebar from '@/app/doctor/Sidebar';
 import DoctorAccount from '@/components/DoctorAccount';
 import PatientAvatar from '@/components/PatientAvatar';
+import {
+   BLOOD_TYPE_OPTIONS,
+   getRhFactorShortLabel,
+   normalizeBloodTypeInput,
+} from '@/lib/blood-type';
 
 function DoctorMedicalRecordCreateContent() {
    const router = useRouter();
@@ -32,6 +37,7 @@ function DoctorMedicalRecordCreateContent() {
    const [spO2, setSpO2] = useState('');
    const [weight, setWeight] = useState('');
    const [height, setHeight] = useState('');
+   const [bloodType, setBloodType] = useState('');
    const [clinicalExam, setClinicalExam] = useState('');
    const [diagnosis, setDiagnosis] = useState('');
    const [secondaryDiagnosis, setSecondaryDiagnosis] = useState('');
@@ -47,9 +53,10 @@ function DoctorMedicalRecordCreateContent() {
             setIsLoading(false);
             return;
          }
-         const res = await getInitialCreateData(patientId);
+         const res = await getInitialCreateData(patientId, appointmentId);
          if (res.success && res.data) {
             setInitData(res.data);
+            setBloodType(normalizeBloodTypeInput(res.data.patient?.bloodType));
             if (res.data.appointment?.reason && res.data.appointment.reason !== 'Khám tổng quát') setReason(res.data.appointment.reason);
 
             if (res.data.latestExamination) {
@@ -67,9 +74,15 @@ function DoctorMedicalRecordCreateContent() {
          setIsLoading(false);
       };
       fetchInit();
-   }, [patientId]);
+   }, [patientId, appointmentId]);
 
-   const handleSave = async () => {
+   const canCreateRecord = initData?.canCreateRecord !== false;
+
+   const handleSave = async (completeExam = true) => {
+      if (!canCreateRecord) {
+         alert(initData?.blockReason || 'Bệnh nhân không có lượt khám hợp lệ với bạn để tạo hồ sơ bệnh án.');
+         return;
+      }
       setIsSubmitting(true);
       const data = {
          patientId,
@@ -85,7 +98,8 @@ function DoctorMedicalRecordCreateContent() {
          followUpDate,
          followUpTime,
          followUpReason,
-         vitals: { bloodPressure, heartRate, respiratoryRate, temperature, spO2, weight, height }
+         completeExam,
+         vitals: { bloodPressure, heartRate, respiratoryRate, temperature, spO2, weight, height, bloodType }
       };
       const res = await createDoctorMedicalRecord(data);
       setIsSubmitting(false);
@@ -138,6 +152,16 @@ function DoctorMedicalRecordCreateContent() {
             <div className="flex-1 overflow-y-auto px-8 py-8 pb-28 custom-scrollbar">
                <div className="max-w-4xl mx-auto space-y-6">
 
+                  {!canCreateRecord && (
+                     <div className="bg-red-50 border border-red-200 text-red-700 rounded-2xl p-4 flex items-start gap-3">
+                        <AlertTriangle size={20} className="shrink-0 mt-0.5 text-red-600" />
+                        <div>
+                           <p className="font-bold text-sm">Không thể tạo hồ sơ bệnh án cho bệnh nhân này lúc này</p>
+                           <p className="text-sm mt-1">{initData?.blockReason || 'Bệnh nhân hiện không có lượt khám hợp lệ (đã check-in / đang khám) với bạn.'}</p>
+                        </div>
+                     </div>
+                  )}
+
                   {/* 1. THÔNG TIN KHÁM BỆNH */}
                   <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
                      <div className="px-6 py-4 border-b border-gray-100 bg-gray-50/50 flex items-center gap-2">
@@ -187,49 +211,76 @@ function DoctorMedicalRecordCreateContent() {
                      <div className="px-6 py-4 border-b border-gray-100 bg-gray-50/50 flex items-center gap-2">
                         <Activity size={18} className="text-red-500" />
                         <h2 className="font-bold text-gray-900 text-[15px]">2. Chỉ số sinh tồn</h2>
+                        <span className="ml-auto hidden sm:inline text-[11px] font-medium text-gray-400">
+                           Nhóm máu đồng bộ trực tiếp với hồ sơ bệnh nhân
+                        </span>
                      </div>
-                     <div className="p-6">
-                        <div className="grid grid-cols-3 md:grid-cols-6 gap-4">
+                     <div className="p-6 pb-8">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-x-3 gap-y-7">
                            <div>
                               <label className="block text-[12px] font-bold text-gray-600 mb-1.5">Huyết áp</label>
                               <div className="relative">
                                  <input type="text" value={bloodPressure} onChange={e => setBloodPressure(e.target.value)} placeholder="120/80" className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg text-sm text-center focus:outline-none focus:border-blue-500 font-medium" />
-                                 <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] text-gray-400">mmHg</span>
+                                 <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] text-gray-400 whitespace-nowrap">mmHg</span>
                               </div>
                            </div>
                            <div>
                               <label className="block text-[12px] font-bold text-gray-600 mb-1.5">Nhịp tim</label>
                               <div className="relative">
                                  <input type="text" value={heartRate} onChange={e => setHeartRate(e.target.value)} placeholder="70" className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg text-sm text-center focus:outline-none focus:border-blue-500 font-medium" />
-                                 <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] text-gray-400">lần/p</span>
+                                 <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] text-gray-400 whitespace-nowrap">lần/p</span>
                               </div>
                            </div>
                            <div>
                               <label className="block text-[12px] font-bold text-gray-600 mb-1.5">Nhiệt độ</label>
                               <div className="relative">
                                  <input type="text" value={temperature} onChange={e => setTemperature(e.target.value)} placeholder="37" className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg text-sm text-center focus:outline-none focus:border-blue-500 font-medium" />
-                                 <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] text-gray-400">°C</span>
+                                 <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] text-gray-400 whitespace-nowrap">°C</span>
                               </div>
                            </div>
                            <div>
                               <label className="block text-[12px] font-bold text-gray-600 mb-1.5">SpO2</label>
                               <div className="relative">
                                  <input type="text" value={spO2} onChange={e => setSpO2(e.target.value)} placeholder="98" className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg text-sm text-center focus:outline-none focus:border-blue-500 font-medium" />
-                                 <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] text-gray-400">%</span>
+                                 <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] text-gray-400 whitespace-nowrap">%</span>
                               </div>
                            </div>
                            <div>
                               <label className="block text-[12px] font-bold text-gray-600 mb-1.5">Cân nặng</label>
                               <div className="relative">
                                  <input type="text" value={weight} onChange={e => setWeight(e.target.value)} placeholder="65" className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg text-sm text-center focus:outline-none focus:border-blue-500 font-medium" />
-                                 <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] text-gray-400">kg</span>
+                                 <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] text-gray-400 whitespace-nowrap">kg</span>
                               </div>
                            </div>
                            <div>
                               <label className="block text-[12px] font-bold text-gray-600 mb-1.5">Chiều cao</label>
                               <div className="relative">
                                  <input type="text" value={height} onChange={e => setHeight(e.target.value)} placeholder="170" className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg text-sm text-center focus:outline-none focus:border-blue-500 font-medium" />
-                                 <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] text-gray-400">cm</span>
+                                 <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] text-gray-400 whitespace-nowrap">cm</span>
+                              </div>
+                           </div>
+                           <div>
+                              <label className="block text-[12px] font-bold text-gray-600 mb-1.5">Nhóm máu</label>
+                              <div className="relative">
+                                 <select
+                                    value={bloodType}
+                                    onChange={e => setBloodType(e.target.value)}
+                                    aria-label="Nhóm máu"
+                                    className={`w-full px-2 py-2 bg-white border border-gray-300 rounded-lg text-sm text-center focus:outline-none focus:border-blue-500 cursor-pointer ${bloodType ? 'font-bold text-red-600' : 'font-medium text-gray-400'}`}
+                                 >
+                                    <option value="" className="text-gray-500 font-normal">Chưa rõ</option>
+                                    {(bloodType && !BLOOD_TYPE_OPTIONS.includes(bloodType as (typeof BLOOD_TYPE_OPTIONS)[number])
+                                       ? [bloodType, ...BLOOD_TYPE_OPTIONS]
+                                       : [...BLOOD_TYPE_OPTIONS]
+                                    ).map(option => (
+                                       <option key={option} value={option} className="text-gray-900 font-medium">
+                                          {option}
+                                       </option>
+                                    ))}
+                                 </select>
+                                 <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] text-gray-400 whitespace-nowrap">
+                                    {getRhFactorShortLabel(bloodType)}
+                                 </span>
                               </div>
                            </div>
                         </div>
@@ -317,10 +368,19 @@ function DoctorMedicalRecordCreateContent() {
                </button>
 
                <div className="flex items-center gap-3">
-                  <button className="flex items-center gap-1.5 px-5 py-2.5 bg-white border border-[#2563EB] rounded-xl text-[13px] font-bold text-[#2563EB] hover:bg-blue-50 transition-colors">
-                     <Save size={16} /> Lưu nháp
+                  <button
+                     onClick={() => handleSave(false)}
+                     disabled={isSubmitting || !canCreateRecord || !reason || !diagnosis || !symptoms}
+                     className="flex items-center gap-1.5 px-5 py-2.5 bg-white border border-[#2563EB] rounded-xl text-[13px] font-bold text-[#2563EB] hover:bg-blue-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                     title="Lưu bệnh án nhưng giữ lượt khám đang mở để tiếp tục chỉ định xét nghiệm / kê đơn thuốc"
+                  >
+                     <Save size={16} /> Lưu & Tiếp tục khám
                   </button>
-                  <button onClick={handleSave} disabled={isSubmitting || !reason || !diagnosis} className="flex items-center gap-1.5 px-8 py-2.5 bg-[#2563EB] text-white rounded-xl shadow-md text-[13px] font-bold hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                  <button
+                     onClick={() => handleSave(true)}
+                     disabled={isSubmitting || !canCreateRecord || !reason || !diagnosis || !symptoms}
+                     className="flex items-center gap-1.5 px-8 py-2.5 bg-[#2563EB] text-white rounded-xl shadow-md text-[13px] font-bold hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
                      {isSubmitting ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div> : <Save size={16} />}
                      {isSubmitting ? 'Đang lưu...' : 'Lưu và Hoàn thành'}
                   </button>

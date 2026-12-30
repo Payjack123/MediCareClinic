@@ -6,7 +6,7 @@
  * để:
  * 1. Next.js Middleware (`middleware.ts`) gọi trực tiếp cho mọi HTTP request.
  * 2. Bộ kiểm thử bảo mật (`scripts/security.test.mjs`) có thể kiểm chứng độc lập
- *    toàn bộ ma trận phân quyền cho 5 nhóm vai trò.
+ *    toàn bộ ma trận phân quyền cho 4 nhóm vai trò.
  */
 
 import type { SessionPayload, SessionRole } from '@/lib/session';
@@ -20,7 +20,6 @@ export const PROTECTED_ROUTE_RULES: ReadonlyArray<{
   { prefix: '/doctor', allowedRoles: ['doctor'] },
   { prefix: '/receptionist', allowedRoles: ['receptionist'] },
   { prefix: '/admin', allowedRoles: ['admin'] },
-  { prefix: '/coordinator', allowedRoles: ['coordinator', 'admin'] },
 ];
 
 /** Trang chủ làm việc mặc định của từng vai trò */
@@ -29,7 +28,6 @@ export const ROLE_HOME_PATH: Record<SessionRole, string> = {
   doctor: '/doctor/dashboard',
   receptionist: '/receptionist/dashboard',
   admin: '/admin/dashboard',
-  coordinator: '/coordinator/dashboard',
 };
 
 export type RouteAccessDecision =

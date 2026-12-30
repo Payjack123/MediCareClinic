@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import {
   CalendarDays, CheckCircle2, Clock, Users, Activity,
   ArrowRight, Search, Bell, MoreVertical, FileText, Pill,
-  Stethoscope, User, Calendar, Megaphone
+  Stethoscope, User, Calendar, Megaphone, Coffee, MapPin
 } from 'lucide-react';
 import DoctorSidebar from "@/app/doctor/Sidebar";
 import DoctorAccount from "@/components/DoctorAccount";
@@ -14,26 +14,44 @@ import PatientAvatar from "@/components/PatientAvatar";
 import { getDoctorDashboardData } from '@/app/doctor/dashboard/actions';
 import { completeDoctorAppointment } from '@/app/doctor/today-appointments/actions';
 import { notifyNotificationsUpdated } from '@/lib/notifications-client';
+import { vietnamDateTime } from '@/lib/booking-utils';
+import { getTimelineItemStatus, type TodayWorkTimelineItem } from '@/lib/doctor-schedule-timeline';
 
 export default function DoctorDashboard() {
   const router = useRouter();
   const [dashboardData, setDashboardData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [completingId, setCompletingId] = useState<number | null>(null);
+  const [nowMinutes, setNowMinutes] = useState<number>(() => vietnamDateTime().minutes);
 
   const fetchDashboard = async () => {
-    const res = await getDoctorDashboardData();
-    if (res.success && res.data) {
-      setDashboardData(res.data);
-    } else {
-      router.push('/login');
+    try {
+      const res = await getDoctorDashboardData();
+      if (res.success && res.data) {
+        setDashboardData(res.data);
+        if (typeof res.data.currentTimeMinutes === 'number') {
+          setNowMinutes(res.data.currentTimeMinutes);
+        }
+      } else {
+        router.push('/login');
+      }
+    } catch (error) {
+      console.error('Không thể tải dữ liệu dashboard bác sĩ:', error);
+    } finally {
+      setIsLoading(false);
     }
-    setIsLoading(false);
   };
 
   useEffect(() => {
     fetchDashboard();
   }, [router]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNowMinutes(vietnamDateTime().minutes);
+    }, 60000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const handleCompleteExam = async (apt: any) => {
     if (!confirm(`Xác nhận kết thúc lượt khám cho bệnh nhân ${apt.patient.fullName}?`)) return;
@@ -70,15 +88,8 @@ export default function DoctorDashboard() {
   if (!dashboardData) return null;
 
   const { doctor, stats, appointments } = dashboardData;
-
-  // Giả lập dữ liệu cho biểu đồ và timeline vì backend chưa có
-  const mockTimeline = [
-    { time: '07:00 - 07:30', title: 'Họp giao ban khoa', icon: Users, color: 'text-gray-500', bg: 'bg-white border-gray-200' },
-    { time: '07:30 - 11:30', title: 'Khám bệnh', subtitle: '14 bệnh nhân', icon: Stethoscope, color: 'text-[#2563EB]', bg: 'bg-blue-50 border-blue-200' },
-    { time: '11:30 - 13:30', title: 'Nghỉ trưa', icon: Pill, color: 'text-green-600', bg: 'bg-green-50 border-green-200' },
-    { time: '13:30 - 17:00', title: 'Khám bệnh', subtitle: '10 bệnh nhân', icon: Stethoscope, color: 'text-[#2563EB]', bg: 'bg-blue-50 border-blue-200' },
-    { time: '17:00 - 17:30', title: 'Tổng kết cuối ngày', icon: Calendar, color: 'text-gray-500', bg: 'bg-white border-gray-200' },
-  ];
+  const todayWorkTimeline: TodayWorkTimelineItem[] = dashboardData.todayWorkTimeline || [];
+  const todayDateLabel: string = dashboardData.todayDateLabel || '';
 
   return (
     <div className="min-h-screen flex bg-[#F8FAFC] font-sans text-gray-800">
@@ -264,30 +275,144 @@ export default function DoctorDashboard() {
               </div>
             </div>
 
-            {/* CỘT 2: LỊCH LÀM VIỆC HÔM NAY (TIMELINE) */}
+            {/* CỘT 2: LỊCH LÀM VIỆC HÔM NAY (TIMELINE THỰC TẾ) */}
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 flex flex-col h-[400px]">
               <div className="p-5 border-b border-gray-100 flex justify-between items-center shrink-0">
-                <h2 className="font-bold text-base text-gray-900">Lịch làm việc hôm nay</h2>
-                <button className="text-xs font-bold text-[#2563EB] hover:underline">Xem lịch tuần</button>
+                <div>
+                  <h2 className="font-bold text-base text-gray-900">Lịch làm việc hôm nay</h2>
+                  {todayDateLabel && (
+                    <p className="text-[11px] font-medium text-gray-400 mt-0.5">Ngày {todayDateLabel}</p>
+                  )}
+                </div>
+                <Link href="/doctor/settings/schedule" className="text-xs font-bold text-[#2563EB] hover:underline">
+                  Xem lịch tuần
+                </Link>
               </div>
-              <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
-                <div className="relative border-l border-gray-200 ml-3 space-y-6">
-                  {mockTimeline.map((item, index) => (
-                    <div key={index} className="relative pl-6">
-                      <div className={`absolute -left-[5px] top-1.5 w-2.5 h-2.5 rounded-full ${index === 1 ? 'bg-[#2563EB]' : 'bg-gray-300 border-2 border-white'}`}></div>
-                      <div className="flex flex-col gap-2 xl:flex-row xl:items-start">
-                        <span className="text-xs font-bold text-gray-500 shrink-0 w-24 pt-1">{item.time}</span>
-                        <div className={`flex-1 border rounded-xl p-3 flex items-center gap-3 ${item.bg}`}>
-                          <item.icon size={18} className={item.color} />
-                          <div>
-                            <p className={`text-sm font-bold ${item.color}`}>{item.title}</p>
-                            {item.subtitle && <p className="text-[11px] text-gray-500 mt-0.5">{item.subtitle}</p>}
+              <div className="flex-1 overflow-y-auto p-5 custom-scrollbar">
+                {todayWorkTimeline.length === 0 ? (
+                  <div className="h-full flex flex-col items-center justify-center text-center px-4 py-6">
+                    <div className="w-12 h-12 rounded-2xl bg-gray-50 border border-gray-100 text-gray-400 flex items-center justify-center mb-3">
+                      <CalendarDays size={22} />
+                    </div>
+                    <p className="text-sm font-bold text-gray-800">Hôm nay chưa có lịch trực</p>
+                    <p className="text-xs text-gray-500 mt-1 max-w-[240px]">
+                      Chưa có ca làm việc hoặc lịch hẹn nào được phân công cho ngày hôm nay.
+                    </p>
+                    <Link
+                      href="/doctor/settings/schedule"
+                      className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-[#2563EB] bg-blue-50 hover:bg-blue-100 px-3.5 py-2 rounded-lg transition-colors"
+                    >
+                      Xem lịch trực tuần này <ArrowRight size={13} />
+                    </Link>
+                  </div>
+                ) : (
+                  <div className="relative border-l border-gray-200 ml-3 space-y-5">
+                    {todayWorkTimeline.map((item) => {
+                      const liveStatus = getTimelineItemStatus(item.startMinutes, item.endMinutes, nowMinutes);
+                      const isBreak = item.kind === 'break';
+                      const isActive = liveStatus === 'active';
+                      const isPast = liveStatus === 'past';
+
+                      const dotClass = isActive
+                        ? 'bg-[#2563EB] ring-4 ring-blue-100'
+                        : isPast
+                          ? isBreak
+                            ? 'bg-gray-300 border-2 border-white'
+                            : 'bg-emerald-500 border-2 border-white'
+                          : 'bg-gray-300 border-2 border-white';
+
+                      const cardClass = isBreak
+                        ? isActive
+                          ? 'bg-emerald-50 border-emerald-300'
+                          : 'bg-emerald-50/60 border-emerald-200/80'
+                        : isActive
+                          ? 'bg-blue-50 border-blue-300 shadow-xs'
+                          : isPast
+                            ? 'bg-gray-50/90 border-gray-200'
+                            : 'bg-blue-50/50 border-blue-200/80 hover:border-blue-300';
+
+                      const iconColor = isBreak
+                        ? 'text-emerald-600'
+                        : isPast
+                          ? 'text-gray-500'
+                          : 'text-[#2563EB]';
+
+                      const titleColor = isBreak
+                        ? 'text-emerald-700'
+                        : isPast
+                          ? 'text-gray-700'
+                          : 'text-[#2563EB]';
+
+                      const statusBadge = isActive
+                        ? { label: 'Đang diễn ra', className: 'bg-[#2563EB] text-white' }
+                        : isPast
+                          ? { label: 'Đã qua', className: 'bg-gray-200/80 text-gray-600' }
+                          : { label: 'Sắp tới', className: 'bg-white text-[#2563EB] border border-blue-200' };
+
+                      const cardContent = (
+                        <div className={`flex-1 border rounded-xl p-3 flex items-start gap-3 transition-colors ${cardClass}`}>
+                          {isBreak ? (
+                            <Coffee size={18} className={`${iconColor} shrink-0 mt-0.5`} />
+                          ) : (
+                            <Stethoscope size={18} className={`${iconColor} shrink-0 mt-0.5`} />
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className={`text-sm font-bold truncate ${titleColor}`}>{item.title}</p>
+                              {!isBreak && (
+                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${statusBadge.className}`}>
+                                  {statusBadge.label}
+                                </span>
+                              )}
+                            </div>
+
+                            {!isBreak && (
+                              <p className="text-[11px] font-medium text-gray-600 mt-1">
+                                {item.patientCount > 0 ? (
+                                  <>
+                                    <span className="font-bold text-gray-800">{item.patientCount} bệnh nhân</span>
+                                    {item.completedCount > 0 && (
+                                      <span className="text-emerald-600"> • Đã khám {item.completedCount}/{item.patientCount}</span>
+                                    )}
+                                  </>
+                                ) : (
+                                  <span>Chưa có bệnh nhân đặt ({item.slotCount} khung giờ)</span>
+                                )}
+                              </p>
+                            )}
+
+                            {item.room && (
+                              <p className="text-[11px] text-gray-500 mt-1 flex items-center gap-1 truncate" title={item.room}>
+                                <MapPin size={11} className="shrink-0 text-gray-400" />
+                                <span className="truncate">{item.room}</span>
+                              </p>
+                            )}
                           </div>
                         </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                      );
+
+                      return (
+                        <div key={item.id} className="relative pl-5">
+                          <div className={`absolute -left-[5px] top-1.5 w-2.5 h-2.5 rounded-full ${dotClass}`}></div>
+                          <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-3 xl:flex-col xl:gap-1.5 2xl:flex-row 2xl:items-start 2xl:gap-3">
+                            <span
+                              className={`text-xs font-bold shrink-0 sm:w-24 xl:w-auto 2xl:w-24 sm:pt-1 xl:pt-0 2xl:pt-1 ${isActive ? 'text-[#2563EB]' : 'text-gray-500'}`}
+                            >
+                              {item.time}
+                            </span>
+                            {isBreak ? (
+                              cardContent
+                            ) : (
+                              <Link href="/doctor/today-appointments" className="flex-1 min-w-0 block">
+                                {cardContent}
+                              </Link>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -375,19 +500,20 @@ export default function DoctorDashboard() {
                     const age = apt.patient.dob ? new Date().getFullYear() - parseInt(apt.patient.dob.split(apt.patient.dob.includes('/') ? '/' : '-')[apt.patient.dob.includes('/') ? 2 : 0]) : 24;
                     const gender = apt.patient.gender || 'Nam';
                     return (
-                    <div key={apt.id} className="flex items-center gap-2 p-2 rounded-lg hover:bg-gray-50 transition">
-                      <span className="text-xs font-bold text-gray-400 w-4 shrink-0 text-center">{i + 1}</span>
-                      <PatientAvatar fullName={apt.patient.fullName} size="xs" />
-                      <div className="flex-1 min-w-0">
-                        <h4 className="font-bold text-sm text-gray-900 truncate" title={apt.patient.fullName}>{apt.patient.fullName}</h4>
-                        <p className="text-[11px] text-gray-500 truncate">{age} tuổi • {gender}</p>
+                      <div key={apt.id} className="flex items-center gap-2 p-2 rounded-lg hover:bg-gray-50 transition">
+                        <span className="text-xs font-bold text-gray-400 w-4 shrink-0 text-center">{i + 1}</span>
+                        <PatientAvatar fullName={apt.patient.fullName} size="xs" />
+                        <div className="flex-1 min-w-0">
+                          <h4 className="font-bold text-sm text-gray-900 truncate" title={apt.patient.fullName}>{apt.patient.fullName}</h4>
+                          <p className="text-[11px] text-gray-500 truncate">{age} tuổi • {gender}</p>
+                        </div>
+                        <div className="text-right shrink-0 max-w-[120px]">
+                          <p className="text-[11px] font-bold text-gray-700 truncate" title={apt.reason || 'Khám tổng quát'}>{apt.reason || 'Khám tổng quát'}</p>
+                          <p className="text-[10px] text-gray-400 flex items-center gap-1 justify-end mt-0.5"><Clock size={10} /> {apt.bookingTime}</p>
+                        </div>
                       </div>
-                      <div className="text-right shrink-0 max-w-[120px]">
-                        <p className="text-[11px] font-bold text-gray-700 truncate" title={apt.reason || 'Khám tổng quát'}>{apt.reason || 'Khám tổng quát'}</p>
-                        <p className="text-[10px] text-gray-400 flex items-center gap-1 justify-end mt-0.5"><Clock size={10} /> {apt.bookingTime}</p>
-                      </div>
-                    </div>
-                  )})}
+                    )
+                  })}
                 </div>
               </div>
               <div className="p-4 border-t border-gray-100 shrink-0">

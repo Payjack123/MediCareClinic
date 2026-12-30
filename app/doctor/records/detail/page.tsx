@@ -10,6 +10,7 @@ import {
 import DoctorSidebar from "@/app/doctor/Sidebar";
 import DoctorAccount from "@/components/DoctorAccount";
 import PatientAvatar from "@/components/PatientAvatar";
+import { getRhFactorShortLabel, isKnownBloodType } from "@/lib/blood-type";
 
 function MedicalRecordDetailContent() {
    const router = useRouter();
@@ -193,8 +194,8 @@ function MedicalRecordDetailContent() {
                      {/* 2. SỨC KHỎE */}
                      {activeTab === "Sức khỏe" && (
                         <div>
-                           <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2 mb-6"><Activity size={20} className="text-red-500" /> tình trạng sức khỏe</h3>
-                           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+                           <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2 mb-6"><Activity size={20} className="text-red-500" /> Chỉ số sinh tồn & Tình trạng sức khỏe</h3>
+                           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                               <div className="bg-red-50 border border-red-100 rounded-2xl p-4 text-center">
                                  <p className="text-[11px] text-red-500 font-bold uppercase mb-1">Huyết áp</p>
                                  <p className="text-2xl font-black text-red-600">{record.vitals.bloodPressure || "--"}</p>
@@ -202,7 +203,7 @@ function MedicalRecordDetailContent() {
                               </div>
                               <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-4 text-center">
                                  <p className="text-[11px] text-emerald-500 font-bold uppercase mb-1">Nhịp tim</p>
-                                 <p className="text-2xl font-black text-emerald-600">{record.vitals.heartRate || "--"}</p>
+                                 <p className="text-2xl font-black text-emerald-600">{record.vitals.heartRate !== "--" ? String(record.vitals.heartRate).replace(" l/p", "") : "--"}</p>
                                  <p className="text-[10px] text-emerald-400 font-medium">lần/phút</p>
                               </div>
                               <div className="bg-blue-50 border border-blue-100 rounded-2xl p-4 text-center">
@@ -212,14 +213,25 @@ function MedicalRecordDetailContent() {
                               </div>
                               <div className="bg-orange-50 border border-orange-100 rounded-2xl p-4 text-center">
                                  <p className="text-[11px] text-orange-500 font-bold uppercase mb-1">Nhiệt độ</p>
-                                 <p className="text-2xl font-black text-orange-600">{record.vitals.temperature || "--"}</p>
+                                 <p className="text-2xl font-black text-orange-600">{record.vitals.temperature !== "--" ? String(record.vitals.temperature).replace(" °C", "") : "--"}</p>
                                  <p className="text-[10px] text-orange-400 font-medium">°C</p>
                               </div>
-
                               <div className="bg-purple-50 border border-purple-100 rounded-2xl p-4 text-center">
                                  <p className="text-[11px] text-purple-500 font-bold uppercase mb-1">Cân nặng</p>
-                                 <p className="text-2xl font-black text-purple-600">{record.vitals.weight || "--"}</p>
+                                 <p className="text-2xl font-black text-purple-600">{record.vitals.weight !== "--" ? String(record.vitals.weight).replace(" kg", "") : "--"}</p>
                                  <p className="text-[10px] text-purple-400 font-medium">kg</p>
+                              </div>
+                              <div className="bg-indigo-50 border border-indigo-100 rounded-2xl p-4 text-center">
+                                 <p className="text-[11px] text-indigo-500 font-bold uppercase mb-1">Chiều cao</p>
+                                 <p className="text-2xl font-black text-indigo-600">{record.vitals.height !== "--" ? String(record.vitals.height).replace(" cm", "") : "--"}</p>
+                                 <p className="text-[10px] text-indigo-400 font-medium">cm</p>
+                              </div>
+                              <div className="bg-rose-50 border border-rose-100 rounded-2xl p-4 text-center">
+                                 <p className="text-[11px] text-rose-500 font-bold uppercase mb-1">Nhóm máu</p>
+                                 <p className={`${isKnownBloodType(record.bloodType) ? "text-2xl font-black text-rose-600" : "text-base font-bold text-rose-400 py-1"}`}>
+                                    {record.bloodType || "Chưa xác định"}
+                                 </p>
+                                 <p className="text-[10px] text-rose-400 font-medium">{getRhFactorShortLabel(record.bloodType)}</p>
                               </div>
                            </div>
                         </div>

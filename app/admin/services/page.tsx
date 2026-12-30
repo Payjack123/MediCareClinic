@@ -1,17 +1,17 @@
 'use client';
 
-import { performLogout } from '@/lib/auth-client';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { 
-  Search, Bell, Clock, BriefcaseMedical, Plus, 
+  Search, Clock, BriefcaseMedical, Plus, 
   Settings2, Filter, X
 } from 'lucide-react';
 import dayjs from 'dayjs';
 import toast from 'react-hot-toast';
 
 import Sidebar from '@/app/admin/Sidebar';
+import AdminAccount from '@/components/AdminAccount';
 import { getServices, saveService } from '@/app/admin/services/actions';
 import { getDepartments } from '@/app/admin/departments/actions';
 
@@ -88,8 +88,6 @@ export default function AdminServicesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters]);
 
-  const handleLogout = async () => { await performLogout('/login'); };
-
   const handleSaveService = async () => {
     if (!newService.name || !newService.departmentId) {
       toast.error('Vui lòng nhập Tên DV và Khoa phụ trách');
@@ -130,7 +128,7 @@ export default function AdminServicesPage() {
       <main className="flex-1 flex flex-col h-screen overflow-hidden relative">
         
         {/* TOP HEADER */}
-        <header className="h-20 bg-white border-b border-slate-200 flex items-center justify-between px-8 shrink-0 z-10 shadow-sm">
+        <header className="h-20 bg-white border-b border-slate-200 flex items-center justify-between px-8 shrink-0 z-30 shadow-sm">
           <div className="flex items-center gap-6">
             <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
               <BriefcaseMedical className="text-blue-600"/> Quản lý Dịch vụ
@@ -140,21 +138,7 @@ export default function AdminServicesPage() {
             <div className="text-sm font-medium text-slate-500 bg-slate-100 px-4 py-2 rounded-full border border-slate-200 flex items-center gap-2">
               <Clock size={16}/> {currentDateTime}
             </div>
-            
-            <div className="flex items-center gap-4 pl-6 border-l border-slate-200">
-              <button className="relative p-2 text-slate-500 hover:bg-slate-100 rounded-full transition">
-                <Bell size={20}/>
-              </button>
-              <div className="flex items-center gap-3 cursor-pointer group" onClick={handleLogout}>
-                <div className="text-right">
-                  <p className="text-sm font-bold text-slate-900 group-hover:text-blue-600 transition-colors">Admin</p>
-                  <p className="text-xs text-slate-500">Super Admin</p>
-                </div>
-                <div className="w-10 h-10 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold border-2 border-white shadow-sm group-hover:bg-blue-600 transition-colors">
-                  AD
-                </div>
-              </div>
-            </div>
+            <AdminAccount />
           </div>
         </header>
 

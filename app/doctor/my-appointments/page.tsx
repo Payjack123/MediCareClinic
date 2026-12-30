@@ -53,6 +53,7 @@ export default function MyAppointmentsPage() {
       case 'Đang khám': return 'bg-purple-50 text-purple-600 border border-purple-100';
       case 'Đã khám': return 'bg-green-50 text-green-700 border border-green-100';
       case 'Đã hủy': return 'bg-red-50 text-red-600 border border-red-100';
+      case 'Quá hạn': return 'bg-orange-50 text-orange-700 border border-orange-200';
       case 'Không đến': return 'bg-gray-100 text-gray-700 border border-gray-200';
       default: return 'bg-gray-100 text-gray-700';
     }
@@ -196,6 +197,7 @@ export default function MyAppointmentsPage() {
                   <option value="Đang khám">Đang khám</option>
                   <option value="Đã khám">Đã khám</option>
                   <option value="Đã hủy">Đã hủy</option>
+                  <option value="Quá hạn">Quá hạn</option>
                   <option value="Không đến">Không đến</option>
                 </select>
                 <ChevronRight size={14} className="absolute right-2 top-2.5 rotate-90 text-gray-400 pointer-events-none" />

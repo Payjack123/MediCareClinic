@@ -2,8 +2,9 @@ import { revalidatePath } from 'next/cache';
 import prisma from '@/lib/prisma';
 import { createNotification } from '@/app/actions/notifications';
 import { syncPatientInvoices } from '@/lib/billing';
+import { validateDoctorClinicalAccess } from '@/lib/clinical-guard';
 
-const COMPLETABLE_STATUSES = ['ĐANG KHÁM', 'ĐÃ CẤP SỐ', 'ĐÃ XÁC NHẬN'] as const;
+const COMPLETABLE_STATUSES = ['ĐANG KHÁM', 'Đang khám', 'ĐÃ CẤP SỐ', 'ĐÃ XÁC NHẬN'] as const;
 
 export interface CompleteExaminationParams {
   appointmentId?: number;
@@ -16,7 +17,15 @@ export interface CompleteExaminationResult {
   completed: boolean;
   alreadyCompleted: boolean;
   appointmentId?: number;
+  blockedReason?: string;
   invoiceCode?: string | null;
+  syncedInvoice?: {
+    invoiceCode: string;
+    totalAmount: number;
+    insuranceAmount: number;
+    finalAmount: number;
+    coveragePercent: number;
+  } | null;
 }
 
 export async function completeExaminationByAppointmentOrPatient(
@@ -32,12 +41,12 @@ export async function completeExaminationByAppointmentOrPatient(
         doctor: { select: { id: true, fullName: true } },
       },
     });
-  } else if (params.patientId) {
-    // Ưu tiên tìm lịch đang ĐANG KHÁM, sau đó mới tới ĐÃ CẤP SỐ / ĐÃ XÁC NHẬN
+  } else if (params.patientId && params.doctorId) {
+    // Ưu tiên tìm lịch đang ĐANG KHÁM của ĐÚNG bác sĩ này, sau đó mới tới ĐÃ CẤP SỐ / ĐÃ XÁC NHẬN
     const candidates = await prisma.appointment.findMany({
       where: {
         patientId: params.patientId,
-        ...(params.doctorId ? { doctorId: params.doctorId } : {}),
+        doctorId: params.doctorId,
         status: { in: [...COMPLETABLE_STATUSES] },
       },
       include: {
@@ -49,21 +58,51 @@ export async function completeExaminationByAppointmentOrPatient(
     });
 
     appointment =
-      candidates.find((a) => a.status === 'ĐANG KHÁM') ??
+      candidates.find((a) => a.status === 'ĐANG KHÁM' || a.status === 'Đang khám') ??
       candidates.find((a) => a.status === 'ĐÃ CẤP SỐ') ??
       candidates.find((a) => a.status === 'ĐÃ XÁC NHẬN') ??
       null;
   }
 
   if (!appointment) {
-    return { completed: false, alreadyCompleted: false };
+    return {
+      completed: false,
+      alreadyCompleted: false,
+      blockedReason: 'Không tìm thấy lượt khám hợp lệ để kết thúc.',
+    };
   }
 
-  if (appointment.status === 'HOÀN THÀNH') {
+  if (params.doctorId && appointment.doctorId !== params.doctorId) {
+    return {
+      completed: false,
+      alreadyCompleted: false,
+      appointmentId: appointment.id,
+      blockedReason: 'Bạn không phải bác sĩ phụ trách lịch hẹn này.',
+    };
+  }
+
+  if (appointment.status === 'HOÀN THÀNH' || appointment.status === 'Đã khám') {
     return {
       completed: false,
       alreadyCompleted: true,
       appointmentId: appointment.id,
+    };
+  }
+
+  const access = await validateDoctorClinicalAccess({
+    patientId: appointment.patientId,
+    doctorId: appointment.doctorId,
+    appointmentId: appointment.id,
+    action: 'complete_exam',
+    allowTodayUnpaidCompleted: false,
+  });
+
+  if (!access.allowed) {
+    return {
+      completed: false,
+      alreadyCompleted: false,
+      appointmentId: appointment.id,
+      blockedReason: access.message,
     };
   }
 
@@ -72,6 +111,7 @@ export async function completeExaminationByAppointmentOrPatient(
       completed: false,
       alreadyCompleted: false,
       appointmentId: appointment.id,
+      blockedReason: 'Lịch hẹn hiện không ở trạng thái có thể kết thúc khám.',
     };
   }
 
@@ -135,8 +175,10 @@ export async function completeExaminationByAppointmentOrPatient(
   revalidatePath('/receptionist/fee');
   revalidatePath('/receptionist/invoices');
   revalidatePath('/doctor/today-appointments');
+  revalidatePath('/doctor/my-appointments');
   revalidatePath('/doctor/dashboard');
   revalidatePath('/doctor/appointments');
+  revalidatePath('/doctor/patients');
   revalidatePath('/patient/my-appointments');
   revalidatePath('/patient/dashboard');
 
@@ -145,5 +187,6 @@ export async function completeExaminationByAppointmentOrPatient(
     alreadyCompleted: false,
     appointmentId: appointment.id,
     invoiceCode: syncedInvoice?.invoiceCode ?? null,
+    syncedInvoice: syncedInvoice ?? null,
   };
 }

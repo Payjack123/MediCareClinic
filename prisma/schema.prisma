@@ -253,7 +253,6 @@ enum Role {
   DOCTOR
   RECEPTIONIST
   ADMIN
-  COORDINATOR
 }
 
 model Invoice {

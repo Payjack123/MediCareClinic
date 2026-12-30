@@ -1,12 +1,11 @@
 'use client';
 
-import { performLogout } from '@/lib/auth-client';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { 
   LayoutDashboard, Users, CalendarDays, FileText, Pill, TestTube, 
-  Bell, Settings, LogOut, Search, Activity, User, Building2, 
+  Settings, LogOut, Search, Activity, User, Building2, 
   ShieldCheck, Wallet, Receipt, Stethoscope, BriefcaseMedical, 
   CreditCard, Loader2, TrendingUp, Filter, Printer, Download, Clock
 } from 'lucide-react';
@@ -14,6 +13,7 @@ import {
 import { getAdminReportsData, getFilterOptions, ReportFilters } from '@/app/admin/reports/actions';
 import dayjs from 'dayjs';
 import Sidebar from '@/app/admin/Sidebar';
+import AdminAccount from '@/components/AdminAccount';
 
 export default function AdminReportsPage() {
   const router = useRouter();
@@ -62,8 +62,6 @@ export default function AdminReportsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleLogout = async () => { await performLogout('/login'); };
-
   // UI Helpers
   const specColors = ['#2563EB', '#EF4444', '#F59E0B', '#10B981', '#8B5CF6', '#EC4899'];
   const currentDateTime = dayjs().format('DD/MM/YYYY HH:mm');
@@ -82,7 +80,7 @@ export default function AdminReportsPage() {
       <main className="flex-1 flex flex-col h-screen overflow-hidden">
         
         {/* TOP HEADER */}
-        <header className="h-20 bg-white border-b border-slate-200 flex items-center justify-between px-8 shrink-0 z-10 shadow-sm">
+        <header className="h-20 bg-white border-b border-slate-200 flex items-center justify-between px-8 shrink-0 z-30 shadow-sm">
           <div className="flex items-center gap-6">
             <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
               <TrendingUp className="text-blue-600"/> Báo cáo & Thống kê
@@ -92,22 +90,7 @@ export default function AdminReportsPage() {
             <div className="text-sm font-medium text-slate-500 bg-slate-100 px-4 py-2 rounded-full border border-slate-200 flex items-center gap-2">
               <Clock size={16}/> {currentDateTime}
             </div>
-            
-            <div className="flex items-center gap-4 pl-6 border-l border-slate-200">
-              <button className="relative p-2 text-slate-500 hover:bg-slate-100 rounded-full transition">
-                <Bell size={20}/>
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full"></span>
-              </button>
-              <div className="flex items-center gap-3 cursor-pointer group" onClick={handleLogout}>
-                <div className="text-right">
-                  <p className="text-sm font-bold text-slate-900 group-hover:text-blue-600 transition-colors">Admin</p>
-                  <p className="text-xs text-slate-500">Super Admin</p>
-                </div>
-                <div className="w-10 h-10 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold border-2 border-white shadow-sm group-hover:bg-blue-600 transition-colors">
-                  AD
-                </div>
-              </div>
-            </div>
+            <AdminAccount />
           </div>
         </header>
 

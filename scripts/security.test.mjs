@@ -78,6 +78,10 @@ test('OWASP A07: expired session token is rejected', async () => {
   assert.equal(await sessionMod.verifySessionToken(token, futureEpoch), null);
 });
 
+test('OWASP A07: unsupported role (e.g. COORDINATOR) is rejected when issuing session token', async () => {
+  await assert.rejects(() => sessionMod.createSessionToken(10, 'COORDINATOR', 3600), /Invalid role/);
+});
+
 // ----------------------------------------------------------------------------
 // 2. KIỂM THỬ PHÂN QUYỀN RBAC TẬP TRUNG THEO ROUTE (OWASP A01)
 // ----------------------------------------------------------------------------
@@ -87,7 +91,7 @@ test('OWASP A01: public routes are allowed without session', () => {
 });
 
 test('OWASP A01: unauthenticated users are redirected to login on all protected areas', () => {
-  for (const route of ['/patient/records', '/doctor/records/create', '/receptionist/check-in', '/admin/users', '/coordinator/settings']) {
+  for (const route of ['/patient/records', '/doctor/records/create', '/receptionist/check-in', '/admin/users']) {
     const decision = rbacMod.evaluateRouteAccess(route, null);
     assert.equal(decision.action, 'redirect');
     assert.equal(decision.reason, 'UNAUTHENTICATED');
@@ -132,11 +136,11 @@ test('OWASP A01: authorized roles can access their designated workspaces', () =>
     { action: 'allow' }
   );
   assert.deepEqual(
-    rbacMod.evaluateRouteAccess('/admin/users', { uid: 1, role: 'admin', exp: 9999999999 }),
+    rbacMod.evaluateRouteAccess('/receptionist/check-in', { uid: 12, role: 'receptionist', exp: 9999999999 }),
     { action: 'allow' }
   );
   assert.deepEqual(
-    rbacMod.evaluateRouteAccess('/coordinator/settings', { uid: 1, role: 'admin', exp: 9999999999 }),
+    rbacMod.evaluateRouteAccess('/admin/users', { uid: 1, role: 'admin', exp: 9999999999 }),
     { action: 'allow' }
   );
 });

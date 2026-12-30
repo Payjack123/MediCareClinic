@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Download, Loader2, Pencil, Plus, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, Clock, Download, Info, Loader2, Pencil, Plus, ShieldCheck } from 'lucide-react';
 import PatientSidebar from '@/app/patient/Sidebar';
 import { normalizeBookingDate } from '@/lib/booking-utils';
 import { getInsuranceBenefit, INSURANCE_BENEFIT_SOURCES, INSURANCE_PARTICIPANT_GROUPS } from '@/lib/insurance-benefits';
@@ -81,7 +81,11 @@ export default function InsuranceClient({ initialResult }: { initialResult: Insu
     try {
       const result = await updatePatientInsurance(cardForm);
       if (result.success) {
-        setData(previous => previous ? { ...previous, insuranceInfo: result.data } : previous);
+        setData(previous => previous ? {
+          ...previous,
+          insuranceInfo: result.data,
+          verificationInfo: result.verificationInfo ?? previous.verificationInfo,
+        } : previous);
         setIsEditing(false);
         setMessage(result.message);
         // Gửi sự kiện cập nhật để chuông thông báo hiển thị ngay thông báo cập nhật BHYT
@@ -191,7 +195,10 @@ export default function InsuranceClient({ initialResult }: { initialResult: Insu
                         </div>
                       </fieldset>
                       <p className="mt-4 text-sm text-gray-500">Khai báo nhóm theo thông tin thẻ. Nếu thuộc nhiều nhóm, khai báo nhóm có quyền lợi cao nhất.</p>
-                      <p className="mt-2 text-sm text-gray-500">Mức hưởng áp dụng cho chi phí trong phạm vi quyền lợi BHYT và theo điều kiện khám chữa bệnh quy định.</p>
+                      <p className="mt-2 text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-start gap-2">
+                        <Info size={16} className="shrink-0 mt-0.5" />
+                        <span>Sau khi thêm hoặc chỉnh sửa mã thẻ / nhóm đối tượng, thẻ sẽ chuyển sang trạng thái <strong>Chờ lễ tân xác minh</strong>. Mức hưởng BHYT chỉ được áp dụng cho các lượt khám mới sau khi Lễ tân xác minh tại quầy, không tự động thay đổi các hóa đơn đã phát hành.</span>
+                      </p>
                       {saveError && <p role="alert" className="mt-4 text-sm text-red-600">{saveError}</p>}
                       <div className="mt-6 flex justify-end gap-3">
                         <button type="button" disabled={isSaving} onClick={() => setIsEditing(false)} className="rounded-xl border border-gray-200 px-5 py-3 text-sm font-bold text-gray-600 disabled:opacity-50">Hủy</button>
@@ -208,7 +215,20 @@ export default function InsuranceClient({ initialResult }: { initialResult: Insu
                         <p className="mt-2 break-all text-2xl font-bold tracking-wide text-blue-700">{data.insuranceInfo.cardNumber}</p>
                         <p className="mt-5 text-lg font-bold uppercase text-gray-900">{data.patientInfo.name}</p>
                         <p className="mt-2 text-sm text-gray-600">Ngày sinh {formatDate(data.patientInfo.dob)}</p>
-                        <span className="mt-5 inline-block rounded-lg bg-blue-100 px-3 py-1 text-xs font-bold text-blue-700">Đã khai báo</span>
+                        {data.verificationInfo?.status === 'VERIFIED' ? (
+                          <span className="mt-5 inline-flex items-center gap-1.5 rounded-lg bg-emerald-100 border border-emerald-200 px-3 py-1 text-xs font-bold text-emerald-700">
+                            <CheckCircle2 size={14} /> Đã xác minh bởi Lễ tân
+                          </span>
+                        ) : (
+                          <span className="mt-5 inline-flex items-center gap-1.5 rounded-lg bg-amber-100 border border-amber-200 px-3 py-1 text-xs font-bold text-amber-800">
+                            <Clock size={14} /> Chờ lễ tân xác minh tại quầy
+                          </span>
+                        )}
+                        {data.verificationInfo?.status !== 'VERIFIED' && (
+                          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/90 p-3.5 text-xs text-amber-800 leading-relaxed">
+                            Vui lòng xuất trình thẻ BHYT giấy, VssID hoặc CCCD gắn chip tại quầy lễ tân để xác minh. Thẻ chưa xác minh sẽ chưa tự động trừ tiền BHYT trên hóa đơn.
+                          </div>
+                        )}
                         <div className="mt-5 rounded-xl border border-blue-100 bg-white/80 p-4">
                           <p className="text-sm text-gray-500">Mức hưởng theo nhóm đối tượng</p>
                           <p className="mt-1 text-3xl font-bold text-blue-700">{data.insuranceInfo.coveragePercent === null ? 'Chưa xác định' : `${data.insuranceInfo.coveragePercent}%`}</p>

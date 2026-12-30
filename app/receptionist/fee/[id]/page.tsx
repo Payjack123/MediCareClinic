@@ -149,6 +149,18 @@ export default function FeeDetailPage() {
         </div>
       </div>
 
+      {!paymentSuccess && invoiceData.isOverdue && (
+        <div className="bg-red-50 border border-red-200 text-red-800 px-5 py-4 rounded-2xl text-sm flex items-start gap-3">
+          <AlertTriangle className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
+          <div>
+            <p className="font-bold text-red-700">Thông báo: Hóa đơn đã quá hạn thanh toán!</p>
+            <p className="text-xs text-red-700/90 mt-0.5">
+              Hóa đơn #{invoiceData.invoiceCode} tạo ngày {invoiceData.date}, hạn cuối {invoiceData.dueDateTime || invoiceData.dueDate} (tối đa 3 ngày).
+            </p>
+          </div>
+        </div>
+      )}
+
       {errorMessage && (
         <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-sm flex items-center gap-2">
           <AlertCircle className="h-4 w-4 shrink-0" />

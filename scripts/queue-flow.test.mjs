@@ -564,6 +564,13 @@ test('receptionist actions: blocks receptionist from marking appointment as HOÀ
     '@/lib/code-generator': { isUniqueConstraintError: () => false },
     '@/lib/queue-rules': queueRules,
     '@/lib/queue-service': queueService,
+    '@/lib/appointment-overdue': {
+      syncOverdueAppointmentsAndNotify: async () => ({
+        markedOverdueIds: [],
+        notifiedPatientIds: [],
+        newlyMarkedCount: 0,
+      }),
+    },
   });
 
   const recApptActions = loadModule('app/receptionist/appointments/actions.ts', {
@@ -574,6 +581,13 @@ test('receptionist actions: blocks receptionist from marking appointment as HOÀ
     '@/app/actions/notifications': { createNotification: async () => ({ success: true }) },
     '@/lib/queue-rules': queueRules,
     '@/lib/queue-service': queueService,
+    '@/lib/appointment-overdue': {
+      syncOverdueAppointmentsAndNotify: async () => ({
+        markedOverdueIds: [],
+        notifiedPatientIds: [],
+        newlyMarkedCount: 0,
+      }),
+    },
   });
 
   const qRes1 = await queueActions.updateQueueStatus(40, 'HOÀN THÀNH');

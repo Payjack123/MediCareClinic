@@ -87,6 +87,7 @@ const PLACEHOLDER_ROOMS = new Set([
 export interface QueueSlotRef {
   id: number;
   doctorId: number;
+  patientId?: number | null;
   room?: string | null;
   doctorName?: string | null;
   queueNumber?: string | null;
@@ -96,6 +97,7 @@ export interface QueueSlotRef {
 export interface ActiveExaminationInfo {
   id: number;
   doctorId: number;
+  patientId?: number | null;
   room?: string | null;
   doctorName?: string | null;
   queueNumber?: string | null;
@@ -193,9 +195,10 @@ export function matchesRoomFilter(
 /**
  * Tìm lượt khám đang ở trạng thái ĐANG KHÁM gây xung đột với lịch hẹn cần gọi:
  * - Cùng bác sĩ (doctorId), HOẶC
- * - Cùng phòng khám vật lý (normalizeRoomKey khác null và trùng nhau).
+ * - Cùng phòng khám vật lý (normalizeRoomKey khác null và trùng nhau), HOẶC
+ * - Cùng bệnh nhân (patientId khác null và trùng nhau — 1 bệnh nhân không thể đồng thời khám ở 2 phòng).
  *
- * Ưu tiên trả về lượt khám trùng cả bác sĩ & phòng, sau đó trùng bác sĩ, sau đó trùng phòng.
+ * Ưu tiên trả về lượt khám trùng cả bác sĩ & phòng, sau đó trùng bác sĩ, trùng phòng, rồi trùng bệnh nhân.
  */
 export function findBlockingExamination(
   target: QueueSlotRef,
@@ -205,6 +208,7 @@ export function findBlockingExamination(
 
   let sameDoctorMatch: ActiveExaminationInfo | null = null;
   let sameRoomMatch: ActiveExaminationInfo | null = null;
+  let samePatientMatch: ActiveExaminationInfo | null = null;
 
   for (const active of activeExams) {
     if (active.id === target.id) continue;
@@ -212,6 +216,9 @@ export function findBlockingExamination(
     const isSameDoctor = active.doctorId === target.doctorId;
     const activeRoomKey = normalizeRoomKey(active.room);
     const isSameRoom = Boolean(targetRoomKey && activeRoomKey && targetRoomKey === activeRoomKey);
+    const isSamePatient = Boolean(
+      target.patientId && active.patientId && target.patientId === active.patientId
+    );
 
     if (isSameDoctor && isSameRoom) {
       return active;
@@ -222,13 +229,16 @@ export function findBlockingExamination(
     if (isSameRoom && !sameRoomMatch) {
       sameRoomMatch = active;
     }
+    if (isSamePatient && !samePatientMatch) {
+      samePatientMatch = active;
+    }
   }
 
-  return sameDoctorMatch ?? sameRoomMatch ?? null;
+  return sameDoctorMatch ?? sameRoomMatch ?? samePatientMatch ?? null;
 }
 
 /**
- * Tạo thông báo tiếng Việt rõ ràng khi không thể gọi bệnh nhân do phòng hoặc bác sĩ đang bận khám.
+ * Tạo thông báo tiếng Việt rõ ràng khi không thể gọi bệnh nhân do phòng, bác sĩ hoặc chính bệnh nhân đang trong lượt khám khác.
  */
 export function formatBlockingExaminationMessage(
   target: QueueSlotRef,
@@ -238,6 +248,9 @@ export function formatBlockingExaminationMessage(
   const blockingRoomKey = normalizeRoomKey(blocking.room);
   const isSameDoctor = blocking.doctorId === target.doctorId;
   const isSameRoom = Boolean(targetRoomKey && blockingRoomKey && targetRoomKey === blockingRoomKey);
+  const isSamePatient = Boolean(
+    target.patientId && blocking.patientId && target.patientId === blocking.patientId
+  );
 
   const doctorLabel = formatDoctorLabel(blocking.doctorName || target.doctorName);
   const roomLabel = (blocking.room || target.room || '').trim();
@@ -253,6 +266,11 @@ export function formatBlockingExaminationMessage(
 
   if (isSameRoom && roomLabel) {
     return `${roomLabel} đang có bệnh nhân ${blocking.patientName}${queueSuffix} đang khám. Vui lòng chờ lượt khám hiện tại kết thúc trước khi gọi bệnh nhân tiếp theo.`;
+  }
+
+  if (isSamePatient) {
+    const locationText = roomLabel ? ` tại ${roomLabel}` : '';
+    return `Bệnh nhân ${blocking.patientName}${queueSuffix} hiện đang khám với ${doctorLabel}${locationText}. Vui lòng chờ lượt khám hiện tại kết thúc trước khi gọi sang phòng khác.`;
   }
 
   return `Phòng khám hoặc bác sĩ hiện đang khám cho bệnh nhân ${blocking.patientName}${queueSuffix}. Vui lòng kết thúc lượt khám hiện tại trước khi gọi bệnh nhân tiếp theo.`;

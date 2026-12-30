@@ -254,6 +254,24 @@ function CreatePrescriptionContent() {
                         <span className="font-bold">⚠️ Tiền sử dị ứng: </span> {activePatient.healthMetric.allergies}
                       </div>
                     )}
+
+                    {workflowStatus && !workflowStatus.hasCheckedIn && (
+                      <div className="mt-3 bg-red-50 text-red-700 text-xs px-3 py-2.5 rounded-lg border border-red-200 font-semibold flex items-start gap-2">
+                        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
+                        <span>{workflowStatus.blockedReason || 'Bệnh nhân hiện không có lượt khám hợp lệ với bạn để kê đơn thuốc.'}</span>
+                      </div>
+                    )}
+
+                    {workflowStatus && workflowStatus.hasCheckedIn && !workflowStatus.canPrescribe && (
+                      <div className="mt-3 bg-amber-50 text-amber-800 text-xs px-3 py-2.5 rounded-lg border border-amber-200 font-medium flex items-start gap-2">
+                        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+                        <span>
+                          {!workflowStatus.hasLabOrder
+                            ? 'Bệnh nhân chưa có phiếu chỉ định xét nghiệm thuộc lượt khám này của bạn. Vui lòng chỉ định và đánh giá kết quả xét nghiệm trước khi phát hành đơn thuốc.'
+                            : 'Bệnh nhân còn xét nghiệm chưa được đánh giá kết quả. Vui lòng hoàn tất đánh giá trước khi phát hành đơn thuốc.'}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -415,8 +433,8 @@ function CreatePrescriptionContent() {
                 <div className="flex gap-4 mt-auto">
                   <button
                     onClick={() => handleSubmit('Nháp')}
-                    disabled={isSubmitting}
-                    className="flex-1 border-2 border-gray-200 text-gray-700 font-bold py-3.5 rounded-xl hover:border-gray-300 hover:bg-gray-50 transition flex items-center justify-center gap-2 disabled:opacity-50"
+                    disabled={isSubmitting || (Boolean(workflowStatus) && !workflowStatus.hasCheckedIn)}
+                    className="flex-1 border-2 border-gray-200 text-gray-700 font-bold py-3.5 rounded-xl hover:border-gray-300 hover:bg-gray-50 transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <Save size={20} /> Lưu nháp
                   </button>

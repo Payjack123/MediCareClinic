@@ -4,6 +4,8 @@ import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
 import { bookingDateAliases } from '@/lib/booking-utils';
 import { extractDisplayPatientName } from '@/lib/queue-rules';
+import { isOverdueAppointmentStatus, OVERDUE_APPOINTMENT_UI_LABEL } from '@/lib/appointment-due';
+import { syncOverdueAppointmentsAndNotify } from '@/lib/appointment-overdue';
 
 export async function getMySchedules(year: number, month: number) {
   try {
@@ -20,6 +22,8 @@ export async function getMySchedules(year: number, month: number) {
     if (!doctorProfile) {
       return { success: false, schedules: [] };
     }
+
+    await syncOverdueAppointmentsAndNotify({ doctorId });
 
     // Format start and end date for the month (YYYY-MM-DD)
     const startDate = new Date(year, month - 1, 1);
@@ -117,6 +121,8 @@ export async function getMySchedules(year: number, month: number) {
            uiStatus = 'Đã hủy';
          } else if (apt.status === 'BỎ LƯỢT' || apt.status === 'Không đến') {
            uiStatus = 'Bỏ lượt';
+         } else if (isOverdueAppointmentStatus(apt.status)) {
+           uiStatus = OVERDUE_APPOINTMENT_UI_LABEL;
          } else if (apt.status === 'ĐÃ XÁC NHẬN' || apt.status === 'ĐÃ CẤP SỐ' || apt.status === 'Đã check-in') {
            uiStatus = 'Đã check-in';
            waitingApt++;

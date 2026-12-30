@@ -3,6 +3,8 @@
 import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
 import { normalizeBookingDate } from '@/lib/booking-utils';
+import { syncOverdueAppointmentsAndNotify } from '@/lib/appointment-overdue';
+import { validateDoctorClinicalAccess } from '@/lib/clinical-guard';
 
 export async function getDoctorPatientsData() {
   try {
@@ -17,6 +19,8 @@ export async function getDoctorPatientsData() {
     });
 
     if (!doctor) return { success: false, message: 'Không tìm thấy bác sĩ' };
+
+    await syncOverdueAppointmentsAndNotify({ doctorId });
 
     // Lấy tất cả lịch khám để phân tích bệnh nhân của bác sĩ
     const appointments = await prisma.appointment.findMany({
@@ -134,12 +138,24 @@ export async function getDoctorPatientsData() {
     });
 
     const formattedPatients = Array.from(uniquePatientsMap.values());
-    formattedPatients.forEach(p => {
-      p.history = historyMap.get(p.id);
-      if (p.hasTodayAppointment && !historyMap.get(p.id).find((h: any) => h.date < todayStr)) {
-        newPatientsTodayCount++;
-      }
-    });
+    await Promise.all(
+      formattedPatients.map(async (p) => {
+        p.history = historyMap.get(p.id);
+        if (p.hasTodayAppointment && !historyMap.get(p.id).find((h: any) => h.date < todayStr)) {
+          newPatientsTodayCount++;
+        }
+        const access = await validateDoctorClinicalAccess({
+          patientId: p.id,
+          doctorId,
+          action: 'medical_record',
+          allowTodayUnpaidCompleted: false,
+          syncOverdue: false,
+        });
+        p.canCreateRecord = access.allowed;
+        p.createRecordBlockedReason = access.allowed ? null : (access.message || null);
+        p.activeAppointmentId = access.allowed ? access.appointment?.id ?? null : null;
+      })
+    );
 
     let inTreatment = 0;
     let completedCount = 0;
@@ -219,6 +235,13 @@ export async function getPatientDetailForDoctor(patientId: number) {
 
     if (!patient) return { success: false, message: 'Không tìm thấy bệnh nhân' };
 
+    const clinicalAccess = await validateDoctorClinicalAccess({
+      patientId,
+      doctorId,
+      action: 'medical_record',
+      allowTodayUnpaidCompleted: false,
+    });
+
     let age = 'N/A';
     if (patient.dob) {
       const dobStr = patient.dob;
@@ -245,6 +268,9 @@ export async function getPatientDetailForDoctor(patientId: number) {
       cccd: patient.patientProfile?.cccd || 'Chưa cập nhật',
       bhyt: patient.patientProfile?.bhyt || 'Chưa cập nhật',
       healthMetric: patient.healthMetric,
+      canCreateRecord: clinicalAccess.allowed,
+      createRecordBlockedReason: clinicalAccess.allowed ? null : (clinicalAccess.message || null),
+      activeAppointmentId: clinicalAccess.allowed ? clinicalAccess.appointment?.id ?? null : null,
       
       // Mảng Lịch hẹn (chuẩn hóa ngày DD/MM/YYYY và sắp xếp giảm dần theo đúng ngày/giờ thực tế)
       appointments: patient.appointmentsAsPatient

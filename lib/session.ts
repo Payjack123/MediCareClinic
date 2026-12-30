@@ -14,18 +14,18 @@
 export const SESSION_COOKIE_NAME = 'medicare_session';
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 ngày
 
-export type SessionRole = 'patient' | 'doctor' | 'receptionist' | 'admin' | 'coordinator';
+export type SessionRole = 'patient' | 'doctor' | 'receptionist' | 'admin';
 
 export interface SessionPayload {
   /** ID người dùng trong bảng users */
   uid: number;
-  /** Vai trò chuẩn hóa chữ thường (patient | doctor | receptionist | admin | coordinator) */
+  /** Vai trò chuẩn hóa chữ thường (patient | doctor | receptionist | admin) */
   role: SessionRole;
   /** Thời điểm hết hạn (Unix timestamp tính bằng giây) */
   exp: number;
 }
 
-const VALID_ROLES = new Set<string>(['patient', 'doctor', 'receptionist', 'admin', 'coordinator']);
+const VALID_ROLES = new Set<string>(['patient', 'doctor', 'receptionist', 'admin']);
 
 /**
  * Lấy khóa bí mật ký phiên từ biến môi trường SESSION_SECRET.

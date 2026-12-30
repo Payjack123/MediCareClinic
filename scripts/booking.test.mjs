@@ -26,6 +26,9 @@ function loadModule(relativePath, dependencies = {}) {
 }
 
 const utils = loadModule('lib/booking-utils.ts');
+const appointmentDue = loadModule('lib/appointment-due.ts', {
+  '@/lib/booking-utils': utils,
+});
 const date = '2099-01-03';
 class PrismaClientKnownRequestError extends Error {}
 
@@ -130,6 +133,7 @@ function fixture() {
     '@/lib/prisma': prisma,
     '@/lib/generated/prisma': { Prisma: { join: ids => ids, PrismaClientKnownRequestError } },
     '@/lib/booking-utils': utils,
+    '@/lib/appointment-due': appointmentDue,
   });
   const input = { bookedById: 1, patientId: 1, doctorId: 10, scheduleId: 1, facilityId: 1, specialtyId: 1, date, time: '08:00', requestId: 'request-a' };
   return { ...service, input, users, schedules, appointments, links, failNext: () => { failNextTransaction = true; } };
@@ -307,6 +311,11 @@ test('patient clinic booking filters by the actual clinic rather than treating i
     'next/cache': { revalidatePath: () => {} },
     '@/lib/booking': { getBookableSchedules: async () => schedules },
     '@/lib/booking-utils': utils,
+    '@/lib/appointment-due': appointmentDue,
+    '@/lib/appointment-overdue': { syncOverdueAppointmentsAndNotify: async () => ({ markedOverdueIds: [], notifiedPatientIds: [], newlyMarkedCount: 0 }) },
+    '@/app/actions/notifications': { createNotification: async () => ({ success: true }) },
+    '@/lib/notification-helpers': { notifyDoctorOfNewBooking: async () => {} },
+    '@/lib/code-generator': { generateUniquePatientCode: async () => 'BN001', withUniqueCodeRetry: async (g, op) => op(await g(0)) },
   });
   const result = await actions.getAvailableSchedules({ facility: 'MediCare Hà Nội', clinicName: 'Phòng Nội', specialty: 'Phòng Nội' });
   assert.equal(result.success, true);
@@ -315,4 +324,60 @@ test('patient clinic booking filters by the actual clinic rather than treating i
   assert.equal(result.schedules[0].doctor.doctorProfile.price, 150000);
   const otherFacility = await actions.getAvailableSchedules({ facility: 'MediCare TP.HCM', clinicName: 'Phòng Nội' });
   assert.equal(otherFacility.schedules.length, 0);
+});
+
+test('same patient cannot book two different time slots with the same doctor OR another doctor while an earlier appointment today is unfinished', async () => {
+  const f = fixture();
+  const firstBooking = await f.bookAppointment({ ...f.input, time: '08:00', requestId: 'req-1' });
+
+  // 1. Đặt tiếp khung 08:30 cùng bác sĩ 10 trong cùng ngày -> PHẢI BỊ CHẶN (DUPLICATE_DOCTOR_DAY)
+  await assert.rejects(
+    f.bookAppointment({ ...f.input, time: '08:30', requestId: 'req-2' }),
+    error => error.code === 'DUPLICATE_DOCTOR_DAY' && /08:00/.test(error.message)
+  );
+  assert.equal(f.appointments.length, 1);
+
+  // 2. Cùng bệnh nhân đặt BÁC SĨ KHÁC (doctorId: 11) lúc 08:30 khi lịch 08:00 với BS 10 CHƯA hoàn thành -> PHẢI BỊ CHẶN (UNFINISHED_APPOINTMENT_SAME_DAY)
+  await assert.rejects(
+    f.bookAppointment({ ...f.input, doctorId: 11, scheduleId: 2, time: '08:30', requestId: 'req-3' }),
+    error => error.code === 'UNFINISHED_APPOINTMENT_SAME_DAY' && /08:00/.test(error.message)
+  );
+  assert.equal(f.appointments.length, 1);
+
+  // 3. Sau khi BS 10 khám XONG (HOÀN THÀNH) -> đặt BS 11 lúc 08:30 trong cùng ngày ĐƯỢC PHÉP
+  f.appointments.find(a => a.id === firstBooking.id).status = 'HOÀN THÀNH';
+  await f.bookAppointment({ ...f.input, doctorId: 11, scheduleId: 2, time: '08:30', requestId: 'req-4' });
+  assert.equal(f.appointments.length, 2);
+
+  // 4. Nhưng kể cả khi BS 10 đã HOÀN THÀNH, đặt lại chính BS 10 lần thứ 2 trong cùng ngày vẫn bị chặn
+  await assert.rejects(
+    f.bookAppointment({ ...f.input, doctorId: 10, scheduleId: 1, time: '09:00', requestId: 'req-5' }),
+    error => error.code === 'DUPLICATE_DOCTOR_DAY'
+  );
+
+  // 5. Race đồng thời 2 khung giờ khác nhau cho 2 bác sĩ khác nhau trên cùng 1 bệnh nhân -> chỉ 1 thành công
+  const fRace = fixture();
+  const raceResults = await Promise.allSettled([
+    fRace.bookAppointment({ ...fRace.input, bookedById: 2, patientId: 2, doctorId: 10, scheduleId: 1, time: '08:00', requestId: 'race-1' }),
+    fRace.bookAppointment({ ...fRace.input, bookedById: 2, patientId: 2, doctorId: 11, scheduleId: 2, time: '08:30', requestId: 'race-2' }),
+  ]);
+  assert.equal(raceResults.filter(r => r.status === 'fulfilled').length, 1);
+  assert.equal(raceResults.find(r => r.status === 'rejected').reason.code, 'UNFINISHED_APPOINTMENT_SAME_DAY');
+});
+
+test('same patient CAN re-book same or another doctor on the same day after cancelling or overdue', async () => {
+  for (const releasedStatus of ['ĐÃ HỦY', 'QUÁ HẠN', 'BỎ LƯỢT']) {
+    const f = fixture();
+    f.appointments.push({
+      id: 99,
+      doctorId: 10,
+      patientId: 1,
+      bookingDate: '03/01/2099',
+      bookingTime: '08:00',
+      status: releasedStatus,
+    });
+    const booked = await f.bookAppointment({ ...f.input, doctorId: 11, scheduleId: 2, time: '08:30', requestId: `rebook-${releasedStatus}` });
+    assert.equal(booked.bookingTime, '08:30');
+    assert.equal(f.appointments.length, 2);
+  }
 });

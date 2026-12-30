@@ -25,6 +25,7 @@ const FALLBACK_EXAM_START_PREFIX = 'medicare_exam_start_';
 
 interface QueueItem {
   id: number;
+  patientId: number;
   doctorId: number;
   queueNumber: string;
   name: string;
@@ -268,6 +269,7 @@ export default function QueuePage() {
     .filter((p) => p.status === 'Đang khám')
     .map((p) => ({
       id: p.id,
+      patientId: p.patientId,
       doctorId: p.doctorId,
       room: p.rawRoom ?? null,
       doctorName: p.doctor,
@@ -279,6 +281,7 @@ export default function QueuePage() {
     findBlockingExamination(
       {
         id: item.id,
+        patientId: item.patientId,
         doctorId: item.doctorId,
         room: item.rawRoom ?? null,
         doctorName: item.doctor,
@@ -549,6 +552,7 @@ export default function QueuePage() {
                       ? formatBlockingExaminationMessage(
                           {
                             id: item.id,
+                            patientId: item.patientId,
                             doctorId: item.doctorId,
                             room: item.rawRoom ?? null,
                             doctorName: item.doctor,

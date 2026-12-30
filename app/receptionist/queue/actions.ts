@@ -155,6 +155,7 @@ export async function getQueueList(dateStr: string) {
 
       return {
         id: appointment.id,
+        patientId: appointment.patientId,
         doctorId: appointment.doctorId,
         queueNumber: appointment.queueNumber || 'N/A',
         name: displayPatientName,
@@ -241,7 +242,7 @@ export async function updateQueueStatus(appointmentId: number, newStatus: string
       data: { status: newStatus },
       select: { patientId: true }
     });
-    if (newStatus === 'ĐÃ HỦY') {
+    if (newStatus === 'ĐÃ HỦY' || newStatus === 'BỎ LƯỢT') {
       await syncPatientInvoices(updated.patientId);
     }
     revalidateQueueViews();

@@ -5,10 +5,23 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { createNotification } from "@/app/actions/notifications";
 import { syncPatientInvoices } from "@/lib/billing";
+import {
+  doesLabTestBelongToDoctor,
+  parseLabNotesJson,
+  validateDoctorClinicalAccess,
+} from "@/lib/clinical-guard";
 
 export async function getLabResults() {
   try {
-    const labTests = await prisma.labTest.findMany({
+    const cookieStore = await cookies();
+    const userIdStr = cookieStore.get("user_id")?.value;
+    const doctorId = userIdStr ? parseInt(userIdStr, 10) : null;
+    const doctorUser =
+      doctorId && Number.isSafeInteger(doctorId)
+        ? await prisma.user.findUnique({ where: { id: doctorId }, select: { id: true, fullName: true } })
+        : null;
+
+    const allLabTests = await prisma.labTest.findMany({
       orderBy: { date: "desc" },
       include: {
         patient: {
@@ -16,6 +29,10 @@ export async function getLabResults() {
         },
       },
     });
+
+    const labTests = doctorUser
+      ? allLabTests.filter((order) => doesLabTestBelongToDoctor(order, doctorUser.id, doctorUser.fullName))
+      : [];
 
     const results = labTests.map((order) => {
       let notesData: any = {};
@@ -96,10 +113,38 @@ export async function evaluateLabResult(dbId: number, evaluation: string, doctor
     const cookieStore = await cookies();
     const userIdStr = cookieStore.get("user_id")?.value;
     const doctorId = userIdStr ? parseInt(userIdStr, 10) : null;
-    const doctorUser =
-      doctorId && Number.isSafeInteger(doctorId)
-        ? await prisma.user.findUnique({ where: { id: doctorId }, select: { id: true, fullName: true } })
-        : null;
+    if (!doctorId || !Number.isSafeInteger(doctorId)) {
+      return { success: false, message: "Chưa đăng nhập tài khoản bác sĩ." };
+    }
+    const doctorUser = await prisma.user.findUnique({
+      where: { id: doctorId },
+      select: { id: true, fullName: true },
+    });
+    if (!doctorUser) {
+      return { success: false, message: "Không tìm thấy thông tin bác sĩ." };
+    }
+
+    if (!doesLabTestBelongToDoctor(order, doctorUser.id, doctorUser.fullName)) {
+      return {
+        success: false,
+        message: "Chỉ bác sĩ trực tiếp chỉ định phiếu xét nghiệm này mới được đánh giá kết quả.",
+      };
+    }
+
+    const parsedOrderNotes = parseLabNotesJson(order.notes);
+    const access = await validateDoctorClinicalAccess({
+      patientId: order.patientId,
+      doctorId: doctorUser.id,
+      appointmentId:
+        typeof parsedOrderNotes?.appointmentId === "number" ? parsedOrderNotes.appointmentId : null,
+      action: "lab_evaluate",
+    });
+    if (!access.allowed) {
+      return {
+        success: false,
+        message: access.message || "Không thể đánh giá kết quả xét nghiệm khi không có lượt khám hợp lệ.",
+      };
+    }
 
     const doctorDisplayName = (doctorUser?.fullName || order.doctorName || "Bác sĩ")
       .replace(/^BS\.?\s*/i, "")

@@ -3,6 +3,7 @@
 import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
 import { generateUniquePatientCode, withUniqueCodeRetry } from '@/lib/code-generator';
+import { getRhFactorLabel, resolveBloodTypeForStorage } from '@/lib/blood-type';
 
 export async function getPatientMedicalRecordsData() {
   try {
@@ -79,7 +80,8 @@ export async function getPatientMedicalRecordsData() {
       phone: patient.phone || 'Chưa cập nhật',
       email: patient.email || 'Chưa có email',
       address: patient.address || 'Chưa cập nhật địa chỉ',
-      bloodType: patient.healthMetric?.bloodType || 'Chưa cập nhật',
+      bloodType: resolveBloodTypeForStorage(patient.healthMetric?.bloodType),
+      rhFactor: getRhFactorLabel(patient.healthMetric?.bloodType),
       healthStatus: patient.healthMetric?.healthStatus || 'Bình thường',
       aiMessage: patient.healthMetric?.aiMessage || 'Không có ghi chú thêm.',
       allergies: patient.healthMetric?.allergies || 'Chưa cập nhật',

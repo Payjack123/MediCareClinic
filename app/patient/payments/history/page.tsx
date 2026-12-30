@@ -5,10 +5,11 @@ import { useRouter } from 'next/navigation';
 import {
   Search, Bell, ChevronDown, Calendar, RotateCcw,
   Eye, Download, CreditCard, Banknote, Building, Info, HelpCircle,
-  ChevronLeft, ChevronRight
+  ChevronLeft, ChevronRight, AlertTriangle
 } from 'lucide-react';
 import PatientSidebar from '@/app/patient/Sidebar';
 import { getPaymentHistoryData } from '@/app/patient/payments/history/actions';
+import { notifyNotificationsUpdated } from '@/lib/notifications-client';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import PatientAccount from '@/components/PatientAccount';
@@ -29,6 +30,9 @@ export default function PaymentHistoryPage() {
       const res = await getPaymentHistoryData();
       if (res.success && res.data) {
         setData(res.data);
+        if (res.data.history?.some((inv: any) => inv.isOverdue || inv.status === 'Quá hạn')) {
+          notifyNotificationsUpdated();
+        }
       }
       setIsLoading(false);
     };
@@ -44,6 +48,7 @@ export default function PaymentHistoryPage() {
   }
 
   const { patientInfo, history } = data;
+  const overdueHistory = history.filter((inv: any) => inv.isOverdue || inv.status === 'Quá hạn');
 
   const filteredHistory = history.filter((inv: any) => {
     const searchLower = searchQuery.toLowerCase();
@@ -131,6 +136,22 @@ export default function PaymentHistoryPage() {
               <h1 className="text-2xl font-black text-gray-900">Danh sách hóa đơn</h1>
               <p className="text-gray-500 text-sm mt-1">Quản lý và theo dõi tất cả hóa đơn thanh toán của bạn.</p>
             </div>
+
+            {overdueHistory.length > 0 && (
+              <div className="bg-red-50 border border-red-200 rounded-2xl p-4 md:p-5 flex items-start gap-3 text-red-800 shadow-sm">
+                <div className="p-2 bg-red-100 text-red-600 rounded-xl shrink-0">
+                  <AlertTriangle size={20} />
+                </div>
+                <div className="space-y-1">
+                  <p className="font-bold text-sm md:text-base text-red-700">
+                    Thông báo: Bạn có {overdueHistory.length} hóa đơn đã quá hạn thanh toán!
+                  </p>
+                  <p className="text-xs md:text-sm text-red-700/90">
+                    Các hóa đơn <strong>{overdueHistory.map((inv: any) => inv.id).join(', ')}</strong> đã quá hạn thanh toán tối đa 3 ngày kể từ ngày tạo. Vui lòng thanh toán sớm để hoàn tất công nợ.
+                  </p>
+                </div>
+              </div>
+            )}
 
             {/* BỘ LỌC */}
             <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm flex flex-col md:flex-row gap-4 md:items-end">
@@ -228,7 +249,14 @@ export default function PaymentHistoryPage() {
                               </div>
                             )}
                           </td>
-                          <td className="px-6 py-5 text-gray-600 font-medium">{inv.date}</td>
+                          <td className="px-6 py-5 text-gray-600 font-medium">
+                            <div>{inv.date}</div>
+                            {inv.dueDate && (
+                              <div className={`text-[11px] mt-0.5 font-semibold ${inv.isOverdue ? 'text-red-600' : 'text-gray-400'}`}>
+                                Hạn TT: {inv.dueDate}
+                              </div>
+                            )}
+                          </td>
                           <td className="px-6 py-5 font-bold text-gray-800">{inv.content}</td>
                           <td className="px-6 py-5 text-gray-600 font-medium">{inv.clinic}</td>
                           <td className="px-6 py-5 font-semibold text-gray-700">{inv.totalAmount || inv.amount}</td>
@@ -236,8 +264,10 @@ export default function PaymentHistoryPage() {
                             {inv.insuranceAmount || '0 ₫'}
                           </td>
                           <td className="px-6 py-5 font-black text-[#2563EB]">{inv.amount}</td>
-                          <td className="px-6 py-5 text-center">
-                            <span className={`px-3 py-1 rounded-md text-[11px] font-bold border inline-block ${inv.statusColor}`}>{inv.status}</span>
+                  <td className="px-6 py-5 text-center">
+                            <span className={`px-3 py-1 rounded-md text-[11px] font-bold border inline-block ${inv.statusColor}`}>
+                              {inv.status === 'Quá hạn' ? 'Đã quá hạn' : inv.status}
+                            </span>
                           </td>
                           <td className="px-6 py-5">
                             <div className="flex items-center gap-2">
@@ -314,7 +344,7 @@ export default function PaymentHistoryPage() {
                   <Info size={18} /> Lưu ý
                 </h3>
                 <ul className="list-disc pl-5 space-y-1.5 text-sm text-gray-700 font-medium">
-                  <li>Hóa đơn có trạng thái <span className="font-bold">"Chờ thanh toán"</span> vui lòng thanh toán trước khi đến khám.</li>
+                  <li>Hạn thanh toán hóa đơn tối đa <span className="font-bold">3 ngày</span> kể từ lúc tạo hóa đơn. Sau thời hạn này, hệ thống sẽ tự động chuyển sang trạng thái <span className="font-bold text-red-600">Đã quá hạn</span> và gửi thông báo nhắc thanh toán.</li>
                   <li>Bạn có thể tải hóa đơn điện tử (PDF) để lưu trữ hoặc gửi cho bảo hiểm (nếu cần).</li>
                 </ul>
               </div>

@@ -6,7 +6,7 @@
  * Server Component:
  * 1. Đọc cookie `medicare_session` và xác thực chữ ký số HMAC-SHA256 + hạn `exp`.
  * 2. Đối chiếu `session.role` với tiền tố đường dẫn (`/patient`, `/doctor`,
- *    `/receptionist`, `/admin`, `/coordinator`).
+ *    `/receptionist`, `/admin`).
  * 3. Nếu cookie bị sửa thủ công (`user_id` hoặc `medicare_session`), chữ ký sẽ
  *    không khớp -> tự động từ chối và chuyển về `/login`.
  */
@@ -91,6 +91,5 @@ export const config = {
     '/doctor/:path*',
     '/receptionist/:path*',
     '/admin/:path*',
-    '/coordinator/:path*',
   ],
 };

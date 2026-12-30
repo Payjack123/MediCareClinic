@@ -7,6 +7,7 @@ import { bookingDateAliases } from '@/lib/booking-utils';
 import { isExaminingStatus } from '@/lib/queue-rules';
 import { callAppointmentToExamination } from '@/lib/queue-service';
 import { revalidatePath } from 'next/cache';
+import { syncOverdueAppointmentsAndNotify } from '@/lib/appointment-overdue';
 
 export async function getAppointments(filters?: { search?: string, date?: string, status?: string }) {
   try {
@@ -14,6 +15,8 @@ export async function getAppointments(filters?: { search?: string, date?: string
     if (cookieStore.get('user_role')?.value !== 'admin') {
       return { success: false, message: 'Không có quyền truy cập' };
     }
+
+    await syncOverdueAppointmentsAndNotify();
 
     const whereClause: any = {};
 
@@ -115,6 +118,8 @@ export async function getAppointmentById(id: number) {
     if (cookieStore.get('user_role')?.value !== 'admin') {
       return { success: false, message: 'Không có quyền truy cập' };
     }
+
+    await syncOverdueAppointmentsAndNotify({ appointmentId: id });
 
     const appointment = await prisma.appointment.findUnique({
       where: { id },

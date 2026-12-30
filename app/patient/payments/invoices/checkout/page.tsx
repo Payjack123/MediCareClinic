@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ChevronLeft, Loader2, Landmark, Wallet, Users, ShieldCheck, Lock, ArrowLeft,
-  CheckCircle2, Copy, Check, FileText, Receipt, Clock
+  CheckCircle2, Copy, Check, FileText, Receipt, Clock, AlertTriangle
 } from 'lucide-react';
 import QRCode from 'react-qr-code';
 import { getPatientBillingData, confirmInvoicePayment, checkPayment } from '@/app/patient/payments/invoices/actions';
@@ -284,6 +284,8 @@ function InvoicePaymentContent() {
     );
   }
 
+  const isOverdue = Boolean(activeInvoice.isOverdue || activeInvoice.status === 'Quá hạn');
+
   return (
     <div className="w-full max-w-2xl mx-auto space-y-6">
       
@@ -295,12 +297,27 @@ function InvoicePaymentContent() {
         </Link>
       </div>
 
+      {isOverdue && (
+        <div className="bg-red-50 border border-red-200 rounded-2xl p-4 flex items-start gap-3 text-red-800">
+          <AlertTriangle size={20} className="text-red-600 shrink-0 mt-0.5" />
+          <div className="text-sm">
+            <p className="font-bold text-red-700">Thông báo: Hóa đơn đã quá hạn thanh toán!</p>
+            <p className="text-xs text-red-700/90 mt-0.5">
+              Hạn cuối là <strong>{activeInvoice.dueDateTime || activeInvoice.dueDate}</strong> (tối đa 3 ngày kể từ ngày tạo {activeInvoice.date}). Vui lòng hoàn tất thanh toán ngay.
+            </p>
+          </div>
+        </div>
+      )}
+
       <div className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-gray-100 animate-in fade-in slide-in-from-bottom-4 duration-500">
         
         <div className="text-center mb-8 pb-8 border-b border-gray-100">
           <h2 className="font-bold text-gray-500 mb-2">Số tiền cần thanh toán</h2>
           <p className="font-black text-4xl xl:text-5xl text-[#2563EB]">{activeInvoice.final} <span className="text-3xl">₫</span></p>
-          <p className="text-sm text-gray-500 mt-2">Mã hóa đơn: <strong className="text-gray-900">{activeInvoice.id}</strong></p>
+          <p className="text-sm text-gray-500 mt-2">
+            Mã hóa đơn: <strong className="text-gray-900">{activeInvoice.id}</strong> • Hạn thanh toán:{' '}
+            <strong className={isOverdue ? 'text-red-600' : 'text-orange-600'}>{activeInvoice.dueDate}</strong>
+          </p>
         </div>
 
         <h3 className="font-bold text-gray-900 mb-4 text-lg">Chọn phương thức thanh toán</h3>

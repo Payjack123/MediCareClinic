@@ -47,6 +47,7 @@ type QueueTxClient = Prisma.TransactionClient;
 
 const activeAppointmentSelect = {
   id: true,
+  patientId: true,
   doctorId: true,
   appointmentCode: true,
   room: true,
@@ -66,6 +67,7 @@ function buildBookingDateFilter(dateStr: string) {
 
 function toActiveExamInfo(apt: {
   id: number;
+  patientId?: number | null;
   doctorId: number;
   room: string | null;
   queueNumber: string | null;
@@ -75,6 +77,7 @@ function toActiveExamInfo(apt: {
 }): ActiveExaminationInfo {
   return {
     id: apt.id,
+    patientId: apt.patientId ?? null,
     doctorId: apt.doctorId,
     room: apt.room,
     queueNumber: apt.queueNumber,
@@ -163,7 +166,7 @@ export async function callAppointmentToExamination(
         async (tx) => {
           const initialTarget = await tx.appointment.findUnique({
             where: { id: appointmentId },
-            select: { id: true, doctorId: true, room: true, bookingDate: true },
+            select: { id: true, patientId: true, doctorId: true, room: true, bookingDate: true },
           });
 
           if (!initialTarget) {
@@ -177,19 +180,20 @@ export async function callAppointmentToExamination(
           const dateFilter = buildBookingDateFilter(initialTarget.bookingDate);
           const targetRoomKey = normalizeRoomKey(initialTarget.room);
 
-          // Tìm toàn bộ doctorId liên quan (cùng bác sĩ, cùng phòng hoặc đang khám trong ngày) để khóa hàng theo thứ tự tăng dần
+          // Tìm toàn bộ doctorId liên quan (cùng bác sĩ, cùng phòng hoặc cùng bệnh nhân đang khám trong ngày) để khóa hàng theo thứ tự tăng dần
           const relatedAppointments = await tx.appointment.findMany({
             where: {
               bookingDate: dateFilter,
               status: { in: [...EXAMINING_STATUSES, ...CALLABLE_QUEUE_STATUSES] },
             },
-            select: { doctorId: true, room: true },
+            select: { patientId: true, doctorId: true, room: true },
           });
 
           const doctorIdsToLock = [initialTarget.doctorId];
           for (const apt of relatedAppointments) {
             if (
               apt.doctorId === initialTarget.doctorId ||
+              (initialTarget.patientId && apt.patientId === initialTarget.patientId) ||
               (targetRoomKey && normalizeRoomKey(apt.room) === targetRoomKey)
             ) {
               doctorIdsToLock.push(apt.doctorId);
@@ -232,6 +236,7 @@ export async function callAppointmentToExamination(
           const activeExams = activeAppointments.map(toActiveExamInfo);
           const targetRef = {
             id: target.id,
+            patientId: target.patientId ?? null,
             doctorId: target.doctorId,
             room: target.room,
             doctorName: target.doctor?.fullName ? formatDoctorLabel(target.doctor.fullName) : null,
@@ -368,6 +373,7 @@ export async function callNextAvailableAppointment(
           const activeExams = activeAppointments.map(toActiveExamInfo);
           const waitingRefs = filteredWaiting.map((apt) => ({
             id: apt.id,
+            patientId: apt.patientId ?? null,
             doctorId: apt.doctorId,
             appointmentCode: apt.appointmentCode,
             room: apt.room,

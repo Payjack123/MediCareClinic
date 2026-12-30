@@ -3,8 +3,9 @@
 
 import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
-import { ARRIVED_APPOINTMENT_STATUSES, syncPatientInvoices } from '@/lib/billing';
+import { BILLABLE_APPOINTMENT_STATUSES, syncPatientInvoices } from '@/lib/billing';
 import { generateUniquePatientCode, withUniqueCodeRetry } from '@/lib/code-generator';
+import { syncOverdueAppointmentsAndNotify } from '@/lib/appointment-overdue';
 
 export async function getPatientDashboardData() {
   try {
@@ -35,14 +36,18 @@ export async function getPatientDashboardData() {
       if (user.patientProfile) user.patientProfile.patientCode = generatedCode;
     }
 
-    // Đồng bộ lại hóa đơn hợp lệ trước khi tải dữ liệu Dashboard
+    // Tự động rà soát lịch hẹn quá hạn và đồng bộ hóa đơn trước khi tải Dashboard
+    const overdueSync = await syncOverdueAppointmentsAndNotify({ patientIds: [userId] });
     await syncPatientInvoices(userId);
 
     const [metric, appointments, prescriptions, labTests, notifications, medicalRecords, invoices] = await Promise.all([
       prisma.healthMetric.findUnique({ where: { patientId: userId } }),
       
       prisma.appointment.findMany({ 
-        where: { patientId: userId }, 
+        where: {
+          patientId: userId,
+          status: { in: ['CHỜ XÁC NHẬN', 'ĐÃ XÁC NHẬN', 'ĐÃ CẤP SỐ', 'ĐANG KHÁM'] },
+        }, 
         orderBy: { createdAt: 'desc' }, 
         take: 3,
         include: { doctor: { select: { fullName: true } } } 
@@ -78,7 +83,7 @@ export async function getPatientDashboardData() {
           OR: [
             { status: 'Đã thanh toán' },
             { appointmentId: null },
-            { appointment: { status: { in: [...ARRIVED_APPOINTMENT_STATUSES] } } },
+            { appointment: { status: { in: [...BILLABLE_APPOINTMENT_STATUSES] } } },
           ],
         },
         orderBy: { createdAt: 'desc' },
@@ -98,7 +103,8 @@ export async function getPatientDashboardData() {
         labTests,
         notifications,
         medicalRecord: medicalRecords,
-        invoices
+        invoices,
+        newlyMarkedOverdueCount: overdueSync.newlyMarkedCount,
       }
     };
   } catch (error) {

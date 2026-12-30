@@ -2,36 +2,28 @@
 
 import prisma from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
-import { ARRIVED_APPOINTMENT_STATUSES, UNPAID_INVOICE_STATUSES } from '@/lib/billing';
-import { normalizeBookingDate, vietnamDateTime } from '@/lib/booking-utils';
+import {
+  BILLABLE_APPOINTMENT_STATUSES,
+  syncOverdueInvoicesAndNotify,
+  UNPAID_INVOICE_STATUSES,
+} from '@/lib/billing';
+import { evaluateInvoiceDueStatus } from '@/lib/invoice-due';
 import { generateUniquePaymentRef, withUniqueCodeRetry } from '@/lib/code-generator';
 
 function formatFeeInvoice(invoice: any) {
   const hasInsurance = !!invoice.patient?.patientProfile?.bhyt;
-  const todayIso = vietnamDateTime().date;
-  const bookingIso = invoice.appointment?.bookingDate
-    ? normalizeBookingDate(invoice.appointment.bookingDate)
-    : null;
-  const createdIso = vietnamDateTime(invoice.createdAt).date;
-  const referenceIso = bookingIso || createdIso;
-
-  const isOverdue = invoice.status === 'Quá hạn' || (Boolean(referenceIso) && referenceIso < todayIso);
-
-  const displayDate =
-    invoice.appointment?.bookingDate ||
-    new Date(invoice.createdAt).toLocaleDateString('vi-VN', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      timeZone: 'Asia/Ho_Chi_Minh',
-    });
+  const dueEval = evaluateInvoiceDueStatus(invoice.createdAt, invoice.status);
 
   return {
     id: invoice.id,
     invoiceCode: invoice.invoiceCode,
-    status: isOverdue ? 'Quá hạn' : 'Chờ thanh toán',
-    isOverdue,
-    date: displayDate,
+    status: dueEval.isOverdue ? 'Quá hạn' : 'Chờ thanh toán',
+    isOverdue: dueEval.isOverdue,
+    overdueDays: dueEval.overdueDays,
+    remainingDays: dueEval.remainingDays,
+    date: dueEval.issuedDate,
+    dueDate: dueEval.dueDate,
+    dueDateTime: dueEval.dueDateTime,
     specialty: invoice.appointment?.specialty || 'Khám bệnh',
     patient: {
       id: invoice.patient?.patientProfile?.patientCode || `BN${invoice.patient?.id}`,
@@ -56,12 +48,13 @@ function formatFeeInvoice(invoice: any) {
 
 export async function getUnpaidInvoices() {
   try {
+    await syncOverdueInvoicesAndNotify();
     const invoices = await prisma.invoice.findMany({
       where: {
         status: { in: [...UNPAID_INVOICE_STATUSES] },
         OR: [
           { appointmentId: null },
-          { appointment: { status: { in: [...ARRIVED_APPOINTMENT_STATUSES] } } },
+          { appointment: { status: { in: [...BILLABLE_APPOINTMENT_STATUSES] } } },
         ],
       },
       include: {
@@ -100,6 +93,8 @@ export async function getInvoiceForFeeByIdOrCode(idOrCode: string) {
     if (!clean) {
       return { success: false, message: 'Mã hóa đơn không hợp lệ.' };
     }
+
+    await syncOverdueInvoicesAndNotify();
 
     const numericId = /^\d+$/.test(clean) ? parseInt(clean, 10) : null;
     const invoice = await prisma.invoice.findFirst({
@@ -151,7 +146,7 @@ export async function searchInvoice(query: string) {
       return { success: false, message: 'Vui lòng nhập từ khóa tìm kiếm' };
     }
 
-    // Chỉ tìm hóa đơn chưa thanh toán của các lịch hẹn đã được lễ tân xác nhận đến
+    // Chỉ tìm hóa đơn chưa thanh toán của các lượt khám bác sĩ đã hoàn tất
     const invoices = await prisma.invoice.findMany({
       where: {
         AND: [
@@ -167,7 +162,7 @@ export async function searchInvoice(query: string) {
           {
             OR: [
               { appointmentId: null },
-              { appointment: { status: { in: [...ARRIVED_APPOINTMENT_STATUSES] } } },
+              { appointment: { status: { in: [...BILLABLE_APPOINTMENT_STATUSES] } } },
             ],
           },
         ],

@@ -1,16 +1,16 @@
 'use client';
 
-import { performLogout } from '@/lib/auth-client';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { 
-  Search, Bell, Clock, Plus, Eye, Filter, CalendarDays
+  Search, Clock, Plus, Eye, Filter, CalendarDays
 } from 'lucide-react';
 import dayjs from 'dayjs';
 import toast from 'react-hot-toast';
 
 import Sidebar from '@/app/admin/Sidebar';
+import AdminAccount from '@/components/AdminAccount';
 import { getAppointments } from '@/app/admin/appointments/actions';
 
 export default function AdminAppointmentsPage() {
@@ -45,8 +45,6 @@ export default function AdminAppointmentsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleLogout = async () => { await performLogout('/login'); };
-
   const currentDateTime = dayjs().format('DD/MM/YYYY HH:mm');
 
   const getStatusBadge = (status: string) => {
@@ -56,7 +54,10 @@ export default function AdminAppointmentsPage() {
       case 'Đã check-in': return 'bg-amber-100 text-amber-700';
       case 'Đang khám': return 'bg-purple-100 text-purple-700';
       case 'Đã khám': return 'bg-emerald-100 text-emerald-700';
-      case 'Đã hủy': return 'bg-red-100 text-red-700';
+      case 'Đã hủy':
+      case 'ĐÃ HỦY': return 'bg-red-100 text-red-700';
+      case 'QUÁ HẠN':
+      case 'Quá hạn': return 'bg-orange-100 text-orange-700';
       case 'Không đến': return 'bg-slate-100 text-slate-700';
       default: return 'bg-slate-100 text-slate-700';
     }
@@ -70,7 +71,7 @@ export default function AdminAppointmentsPage() {
       <main className="flex-1 flex flex-col h-screen overflow-hidden">
         
         {/* TOP HEADER */}
-        <header className="h-20 bg-white border-b border-slate-200 flex items-center justify-between px-8 shrink-0 z-10 shadow-sm">
+        <header className="h-20 bg-white border-b border-slate-200 flex items-center justify-between px-8 shrink-0 z-30 shadow-sm">
           <div className="flex items-center gap-6">
             <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
               <CalendarDays className="text-blue-600"/> Quản lý Lịch hẹn
@@ -80,21 +81,7 @@ export default function AdminAppointmentsPage() {
             <div className="text-sm font-medium text-slate-500 bg-slate-100 px-4 py-2 rounded-full border border-slate-200 flex items-center gap-2">
               <Clock size={16}/> {currentDateTime}
             </div>
-            
-            <div className="flex items-center gap-4 pl-6 border-l border-slate-200">
-              <button className="relative p-2 text-slate-500 hover:bg-slate-100 rounded-full transition">
-                <Bell size={20}/>
-              </button>
-              <div className="flex items-center gap-3 cursor-pointer group" onClick={handleLogout}>
-                <div className="text-right">
-                  <p className="text-sm font-bold text-slate-900 group-hover:text-blue-600 transition-colors">Admin</p>
-                  <p className="text-xs text-slate-500">Super Admin</p>
-                </div>
-                <div className="w-10 h-10 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold border-2 border-white shadow-sm group-hover:bg-blue-600 transition-colors">
-                  AD
-                </div>
-              </div>
-            </div>
+            <AdminAccount />
           </div>
         </header>
 
@@ -138,6 +125,7 @@ export default function AdminAppointmentsPage() {
                 <option value="Đang khám">Đang khám</option>
                 <option value="Đã khám">Đã khám</option>
                 <option value="Đã hủy">Đã hủy</option>
+                <option value="QUÁ HẠN">Quá hạn</option>
                 <option value="Không đến">Không đến</option>
               </select>
               

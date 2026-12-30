@@ -3,9 +3,12 @@
 import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
 import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/session';
+import { syncOverdueAppointmentsAndNotify } from '@/lib/appointment-overdue';
 
 export async function getDashboardData() {
   try {
+    await syncOverdueAppointmentsAndNotify();
+
     // Get today's date formatted as 'dd/MM/yyyy' using native JS
     const todayDate = new Date();
     const today = `${String(todayDate.getDate()).padStart(2, '0')}/${String(todayDate.getMonth() + 1).padStart(2, '0')}/${todayDate.getFullYear()}`;
@@ -45,7 +48,7 @@ export async function getDashboardData() {
     const examiningCount = todayAppointments.filter((a) => a.status === 'ĐANG KHÁM').length;
     const completedCount = todayAppointments.filter((a) => a.status === 'HOÀN THÀNH').length;
     const pendingCheckInCount = todayAppointments.filter((a) => a.status === 'CHỜ XÁC NHẬN').length;
-    const cancelledCount = todayAppointments.filter((a) => a.status === 'ĐÃ HỦY').length;
+    const cancelledCount = todayAppointments.filter((a) => a.status === 'ĐÃ HỦY' || a.status === 'QUÁ HẠN' || a.status === 'Quá hạn').length;
 
     // 2. Current Queue (Exclude Completed and Cancelled)
     const currentQueue = todayAppointments.filter(

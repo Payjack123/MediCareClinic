@@ -185,7 +185,7 @@ export async function getReceptionistReportData(filters: ReportFilterParams = {}
     const waitingStatuses = ['CHỜ XÁC NHẬN', 'Đang chờ', 'Đã đặt', 'ĐÃ XÁC NHẬN'];
     const examiningStatuses = ['ĐANG KHÁM', 'Đang khám'];
     const completedStatuses = ['HOÀN THÀNH', 'Đã khám'];
-    const cancelledStatuses = ['ĐÃ HỦY', 'Đã hủy', 'Không đến', 'Vắng mặt'];
+    const cancelledStatuses = ['ĐÃ HỦY', 'Đã hủy', 'Không đến', 'Vắng mặt', 'QUÁ HẠN', 'Quá hạn'];
 
     let checkedInCount = 0;
     let waitingCount = 0;
@@ -204,7 +204,7 @@ export async function getReceptionistReportData(filters: ReportFilterParams = {}
         examiningCount++;
       } else if (s === 'HOÀN THÀNH' || s === 'ĐÃ KHÁM') {
         completedCount++;
-      } else if (s === 'ĐÃ HỦY' || s === 'HỦY' || s === 'VẮNG MẶT') {
+      } else if (s === 'ĐÃ HỦY' || s === 'HỦY' || s === 'VẮNG MẶT' || s === 'QUÁ HẠN' || s === 'KHÔNG ĐẾN') {
         cancelledCount++;
       } else if (s === 'CHỜ XÁC NHẬN' || s === 'ĐÃ XÁC NHẬN' || s === 'ĐANG CHỜ') {
         waitingCount++;

@@ -5,8 +5,13 @@ import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { createNotification } from '@/app/actions/notifications';
 import { notifyReceptionistsOfPatientPayment } from '@/lib/notification-helpers';
-import { ARRIVED_APPOINTMENT_STATUSES, getPatientInsuranceCoverage, syncPatientInvoices } from '@/lib/billing';
-import { normalizeBookingDate, vietnamDateTime } from '@/lib/booking-utils';
+import {
+  BILLABLE_APPOINTMENT_STATUSES,
+  syncPatientInvoices,
+} from '@/lib/billing';
+import { getInvoiceBhytSnapshotsMap } from '@/lib/insurance-verification';
+import { evaluateInvoiceDueStatus } from '@/lib/invoice-due';
+import { vietnamDateTime } from '@/lib/booking-utils';
 import { generateUniquePaymentRef, withUniqueCodeRetry } from '@/lib/code-generator';
 
 function generatePaymentReceiptCode(invoiceId: number): string {
@@ -51,17 +56,17 @@ export async function getPatientBillingData() {
       return { success: false, message: 'Không tìm thấy thông tin bệnh nhân' };
     }
 
-    // Chỉ đồng bộ hóa đơn cho lịch hẹn đã được lễ tân xác nhận đến (Check-in)
+    // Đồng bộ hóa đơn cho các lượt khám đã được bác sĩ HOÀN THÀNH + tự động kiểm tra quá hạn 3 ngày
     await syncPatientInvoices(patientId);
 
-    // Lấy danh sách hóa đơn hợp lệ (ẩn các hóa đơn chưa thanh toán của lịch chưa Check-in)
+    // Lấy danh sách hóa đơn hợp lệ (đã thanh toán, đã hủy để đối soát, hoặc thuộc lượt khám bác sĩ đã HOÀN THÀNH)
     const finalInvoices = await prisma.invoice.findMany({
       where: {
         patientId,
         OR: [
-          { status: 'Đã thanh toán' },
+          { status: { in: ['Đã thanh toán', 'Đã hủy', 'Hủy'] } },
           { appointmentId: null },
-          { appointment: { status: { in: [...ARRIVED_APPOINTMENT_STATUSES] } } },
+          { appointment: { status: { in: [...BILLABLE_APPOINTMENT_STATUSES] } } },
         ],
       },
       include: {
@@ -72,47 +77,66 @@ export async function getPatientBillingData() {
       orderBy: { createdAt: 'desc' },
     });
 
+    const snapshotMap = await getInvoiceBhytSnapshotsMap(finalInvoices.map((i) => i.id));
+    const now = new Date();
     let paidCount = 0;
     let unpaidCount = 0;
+    let overdueCount = 0;
     let totalExpense = 0;
     let overdueInvoice: any = null;
 
-    const formattedInvoices = finalInvoices.map((inv, idx) => {
-      let statusColor = 'text-yellow-700 bg-yellow-100 border-yellow-200';
-      let uiStatus = inv.status;
+    const formattedInvoices = finalInvoices.map((inv) => {
+      const dueEval = evaluateInvoiceDueStatus(inv.createdAt, inv.status, now);
+      let statusColor = 'text-orange-700 bg-orange-100 border-orange-200';
+      const uiStatus = dueEval.effectiveStatus;
 
       if (inv.status === 'Đã thanh toán') {
         statusColor = 'text-green-700 bg-green-100 border-green-200';
         paidCount++;
         totalExpense += inv.finalAmount;
-      } else if (inv.status === 'Hủy') {
+      } else if (inv.status === 'Hủy' || inv.status === 'Đã hủy') {
         statusColor = 'text-gray-500 bg-gray-100 border-gray-200';
       } else {
         unpaidCount++;
-        if (idx === 0 && unpaidCount === 1) {
-          overdueInvoice = {
-            id: inv.invoiceCode,
-            amount: inv.finalAmount.toLocaleString('vi-VN'),
-          };
+        if (dueEval.isOverdue) {
+          statusColor = 'text-red-700 bg-red-100 border-red-200';
+          overdueCount++;
+          if (!overdueInvoice) {
+            overdueInvoice = {
+              id: inv.invoiceCode,
+              amount: inv.finalAmount.toLocaleString('vi-VN'),
+              dueDate: dueEval.dueDate,
+              dueDateTime: dueEval.dueDateTime,
+              overdueDays: dueEval.overdueDays,
+            };
+          }
         }
       }
 
-      const invoiceDate = inv.appointment?.bookingDate || inv.createdAt.toLocaleDateString('vi-VN');
-      const policyDate = normalizeBookingDate(inv.appointment?.bookingDate || '') || vietnamDateTime(inv.createdAt).date;
-      const insuranceInfo = getPatientInsuranceCoverage(patient.patientProfile, policyDate);
+      const lockedSnapshot = snapshotMap.get(inv.id);
+      const appliedPercent =
+        lockedSnapshot?.applied
+          ? lockedSnapshot.coveragePercent
+          : inv.totalAmount > 0 && inv.insuranceAmount > 0
+            ? Math.min(100, Math.round((inv.insuranceAmount / inv.totalAmount) * 100))
+            : 0;
 
       return {
         id: inv.invoiceCode,
         rawId: inv.id,
-        date: invoiceDate,
-        dueDate: invoiceDate,
+        date: dueEval.issuedDate,
+        dueDate: dueEval.dueDate,
+        dueDateTime: dueEval.dueDateTime,
+        isOverdue: dueEval.isOverdue,
+        overdueDays: dueEval.overdueDays,
+        remainingDays: dueEval.remainingDays,
         facility: inv.appointment?.room || 'Phòng khám đa khoa MediCare',
         doctor: `BS. ${inv.doctor?.fullName || 'N/A'}`,
         specialty: inv.appointment?.specialty || 'Nội tổng quát',
         total: inv.totalAmount.toLocaleString('vi-VN'),
         insurance: inv.insuranceAmount.toLocaleString('vi-VN'),
-        insurancePercent: insuranceInfo.coveragePercent,
-        bhytCode: patient.patientProfile?.bhyt || '',
+        insurancePercent: appliedPercent,
+        bhytCode: lockedSnapshot?.cardNumber || (inv.insuranceAmount > 0 ? patient.patientProfile?.bhyt || '' : ''),
         final: inv.finalAmount.toLocaleString('vi-VN'),
         finalRaw: inv.finalAmount,
         status: uiStatus,
@@ -124,7 +148,7 @@ export async function getPatientBillingData() {
           total: (item.total || item.price * (item.quantity || 1)).toLocaleString('vi-VN'),
         })),
         paymentDate: inv.status === 'Đã thanh toán'
-          ? (inv.paymentDate ? formatVietnamDateTime(inv.paymentDate) : invoiceDate)
+          ? (inv.paymentDate ? formatVietnamDateTime(inv.paymentDate) : dueEval.issuedDate)
           : 'Chưa có',
         paymentMethod: inv.paymentMethod || null,
         paymentRef: inv.paymentRef || null,
@@ -135,6 +159,7 @@ export async function getPatientBillingData() {
       totalInvoices: formattedInvoices.length,
       paidCount,
       unpaidCount,
+      overdueCount,
       totalExpense: totalExpense.toLocaleString('vi-VN'),
       overdueInvoice,
     };

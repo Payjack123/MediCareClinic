@@ -28,6 +28,7 @@ export default function PatientAppointmentsPage() {
   const [doctorsList, setDoctorsList] = useState<any[]>([]);
   const [bookedTimes, setBookedTimes] = useState<string[]>([]);
   const [doctorSchedules, setDoctorSchedules] = useState<any[]>([]);
+  const [patientActiveBookings, setPatientActiveBookings] = useState<any[]>([]);
 
   const [facilities, setFacilities] = useState<any[]>([]);
   const [specialties, setSpecialties] = useState<any[]>([]);
@@ -224,7 +225,10 @@ export default function PatientAppointmentsPage() {
     const fetchSchedules = async () => {
       if (bookingData.doctorId || bookingData.specialty || bookingData.facility) {
         const res = await getAvailableSchedules(bookingData);
-        if (active) setDoctorSchedules(res.success ? res.schedules : []);
+        if (active) {
+          setDoctorSchedules(res.success ? res.schedules : []);
+          setPatientActiveBookings(res.success ? (res.patientActiveBookings || []) : []);
+        }
       } else {
         setDoctorSchedules([]);
       }
@@ -272,6 +276,7 @@ export default function PatientAppointmentsPage() {
         toast.error(res.message || 'Không thể đặt lịch. Vui lòng chọn lại giờ khám.');
         const schedules = await getAvailableSchedules(bookingData);
         setDoctorSchedules(schedules.success ? schedules.schedules : []);
+        setPatientActiveBookings(schedules.success ? (schedules.patientActiveBookings || []) : []);
         setStep(3);
       }
     } catch {
@@ -413,6 +418,7 @@ export default function PatientAppointmentsPage() {
                   bookingMethod={bookingMethod}
                   bookedTimes={bookedTimes}
                   doctorSchedules={doctorSchedules}
+                  patientActiveBookings={patientActiveBookings}
                 />
               )}
               {/* STEP 4: XÁC NHẬN */}

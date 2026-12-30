@@ -3,13 +3,21 @@
 import prisma from "@/lib/prisma";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { getPatientClinicalWorkflowStatus } from "@/lib/billing";
 import { createNotification } from "@/app/actions/notifications";
 import { generateUniqueLabTestCode, withUniqueCodeRetry } from "@/lib/code-generator";
+import { doesLabTestBelongToDoctor, validateDoctorClinicalAccess } from "@/lib/clinical-guard";
 
 export async function getTestOrders() {
   try {
-    const labTests = await prisma.labTest.findMany({
+    const cookieStore = await cookies();
+    const userIdStr = cookieStore.get("user_id")?.value;
+    const doctorId = userIdStr ? parseInt(userIdStr, 10) : null;
+    const doctorUser =
+      doctorId && Number.isSafeInteger(doctorId)
+        ? await prisma.user.findUnique({ where: { id: doctorId }, select: { id: true, fullName: true } })
+        : null;
+
+    const allLabTests = await prisma.labTest.findMany({
       orderBy: { date: "desc" },
       include: {
         patient: {
@@ -17,6 +25,10 @@ export async function getTestOrders() {
         },
       },
     });
+
+    const labTests = doctorUser
+      ? allLabTests.filter((order) => doesLabTestBelongToDoctor(order, doctorUser.id, doctorUser.fullName))
+      : [];
 
     const formattedOrders = labTests.map((order) => {
       let notesData: any = { priority: "normal", reason: "", instructions: "" };
@@ -103,6 +115,19 @@ export async function searchPatients(query: string) {
           formattedDob = `${parts[2]}/${parts[1]}/${parts[0]}`;
         }
       }
+
+      const cookieStore = await cookies();
+      const userIdStr = cookieStore.get("user_id")?.value;
+      const doctorId = userIdStr ? parseInt(userIdStr, 10) : null;
+      const clinicalAccess =
+        doctorId && Number.isSafeInteger(doctorId)
+          ? await validateDoctorClinicalAccess({
+              patientId: patient.id,
+              doctorId,
+              action: "lab_order",
+            })
+          : { allowed: false, message: "Chưa đăng nhập tài khoản bác sĩ.", appointment: null };
+
       return {
         success: true,
         data: {
@@ -111,6 +136,8 @@ export async function searchPatients(query: string) {
           gender: patient.gender || "Khác",
           patientCode: patient.patientProfile?.patientCode || "",
           cccd: patient.patientProfile?.cccd || "N/A",
+          canOrderLab: clinicalAccess.allowed,
+          blockReason: clinicalAccess.allowed ? null : (clinicalAccess.message || "Không thể chỉ định xét nghiệm."),
         },
       };
     }
@@ -133,12 +160,25 @@ export async function createTestOrder(data: {
   status: string;
 }) {
   try {
-    // Yêu cầu lễ tân xác nhận bệnh nhân đã đến trước khi chỉ định xét nghiệm
-    const workflow = await getPatientClinicalWorkflowStatus(data.patientId);
-    if (!workflow.hasCheckedIn) {
+    const cookieStore = await cookies();
+    const userIdStr = cookieStore.get("user_id")?.value;
+    const doctorId = userIdStr ? parseInt(userIdStr, 10) : null;
+    if (!doctorId || !Number.isSafeInteger(doctorId)) {
+      return { success: false, message: "Chưa đăng nhập tài khoản bác sĩ." };
+    }
+
+    // Kiểm tra quyền khám lâm sàng của chính bác sĩ này (chặn cả nháp và phát hành nếu lịch quá hạn/chưa check-in/bác sĩ khác đang khám)
+    const access = await validateDoctorClinicalAccess({
+      patientId: data.patientId,
+      doctorId,
+      action: "lab_order",
+    });
+    if (!access.allowed || !access.appointment) {
       return {
         success: false,
-        message: "Bệnh nhân chưa được lễ tân xác nhận đã đến (Check-in). Vui lòng xác nhận Check-in trước khi chỉ định xét nghiệm.",
+        message:
+          access.message ||
+          "Bệnh nhân chưa có lượt khám hợp lệ (đã check-in / đang khám) với bạn để chỉ định xét nghiệm.",
       };
     }
 
@@ -196,6 +236,8 @@ export async function createTestOrder(data: {
     }
 
     const notesJson = JSON.stringify({
+      doctorId,
+      appointmentId: access.appointment.id,
       priority: data.priority,
       reason: data.reason,
       instructions: data.instructions,
@@ -204,14 +246,8 @@ export async function createTestOrder(data: {
       indices: indicesToCreate,
     });
 
-    const cookieStore = await cookies();
-    const userIdStr = cookieStore.get("user_id")?.value;
-    const doctorId = userIdStr ? parseInt(userIdStr, 10) : null;
-
     const [doctorUser, patientUser] = await Promise.all([
-      doctorId && Number.isSafeInteger(doctorId)
-        ? prisma.user.findUnique({ where: { id: doctorId }, select: { id: true, fullName: true } })
-        : Promise.resolve(null),
+      prisma.user.findUnique({ where: { id: doctorId }, select: { id: true, fullName: true } }),
       prisma.user.findUnique({ where: { id: data.patientId }, select: { id: true, fullName: true } }),
     ]);
 

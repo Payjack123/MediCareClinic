@@ -114,6 +114,10 @@ export default function TestOrdersPage() {
       alert("Vui lòng tìm và chọn bệnh nhân trước.");
       return;
     }
+    if (selectedPatient.canOrderLab === false) {
+      alert(selectedPatient.blockReason || "Bệnh nhân hiện không có lượt khám hợp lệ với bạn để chỉ định xét nghiệm.");
+      return;
+    }
     if (selectedTests.length === 0) {
       alert("Vui lòng chọn ít nhất 1 xét nghiệm.");
       return;
@@ -614,6 +618,13 @@ export default function TestOrdersPage() {
                             </button>
                           </div>
                         )}
+
+                        {selectedPatient && selectedPatient.canOrderLab === false && (
+                          <div className="mt-3 flex items-start gap-2 text-red-700 bg-red-50 p-3 rounded-xl border border-red-200 text-sm font-semibold">
+                            <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-red-600" />
+                            <span>{selectedPatient.blockReason || "Bệnh nhân hiện không có lượt khám hợp lệ với bạn để chỉ định xét nghiệm."}</span>
+                          </div>
+                        )}
                       </div>
 
                       {/* Test Selection */}
@@ -739,13 +750,15 @@ export default function TestOrdersPage() {
                       <div className="pt-2 flex gap-4">
                         <button
                           onClick={() => handleSaveOrder('draft')}
-                          className="flex-1 py-3.5 border border-gray-300 bg-white text-gray-700 font-bold rounded-xl hover:bg-gray-50 transition-colors shadow-sm"
+                          disabled={Boolean(selectedPatient && selectedPatient.canOrderLab === false)}
+                          className="flex-1 py-3.5 border border-gray-300 bg-white text-gray-700 font-bold rounded-xl hover:bg-gray-50 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           Lưu nháp
                         </button>
                         <button
                           onClick={() => handleSaveOrder('ordered')}
-                          className="flex-[2] py-3.5 bg-blue-600 hover:bg-blue-700 shadow-lg shadow-blue-500/30 text-white font-bold rounded-xl transition-all flex items-center justify-center gap-2 hover:-translate-y-0.5 active:translate-y-0"
+                          disabled={Boolean(selectedPatient && selectedPatient.canOrderLab === false)}
+                          className="flex-[2] py-3.5 bg-blue-600 hover:bg-blue-700 shadow-lg shadow-blue-500/30 text-white font-bold rounded-xl transition-all flex items-center justify-center gap-2 hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0"
                         >
                           <Save size={20} />
                           Xác nhận & Phát hành phiếu

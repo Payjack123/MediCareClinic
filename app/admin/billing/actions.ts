@@ -2,6 +2,7 @@
 
 import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
+import { syncOverdueInvoicesAndNotify } from '@/lib/billing';
 
 export async function getInvoices(filters?: { search?: string, fromDate?: string, toDate?: string, status?: string }) {
   try {
@@ -9,6 +10,8 @@ export async function getInvoices(filters?: { search?: string, fromDate?: string
     if (cookieStore.get('user_role')?.value !== 'admin') {
       return { success: false, message: 'Không có quyền truy cập' };
     }
+
+    await syncOverdueInvoicesAndNotify();
 
     const whereClause: any = {};
 
@@ -65,6 +68,8 @@ export async function getInvoiceDetail(id: number) {
     if (cookieStore.get('user_role')?.value !== 'admin') {
       return { success: false, message: 'Không có quyền truy cập' };
     }
+
+    await syncOverdueInvoicesAndNotify();
 
     const invoice = await prisma.invoice.findUnique({
       where: { id },

@@ -11,10 +11,13 @@ import {
   RECEPTIONIST_CANNOT_COMPLETE_MESSAGE,
 } from '@/lib/queue-rules';
 import { callAppointmentToExamination } from '@/lib/queue-service';
+import { syncOverdueAppointmentsAndNotify } from '@/lib/appointment-overdue';
 
 // Lấy danh sách lịch hẹn với bộ lọc
 export async function getAppointments(dateStr: string, search: string, statusFilter: string) {
   try {
+    await syncOverdueAppointmentsAndNotify();
+
     let whereClause: any = {};
     
     // Lọc theo ngày (mặc định hôm nay nếu không có)
@@ -130,8 +133,10 @@ export async function updateAppointmentStatus(appointmentId: number, newStatus: 
       });
     }
 
-    // Đồng bộ hóa đơn khi lễ tân xác nhận đến hoặc hủy lịch
-    await syncPatientInvoices(updatedAppointment.patientId);
+    // Chỉ đồng bộ (hủy mềm hóa đơn cũ nếu có) khi hủy / bỏ lượt; không tạo hóa đơn sớm lúc check-in
+    if (newStatus === 'ĐÃ HỦY' || newStatus === 'BỎ LƯỢT') {
+      await syncPatientInvoices(updatedAppointment.patientId);
+    }
 
     const notifType = newStatus === 'ĐÃ HỦY' ? 'WARNING' : newStatus === 'HOÀN THÀNH' ? 'SUCCESS' : 'APPOINTMENT';
     const notifMessage = `Lịch hẹn ${updatedAppointment.appointmentCode || `#${updatedAppointment.id}`} (${updatedAppointment.bookingDate} - ${updatedAppointment.bookingTime}) đã chuyển sang trạng thái: ${newStatus}.`;

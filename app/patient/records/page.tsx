@@ -14,6 +14,7 @@ import PatientSidebar from '@/app/patient/Sidebar';
 import PatientAccount from '@/components/PatientAccount';
 import PatientAvatar from '@/components/PatientAvatar';
 import NotificationBell from '@/components/NotificationBell';
+import { getRhFactorLabel, isKnownBloodType } from '@/lib/blood-type';
 
 export default function PatientRecordsPage() {
   const router = useRouter();
@@ -150,8 +151,12 @@ export default function PatientRecordsPage() {
                   </div>
                   <div className="flex-1 relative z-10">
                     <h3 className="font-bold text-gray-900 mb-1">Nhóm máu</h3>
-                    <p className="text-3xl font-black text-gray-900 mt-1">{patientInfo.bloodType}</p>
-                    <p className="text-xs text-gray-500 mt-3">Yếu tố Rh: Dương tính</p>
+                    <p className={isKnownBloodType(patientInfo.bloodType) ? 'text-3xl font-black text-gray-900 mt-1' : 'text-xl font-bold text-gray-400 mt-2'}>
+                      {patientInfo.bloodType}
+                    </p>
+                    <p className="text-xs text-gray-500 mt-3">
+                      Yếu tố Rh: {patientInfo.rhFactor || getRhFactorLabel(patientInfo.bloodType)}
+                    </p>
                   </div>
                   <Droplet className="absolute bottom-2 right-2 w-24 h-24 text-orange-50/50 -z-0 pointer-events-none" />
                 </div>

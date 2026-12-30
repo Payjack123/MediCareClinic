@@ -2,6 +2,7 @@
 
 import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
+import { resolveBloodTypeForStorage } from '@/lib/blood-type';
 
 export async function getDoctorMedicalRecordById(recordId: number) {
   try {
@@ -73,7 +74,7 @@ export async function getDoctorMedicalRecordById(recordId: number) {
       patientAddress: (record as any).patient.address || 'Chưa cập nhật',
       age: age,
       gender: (record as any).patient.gender || 'Nam',
-      bloodType: (record as any).patient.healthMetric?.bloodType || 'O+',
+      bloodType: resolveBloodTypeForStorage(record.patient.healthMetric?.bloodType),
       allergies: (record as any).patient.healthMetric?.allergies || 'Không có',
       medicalHistory: (record as any).patient.healthMetric?.medicalHistory || 'Không có',
       date: examDateStr,
@@ -97,7 +98,8 @@ export async function getDoctorMedicalRecordById(recordId: number) {
         heartRate: (record as any).patient.healthMetric?.heartRate ? `${(record as any).patient.healthMetric.heartRate} l/p` : '--',
         temperature: (record as any).patient.healthMetric?.temperature ? `${(record as any).patient.healthMetric.temperature} °C` : '--',
         spO2: (record as any).patient.healthMetric?.spO2 ? `${(record as any).patient.healthMetric.spO2}%` : '--',
-        respiratoryRate: (record as any).patient.healthMetric?.respiratoryRate ? `${(record as any).patient.healthMetric.respiratoryRate} l/p` : '--'
+        respiratoryRate: (record as any).patient.healthMetric?.respiratoryRate ? `${(record as any).patient.healthMetric.respiratoryRate} l/p` : '--',
+        bloodType: resolveBloodTypeForStorage(record.patient.healthMetric?.bloodType)
       },
       prescriptions: (record as any).patient.prescriptions,
       labTests: (record as any).patient.labTests,

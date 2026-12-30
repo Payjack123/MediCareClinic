@@ -2,6 +2,7 @@
 
 import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
+import { syncOverdueAppointmentsAndNotify } from '@/lib/appointment-overdue';
 
 // Lấy tối đa 30 thông báo mới nhất của người dùng hiện tại
 export async function getMyNotifications() {
@@ -13,6 +14,25 @@ export async function getMyNotifications() {
     const userId = parseInt(userIdStr, 10);
     if (!Number.isSafeInteger(userId) || userId <= 0) {
       return { success: false, data: [] };
+    }
+
+    const userRole = (cookieStore.get('user_role')?.value || '').toLowerCase();
+    try {
+      if (userRole === 'patient') {
+        const familyLinks = await prisma.familyMember.findMany({
+          where: { userId },
+          select: { patientId: true },
+        });
+        await syncOverdueAppointmentsAndNotify({
+          patientIds: [userId, ...familyLinks.map((m) => m.patientId)],
+        });
+      } else if (userRole === 'doctor') {
+        await syncOverdueAppointmentsAndNotify({ doctorId: userId });
+      } else if (userRole === 'receptionist' || userRole === 'admin') {
+        await syncOverdueAppointmentsAndNotify();
+      }
+    } catch (syncError) {
+      console.error('Error syncing overdue appointments during notification fetch:', syncError);
     }
 
     const notifications = await prisma.notification.findMany({

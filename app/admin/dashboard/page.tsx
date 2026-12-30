@@ -12,7 +12,7 @@ import {
 import { getAdminDashboardData } from '@/app/admin/dashboard/actions';
 import dayjs from 'dayjs';
 import Sidebar from '@/app/admin/Sidebar';
-import { performLogout } from '@/lib/auth-client';
+import AdminAccount from '@/components/AdminAccount';
 
 export default function AdminDashboardPage() {
   const router = useRouter();
@@ -31,10 +31,6 @@ export default function AdminDashboardPage() {
     };
     fetchData();
   }, [router]);
-
-  const handleLogout = async () => {
-    await performLogout('/login');
-  };
 
   if (isLoading || !data) {
     return <div className="min-h-screen flex items-center justify-center bg-gray-50"><Loader2 className="w-10 h-10 text-[#2563EB] animate-spin" /></div>;
@@ -60,7 +56,7 @@ export default function AdminDashboardPage() {
       <main className="flex-1 flex flex-col h-screen overflow-hidden">
         
         {/* TOP HEADER */}
-        <header className="h-20 bg-white border-b border-slate-200 flex items-center justify-between px-8 shrink-0 z-10 shadow-sm">
+        <header className="h-20 bg-white border-b border-slate-200 flex items-center justify-between px-8 shrink-0 z-30 shadow-sm">
           <div className="flex items-center gap-6">
             <div className="relative group">
               <input type="text" placeholder="Tìm kiếm..." className="pl-10 pr-4 py-2 bg-slate-100 border border-transparent rounded-full text-sm focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 w-64 transition-all outline-none"/>
@@ -71,22 +67,7 @@ export default function AdminDashboardPage() {
             <div className="text-sm font-medium text-slate-500 bg-slate-100 px-4 py-2 rounded-full border border-slate-200 flex items-center gap-2">
               <Clock size={16}/> {currentDateTime}
             </div>
-            
-            <div className="flex items-center gap-4 pl-6 border-l border-slate-200">
-              <button className="relative p-2 text-slate-500 hover:bg-slate-100 rounded-full transition">
-                <Bell size={20}/>
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full"></span>
-              </button>
-              <div className="flex items-center gap-3 cursor-pointer group" onClick={handleLogout}>
-                <div className="text-right">
-                  <p className="text-sm font-bold text-slate-900 group-hover:text-blue-600 transition-colors">Admin</p>
-                  <p className="text-xs text-slate-500">Super Admin</p>
-                </div>
-                <div className="w-10 h-10 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold border-2 border-white shadow-sm group-hover:bg-blue-600 transition-colors">
-                  AD
-                </div>
-              </div>
-            </div>
+            <AdminAccount />
           </div>
         </header>
 

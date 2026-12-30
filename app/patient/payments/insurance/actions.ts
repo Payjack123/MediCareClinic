@@ -6,7 +6,12 @@ import prisma from '@/lib/prisma';
 import { normalizeBookingDate, vietnamDateTime } from '@/lib/booking-utils';
 import { getInsuranceBenefit } from '@/lib/insurance-benefits';
 import { createNotification } from '@/app/actions/notifications';
-import { syncPatientInvoices } from '@/lib/billing';
+import {
+  getPatientBhytVerification,
+  isBhytVerifiedForProfile,
+  markPatientBhytPending,
+  resolveBhytVerificationStatus,
+} from '@/lib/insurance-verification';
 
 async function getCurrentPatient() {
   const cookieStore = await cookies();
@@ -49,6 +54,8 @@ export async function getInsuranceData(year?: number) {
 
     const { patient } = session;
     const benefit = getInsuranceBenefit(patient.patientProfile?.insuranceGroup, policyDate);
+    const verifyRecord = await getPatientBhytVerification(patient.id);
+    const verificationStatus = resolveBhytVerificationStatus(patient.patientProfile, verifyRecord);
     const invoices = await prisma.invoice.findMany({
       where: { patientId: patient.id, insuranceAmount: { gt: 0 } },
       select: {
@@ -106,6 +113,11 @@ export async function getInsuranceData(year?: number) {
           groupLabel: benefit?.label || '',
           coveragePercent: benefit?.coveragePercent ?? null,
         },
+        verificationInfo: {
+          status: verificationStatus,
+          verifiedAt: verificationStatus === 'VERIFIED' ? verifyRecord?.verifiedAt ?? null : null,
+          verifiedBy: verificationStatus === 'VERIFIED' ? verifyRecord?.verifiedBy ?? null : null,
+        },
         usageHistory,
         years,
         overview: {
@@ -154,27 +166,53 @@ export async function updatePatientInsurance(input: unknown) {
       select: { bhyt: true, insurance: true, insuranceGroup: true },
     });
     const benefit = getInsuranceBenefit(saved.insuranceGroup, policyDate);
-    // Tính lại số tiền BHYT giảm trừ cho các hóa đơn chưa thanh toán của bệnh nhân
-    await syncPatientInvoices(session.patient.id);
-    // Gửi thông báo cập nhật thẻ BHYT thành công
+
+    // Kiểm tra xem bệnh nhân có thay đổi số thẻ / nhóm đối tượng so với bản đã được Lễ tân xác minh hay không.
+    // Nếu chưa xác minh hoặc có thay đổi -> chuyển về trạng thái 'Chờ xác minh' và TUYỆT ĐỐI KHÔNG tự tính lại hóa đơn đã phát hành (cấm hồi tố).
+    const existingVerify = await getPatientBhytVerification(session.patient.id);
+    const stillVerified = isBhytVerifiedForProfile(saved, existingVerify);
+    if (!stillVerified) {
+      await markPatientBhytPending(session.patient.id, {
+        cardNumber: saved.bhyt || cardNumber,
+        groupCode: saved.insuranceGroup,
+        registrationPlace: saved.insurance,
+      });
+    }
+
+    const verificationInfo = stillVerified
+      ? {
+          status: 'VERIFIED' as const,
+          verifiedAt: existingVerify?.verifiedAt ?? null,
+          verifiedBy: existingVerify?.verifiedBy ?? null,
+        }
+      : {
+          status: 'PENDING' as const,
+          verifiedAt: null,
+          verifiedBy: null,
+        };
+
+    // Gửi thông báo cập nhật thẻ BHYT (nhắc bệnh nhân xuất trình tại quầy nếu cần lễ tân xác minh)
     await createNotification(
       session.patient.id,
-      'Cập nhật thẻ BHYT thành công',
-      `Thông tin thẻ BHYT số ${saved.bhyt} đã được lưu vào hồ sơ của bạn.`,
-      'SUCCESS',
+      stillVerified ? 'Cập nhật thông tin thẻ BHYT thành công' : 'Đã lưu thẻ BHYT — Chờ lễ tân xác minh',
+      stillVerified
+        ? `Thông tin thẻ BHYT số ${saved.bhyt} của bạn đã được cập nhật.`
+        : `Thông tin thẻ BHYT số ${saved.bhyt} đã được lưu ở trạng thái Chờ xác minh. Vui lòng xuất trình thẻ BHYT/CCCD tại quầy lễ tân để xác minh trước khi áp dụng giảm trừ cho các lượt khám mới (không tự động áp dụng hồi tố cho hóa đơn đã phát hành).`,
+      stillVerified ? 'SUCCESS' : 'INFO',
       '/patient/payments/insurance'
     );
     revalidatePath('/patient/payments/insurance');
-    revalidatePath('/patient/payments/history');
-    revalidatePath('/patient/payments/invoices/pending');
     revalidatePath('/patient/records');
     return {
       success: true as const,
-      message: 'Đã lưu thông tin thẻ bảo hiểm y tế.',
+      message: stillVerified
+        ? 'Đã lưu thông tin thẻ bảo hiểm y tế.'
+        : 'Đã lưu thông tin thẻ BHYT (Chờ lễ tân xác minh tại quầy trước khi áp dụng giảm trừ cho các lượt khám mới).',
       data: {
         cardNumber: saved.bhyt || '', registrationPlace: saved.insurance || '',
         groupCode: benefit?.code || '', groupLabel: benefit?.label || '', coveragePercent: benefit?.coveragePercent ?? null,
       },
+      verificationInfo,
     };
   } catch (error) {
     console.error('Lỗi lưu thông tin bảo hiểm:', error);

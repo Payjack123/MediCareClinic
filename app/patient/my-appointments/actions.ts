@@ -6,6 +6,12 @@ import { revalidatePath } from 'next/cache';
 import { normalizeBookingDate, storedBookingDate } from '@/lib/booking-utils';
 import { createNotification } from '@/app/actions/notifications';
 import { formatBookingDateContext } from '@/lib/notification-helpers';
+import {
+  evaluateAppointmentOverdue,
+  isOverdueAppointmentStatus,
+  OVERDUE_APPOINTMENT_UI_LABEL,
+} from '@/lib/appointment-due';
+import { syncOverdueAppointmentsAndNotify } from '@/lib/appointment-overdue';
 
 // 1. Lấy dữ liệu cho trang Lịch hẹn của tôi
 export async function getMyAppointmentsData() {
@@ -13,19 +19,29 @@ export async function getMyAppointmentsData() {
     const cookieStore = await cookies();
     const userIdStr = cookieStore.get('user_id')?.value;
     if (!userIdStr) return { success: false, message: 'Chưa đăng nhập' };
-    
+
     const userId = parseInt(userIdStr);
 
-    const user = await prisma.user.findUnique({ 
+    const user = await prisma.user.findUnique({
       where: { id: userId },
       select: { id: true, fullName: true, phone: true, address: true, patientProfile: true, managedFamilyMembers: { select: { patientId: true } } }
     });
 
     if (!user) return { success: false, message: 'Không tìm thấy người dùng' };
 
+    const targetPatientIds = [
+      userId,
+      ...user.managedFamilyMembers.map(member => member.patientId),
+    ];
+
+    // Tự động rà soát các lịch hẹn quá hạn, chuyển sang 'QUÁ HẠN' và gửi thông báo
+    const overdueSync = await syncOverdueAppointmentsAndNotify({
+      patientIds: targetPatientIds,
+    });
+
     const appointments = await prisma.appointment.findMany({
-      where: { 
-        patientId: { in: [userId, ...user.managedFamilyMembers.map(member => member.patientId)] }
+      where: {
+        patientId: { in: targetPatientIds }
       },
       orderBy: [
         { bookingDate: 'desc' },
@@ -90,6 +106,13 @@ export async function getMyAppointmentsData() {
       } else if (apt.status === 'ĐÃ HỦY') {
         uiStatus = 'Đã hủy';
         statusColor = 'text-red-700 bg-red-100';
+      } else if (
+        isOverdueAppointmentStatus(apt.status) ||
+        apt.status === 'BỎ LƯỢT' ||
+        apt.status === 'Không đến'
+      ) {
+        uiStatus = OVERDUE_APPOINTMENT_UI_LABEL;
+        statusColor = 'text-orange-700 bg-orange-100 border border-orange-200';
       }
 
       let parsedNote = apt.reason || '';
@@ -117,6 +140,8 @@ export async function getMyAppointmentsData() {
         room: apt.room || 'Chưa xếp phòng',
         clinic: apt.room?.split(' - ')[0] || 'Chưa xếp cơ sở',
         status: uiStatus,
+        rawStatus: apt.status,
+        isOverdue: uiStatus === OVERDUE_APPOINTMENT_UI_LABEL,
         statusColor: statusColor,
         type: 'Khám tại phòng khám',
         note: parsedNote,
@@ -154,7 +179,14 @@ export async function getMyAppointmentsData() {
       return 0;
     });
 
-    return { success: true, data: { user, appointments: formattedAppointments } };
+    return {
+      success: true,
+      data: {
+        user,
+        appointments: formattedAppointments,
+        newlyMarkedOverdueCount: overdueSync.newlyMarkedCount,
+      },
+    };
   } catch (error) {
     console.error('Lỗi lấy dữ liệu my-appointments:', error);
     return { success: false, message: 'Lỗi server' };
@@ -167,7 +199,7 @@ export async function cancelAppointment(id: number) {
     const cookieStore = await cookies();
     const userIdStr = cookieStore.get('user_id')?.value;
     if (!userIdStr) return { success: false, message: 'Chưa đăng nhập' };
-    
+
     const userId = parseInt(userIdStr);
 
     const apt = await prisma.appointment.findUnique({
@@ -179,8 +211,15 @@ export async function cancelAppointment(id: number) {
       return { success: false, message: 'Không tìm thấy lịch hẹn hoặc không có quyền.' };
     }
 
-    if (apt.status === 'ĐÃ HỦY' || apt.status === 'HOÀN THÀNH') {
-      return { success: false, message: 'Không thể hủy lịch này.' };
+    if (apt.status === 'ĐÃ HỦY' || apt.status === 'HOÀN THÀNH' || isOverdueAppointmentStatus(apt.status)) {
+      return { success: false, message: 'Lịch hẹn đã kết thúc hoặc đã quá hạn, không thể hủy.' };
+    }
+
+    const overdueEval = evaluateAppointmentOverdue(apt.bookingDate, apt.bookingTime, apt.status);
+    if (overdueEval.isOverdue) {
+      await syncOverdueAppointmentsAndNotify({ appointmentId: apt.id });
+      revalidatePath('/patient/my-appointments');
+      return { success: false, message: 'Lịch hẹn đã quá thời gian khám và đã được chuyển sang trạng thái Quá hạn.' };
     }
 
     await prisma.appointment.update({

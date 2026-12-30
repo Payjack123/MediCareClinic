@@ -5,6 +5,9 @@ import { cookies } from 'next/headers';
 import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/session';
 import { getPatientClinicalWorkflowStatus } from '@/lib/billing';
 import { completeExaminationByAppointmentOrPatient } from '@/lib/examination-completion';
+import { isOverdueAppointmentStatus, OVERDUE_APPOINTMENT_UI_LABEL } from '@/lib/appointment-due';
+import { syncOverdueAppointmentsAndNotify } from '@/lib/appointment-overdue';
+import { validateDoctorClinicalAccess } from '@/lib/clinical-guard';
 
 async function resolveDoctorId(): Promise<number | null> {
   const cookieStore = await cookies();
@@ -37,6 +40,8 @@ export async function getDoctorAppointmentsData(selectedDate?: string) {
     });
 
     if (!doctor) return { success: false, message: 'Không tìm thấy bác sĩ' };
+
+    await syncOverdueAppointmentsAndNotify({ doctorId });
 
     // 3. Lấy danh sách lịch khám của Bác sĩ vào NGÀY ĐÃ CHỌN
     const appointments = await prisma.appointment.findMany({
@@ -71,12 +76,14 @@ export async function getDoctorAppointmentsData(selectedDate?: string) {
         uiStatus = 'Đã khám';
       } else if (apt.status === 'ĐÃ HỦY' || apt.status === 'BỎ LƯỢT') {
         uiStatus = 'Đã hủy';
+      } else if (isOverdueAppointmentStatus(apt.status)) {
+        uiStatus = OVERDUE_APPOINTMENT_UI_LABEL;
       } else if (apt.status === 'CHỜ XÁC NHẬN') {
         uiStatus = 'Đã đặt';
       }
 
       if (uiStatus === 'Đã khám') completed++;
-      else if (uiStatus === 'Đã hủy' || uiStatus === 'Không đến') canceled++;
+      else if (uiStatus === 'Đã hủy' || uiStatus === 'Không đến' || uiStatus === OVERDUE_APPOINTMENT_UI_LABEL) canceled++;
       else if (uiStatus === 'Đang khám') examining++;
       else if (uiStatus === 'Đã check-in') checkedIn++;
       else waiting++; 
@@ -166,8 +173,25 @@ export async function completeDoctorAppointment(appointmentId: number, force = f
       return { success: true, message: 'Lượt khám này đã hoàn thành trước đó.' };
     }
 
+    const access = await validateDoctorClinicalAccess({
+      patientId: appointment.patientId,
+      doctorId,
+      appointmentId: appointment.id,
+      action: 'complete_exam',
+      allowTodayUnpaidCompleted: false,
+    });
+    if (!access.allowed) {
+      return {
+        success: false,
+        message: access.message || 'Lịch hẹn hiện không ở trạng thái có thể kết thúc khám.',
+      };
+    }
+
     if (!force) {
-      const workflow = await getPatientClinicalWorkflowStatus(appointment.patientId);
+      const workflow = await getPatientClinicalWorkflowStatus(appointment.patientId, {
+        doctorId,
+        appointmentId: appointment.id,
+      });
       if (workflow.hasLabOrder && !workflow.hasEvaluatedLabResult) {
         return {
           success: false,
@@ -186,7 +210,7 @@ export async function completeDoctorAppointment(appointmentId: number, force = f
     if (!result.completed && !result.alreadyCompleted) {
       return {
         success: false,
-        message: 'Lịch hẹn hiện không ở trạng thái có thể kết thúc khám.',
+        message: result.blockedReason || 'Lịch hẹn hiện không ở trạng thái có thể kết thúc khám.',
       };
     }
 

@@ -209,10 +209,22 @@ export default function DoctorPatientsPage() {
                               <FileText size={14} />
                               Lịch sử khám
                             </Link>
-                            <Link href={`/doctor/records/create?patientId=${p.id}`} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border font-semibold transition-colors text-xs bg-[#2563EB] text-white border-blue-600 hover:bg-blue-700 shadow-sm">
-                              <Plus size={14} />
-                              Tạo bệnh án
-                            </Link>
+                            {p.canCreateRecord ? (
+                              <Link href={`/doctor/records/create?patientId=${p.id}${p.activeAppointmentId ? `&appointmentId=${p.activeAppointmentId}` : ''}`} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border font-semibold transition-colors text-xs bg-[#2563EB] text-white border-blue-600 hover:bg-blue-700 shadow-sm">
+                                <Plus size={14} />
+                                Tạo bệnh án
+                              </Link>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled
+                                title={p.createRecordBlockedReason || 'Bệnh nhân hiện không có lượt khám hợp lệ với bạn'}
+                                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border font-semibold text-xs bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed"
+                              >
+                                <Plus size={14} />
+                                Tạo bệnh án
+                              </button>
+                            )}
                           </div>
                       </td>
                     </tr>

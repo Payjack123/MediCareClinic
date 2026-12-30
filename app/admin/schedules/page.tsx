@@ -6,7 +6,9 @@ import { filterClinicsForDoctor } from '@/lib/location-utils';
 import { 
   CalendarDays, User, Clock, ChevronLeft, ChevronRight, Check, Save, Loader2, AlertCircle
 } from 'lucide-react';
+import dayjs from 'dayjs';
 import Sidebar from '../Sidebar';
+import AdminAccount from '@/components/AdminAccount';
 
 export default function AdminSchedulesPage() {
   const [doctors, setDoctors] = useState<any[]>([]);
@@ -256,18 +258,31 @@ export default function AdminSchedulesPage() {
     );
   };
 
+  const currentDateTime = dayjs().format('DD/MM/YYYY HH:mm');
+
   return (
-    <div className="min-h-screen flex bg-slate-50 font-sans text-slate-800">
+    <div className="min-h-screen flex bg-slate-50 font-sans text-slate-800 overflow-hidden">
       <Sidebar />
-      <div className="flex-1 p-6 flex flex-col h-screen overflow-hidden">
-        <div className="mb-6 flex justify-between items-center shrink-0">
-        <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-            <CalendarDays className="text-blue-600" /> Phân công Ca Khám
-          </h1>
-          <p className="text-slate-500 mt-1">Quản lý và xếp lịch làm việc cho các Bác sĩ</p>
-        </div>
-      </div>
+      <main className="flex-1 flex flex-col h-screen overflow-hidden">
+        {/* TOP HEADER */}
+        <header className="h-20 bg-white border-b border-slate-200 flex items-center justify-between px-8 shrink-0 z-30 shadow-sm">
+          <div className="flex items-center gap-6">
+            <div>
+              <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+                <CalendarDays className="text-blue-600" /> Phân công Ca Khám
+              </h1>
+              <p className="text-xs text-slate-500">Quản lý và xếp lịch làm việc cho các Bác sĩ</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-6">
+            <div className="text-sm font-medium text-slate-500 bg-slate-100 px-4 py-2 rounded-full border border-slate-200 flex items-center gap-2">
+              <Clock size={16}/> {currentDateTime}
+            </div>
+            <AdminAccount />
+          </div>
+        </header>
+
+        <div className="flex-1 p-6 flex flex-col min-h-0 overflow-hidden">
 
       <div className="grid grid-cols-12 gap-6 flex-1 min-h-0">
         {/* Left Column: Select Doctor */}
@@ -493,7 +508,8 @@ export default function AdminSchedulesPage() {
           </div>
         </div>
         </div>
-      </div>
+        </div>
+      </main>
     </div>
   );
 }

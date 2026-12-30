@@ -87,7 +87,7 @@ export async function createLandingAppointment(payload: BookingPayload) {
     if (error instanceof BookingError) {
       return {
         success: false, message: error.message, requireAuth: error.code === 'AUTH_REQUIRED',
-        refreshAvailability: ['SLOT_UNAVAILABLE', 'DAILY_LIMIT'].includes(error.code),
+        refreshAvailability: ['SLOT_UNAVAILABLE', 'DAILY_LIMIT', 'DUPLICATE_DOCTOR_DAY', 'UNFINISHED_APPOINTMENT_SAME_DAY'].includes(error.code),
       };
     }
     console.error('Lỗi đặt lịch khám:', error);

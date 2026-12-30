@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache';
 import { createNotification } from '@/app/actions/notifications';
 import { getPatientClinicalWorkflowStatus, syncPatientInvoices } from '@/lib/billing';
 import { completeExaminationByAppointmentOrPatient } from '@/lib/examination-completion';
+import { validateDoctorClinicalAccess } from '@/lib/clinical-guard';
 import { generateUniquePrescriptionCode, withUniqueCodeRetry } from '@/lib/code-generator';
 
 // 1. LẤY DANH SÁCH BỆNH NHÂN VÀ ĐƠN THUỐC CỦA BÁC SĨ (Dành cho trang Danh sách và form Chọn BN)
@@ -43,6 +44,7 @@ export async function getDoctorPrescriptionsData() {
         phone: true, address: true,
         healthMetric: { select: { allergies: true } },
         examinationsAsPatient: {
+          where: { doctorId },
           orderBy: { createdAt: 'desc' },
           select: {
             id: true,
@@ -110,11 +112,11 @@ export async function getDoctorPrescriptionsData() {
       };
     });
 
-    // Gắn trạng thái quy trình (Check-in → Chỉ định XN → Kết quả XN) cho từng bệnh nhân
+    // Gắn trạng thái quy trình (Check-in → Chỉ định XN → Kết quả XN) theo ĐÚNG BÁC SĨ hiện tại
     const patientsWithWorkflow = await Promise.all(
       patients.map(async (p) => ({
         ...p,
-        workflowStatus: await getPatientClinicalWorkflowStatus(p.id),
+        workflowStatus: await getPatientClinicalWorkflowStatus(p.id, { doctorId }),
       }))
     );
 
@@ -142,17 +144,39 @@ export async function createFullPrescription(data: { patientId: number, diagnosi
   try {
     const cookieStore = await cookies();
     const userIdStr = cookieStore.get('user_id')?.value;
-    const doctorId = userIdStr ? parseInt(userIdStr) : null;
+    const doctorId = userIdStr ? parseInt(userIdStr, 10) : null;
+    if (!doctorId || !Number.isSafeInteger(doctorId)) {
+      return { success: false, message: 'Chưa đăng nhập tài khoản bác sĩ.' };
+    }
     const isPublishing = (data.status || 'Nháp') !== 'Nháp';
 
-    // Kiểm tra đủ quy trình trước khi phát hành đơn thuốc (Check-in → Chỉ định XN → Kết quả XN)
+    // Luôn kiểm tra quyền khám lâm sàng của chính bác sĩ này (chặn cả lưu nháp lẫn phát hành nếu lịch quá hạn/chưa check-in/bác sĩ khác đang khám)
+    const access = await validateDoctorClinicalAccess({
+      patientId: data.patientId,
+      doctorId,
+      action: 'prescription',
+    });
+    if (!access.allowed || !access.appointment) {
+      return {
+        success: false,
+        message: access.message || 'Bệnh nhân không có lượt khám hợp lệ với bạn để kê đơn thuốc.',
+      };
+    }
+
+    // Kiểm tra đủ quy trình trước khi phát hành đơn thuốc (Check-in → Chỉ định XN → Kết quả XN của chính bác sĩ)
     if (isPublishing) {
-      const workflow = await getPatientClinicalWorkflowStatus(data.patientId);
+      const workflow = await getPatientClinicalWorkflowStatus(data.patientId, {
+        doctorId,
+        appointmentId: access.appointment.id,
+      });
       if (!workflow.hasCheckedIn) {
-        return { success: false, message: 'Bệnh nhân chưa được lễ tân xác nhận đến (Check-in). Không thể phát hành đơn thuốc.' };
+        return {
+          success: false,
+          message: workflow.blockedReason || 'Bệnh nhân chưa được lễ tân xác nhận đến (Check-in). Không thể phát hành đơn thuốc.',
+        };
       }
       if (!workflow.hasLabOrder) {
-        return { success: false, message: 'Bệnh nhân chưa có phiếu chỉ định xét nghiệm. Vui lòng chỉ định xét nghiệm trước khi kê đơn thuốc.' };
+        return { success: false, message: 'Bệnh nhân chưa có phiếu chỉ định xét nghiệm thuộc lượt khám này của bạn. Vui lòng chỉ định xét nghiệm trước khi kê đơn thuốc.' };
       }
       if (!workflow.hasEvaluatedLabResult) {
         return { success: false, message: 'Bệnh nhân còn xét nghiệm chưa có kết quả hoặc chưa được bác sĩ đánh giá. Vui lòng hoàn tất đánh giá kết quả xét nghiệm trước khi kê đơn thuốc.' };
@@ -192,10 +216,21 @@ export async function createFullPrescription(data: { patientId: number, diagnosi
       });
     }
 
-    // Khi phát hành đơn thuốc: gom toàn bộ (phí khám + xét nghiệm + thuốc), đối chiếu BHYT vào hóa đơn và báo cho bệnh nhân & bác sĩ
+    // Khi phát hành đơn thuốc: nếu hoàn tất khám thì chốt HOÀN THÀNH trước để tổng hợp đầy đủ hóa đơn (phí khám + XN + thuốc + BHYT đã xác minh)
     if (isPublishing) {
+      const completionResult =
+        data.completeExam !== false
+          ? await completeExaminationByAppointmentOrPatient({
+              appointmentId: access.appointment.id,
+              patientId: data.patientId,
+              doctorId,
+            })
+          : null;
+
       const [syncedInvoice, doctorUser, patientUser] = await Promise.all([
-        syncPatientInvoices(data.patientId),
+        completionResult?.syncedInvoice
+          ? Promise.resolve(completionResult.syncedInvoice)
+          : syncPatientInvoices(data.patientId),
         doctorId ? prisma.user.findUnique({ where: { id: doctorId }, select: { fullName: true } }) : Promise.resolve(null),
         prisma.user.findUnique({ where: { id: data.patientId }, select: { fullName: true } }),
       ]);
@@ -231,15 +266,8 @@ export async function createFullPrescription(data: { patientId: number, diagnosi
           'Hóa đơn viện phí đã được tổng hợp',
           `Hóa đơn ${syncedInvoice.invoiceCode}: Tổng chi phí ${syncedInvoice.totalAmount.toLocaleString('vi-VN')} ₫.${bhytText} Số tiền cần thanh toán: ${syncedInvoice.finalAmount.toLocaleString('vi-VN')} ₫.`,
           'PAYMENT',
-          '/patient/payments/history'
+          `/patient/payments/invoices/details?id=${syncedInvoice.invoiceCode}`
         );
-      }
-
-      if (data.completeExam !== false) {
-        await completeExaminationByAppointmentOrPatient({
-          patientId: data.patientId,
-          doctorId: doctorId ?? undefined,
-        });
       }
 
       revalidatePath('/patient/dashboard');
@@ -296,6 +324,29 @@ export async function getPrescriptionById(id: number) {
 // 4. SỬA ĐƠN THUỐC (Chỉ áp dụng khi Nháp)
 export async function updatePrescription(id: number, data: { diagnosis?: string, notes?: string, status?: string, items: any[] }) {
   try {
+    const cookieStore = await cookies();
+    const userIdStr = cookieStore.get('user_id')?.value;
+    const doctorId = userIdStr ? parseInt(userIdStr, 10) : null;
+    if (!doctorId || !Number.isSafeInteger(doctorId)) {
+      return { success: false, message: 'Chưa đăng nhập' };
+    }
+
+    const existing = await prisma.prescription.findUnique({ where: { id } });
+    if (!existing) return { success: false, message: 'Không tìm thấy đơn thuốc' };
+    if (existing.doctorId !== doctorId) return { success: false, message: 'Không có quyền chỉnh sửa đơn thuốc này' };
+
+    const access = await validateDoctorClinicalAccess({
+      patientId: existing.patientId,
+      doctorId,
+      action: 'prescription',
+    });
+    if (!access.allowed) {
+      return {
+        success: false,
+        message: access.message || 'Không thể chỉnh sửa đơn thuốc khi không có lượt khám hợp lệ.',
+      };
+    }
+
     await prisma.prescription.update({
       where: { id },
       data: {
@@ -333,16 +384,29 @@ export async function updatePrescription(id: number, data: { diagnosis?: string,
 // 5. PHÁT HÀNH ĐƠN
 export async function publishPrescription(id: number, options?: { completeExam?: boolean }) {
   try {
+    const cookieStore = await cookies();
+    const userIdStr = cookieStore.get('user_id')?.value;
+    const doctorId = userIdStr ? parseInt(userIdStr, 10) : null;
+    if (!doctorId || !Number.isSafeInteger(doctorId)) {
+      return { success: false, message: 'Chưa đăng nhập' };
+    }
+
     const existing = await prisma.prescription.findUnique({ where: { id } });
     if (!existing) return { success: false, message: 'Không tìm thấy đơn thuốc' };
+    if (existing.doctorId !== doctorId) {
+      return { success: false, message: 'Không có quyền phát hành đơn thuốc của bác sĩ khác.' };
+    }
 
-    // Kiểm tra đủ quy trình trước khi phát hành đơn thuốc
-    const workflow = await getPatientClinicalWorkflowStatus(existing.patientId);
-    if (!workflow.hasCheckedIn) {
-      return { success: false, message: 'Bệnh nhân chưa được lễ tân xác nhận đến (Check-in).' };
+    // Kiểm tra quyền khám lâm sàng & đủ quy trình theo ĐÚNG bác sĩ hiện tại
+    const workflow = await getPatientClinicalWorkflowStatus(existing.patientId, { doctorId });
+    if (!workflow.hasCheckedIn || !workflow.activeAppointmentId) {
+      return {
+        success: false,
+        message: workflow.blockedReason || 'Bệnh nhân chưa được lễ tân xác nhận đến (Check-in).',
+      };
     }
     if (!workflow.hasLabOrder) {
-      return { success: false, message: 'Bệnh nhân chưa có phiếu chỉ định xét nghiệm.' };
+      return { success: false, message: 'Bệnh nhân chưa có phiếu chỉ định xét nghiệm thuộc lượt khám này của bạn.' };
     }
     if (!workflow.hasEvaluatedLabResult) {
       return { success: false, message: 'Vui lòng hoàn tất đánh giá kết quả xét nghiệm trước khi phát hành đơn thuốc.' };
@@ -358,8 +422,18 @@ export async function publishPrescription(id: number, options?: { completeExam?:
       },
     });
 
-    // Gom toàn bộ phí khám + xét nghiệm + đơn thuốc và đối chiếu BHYT vào hóa đơn
-    const syncedInvoice = await syncPatientInvoices(published.patientId);
+    // Nếu hoàn tất khám thì chốt HOÀN THÀNH trước để tổng hợp đầy đủ hóa đơn (phí khám + XN + thuốc + BHYT đã xác minh)
+    const completionResult =
+      options?.completeExam !== false
+        ? await completeExaminationByAppointmentOrPatient({
+            appointmentId: workflow.activeAppointmentId,
+            patientId: published.patientId,
+            doctorId,
+          })
+        : null;
+
+    const syncedInvoice =
+      completionResult?.syncedInvoice ?? (await syncPatientInvoices(published.patientId));
     const doctorName = (published.doctor?.fullName || 'Bác sĩ').replace(/^BS\.?\s*/i, '').trim();
     const patientName = published.patient?.fullName || 'bệnh nhân';
     const itemCount = published.items?.length || 0;
@@ -391,15 +465,8 @@ export async function publishPrescription(id: number, options?: { completeExam?:
         'Hóa đơn viện phí đã được tổng hợp',
         `Hóa đơn ${syncedInvoice.invoiceCode}: Tổng chi phí ${syncedInvoice.totalAmount.toLocaleString('vi-VN')} ₫.${bhytText} Số tiền cần thanh toán: ${syncedInvoice.finalAmount.toLocaleString('vi-VN')} ₫.`,
         'PAYMENT',
-        '/patient/payments/history'
+        `/patient/payments/invoices/details?id=${syncedInvoice.invoiceCode}`
       );
-    }
-
-    if (options?.completeExam !== false) {
-      await completeExaminationByAppointmentOrPatient({
-        patientId: published.patientId,
-        doctorId: published.doctorId ?? undefined,
-      });
     }
 
     revalidatePath('/patient/dashboard');
@@ -416,10 +483,27 @@ export async function publishPrescription(id: number, options?: { completeExam?:
 // 6. HỦY ĐƠN
 export async function cancelPrescription(id: number) {
   try {
+    const cookieStore = await cookies();
+    const userIdStr = cookieStore.get('user_id')?.value;
+    const doctorId = userIdStr ? parseInt(userIdStr, 10) : null;
+    if (!doctorId || !Number.isSafeInteger(doctorId)) {
+      return { success: false, message: 'Chưa đăng nhập' };
+    }
+
+    const existing = await prisma.prescription.findUnique({ where: { id } });
+    if (!existing) return { success: false, message: 'Không tìm thấy đơn thuốc' };
+    if (existing.doctorId !== doctorId) {
+      return { success: false, message: 'Không có quyền hủy đơn thuốc của bác sĩ khác.' };
+    }
+
     await prisma.prescription.update({
       where: { id },
       data: { status: 'Đã hủy' }
     });
+    await syncPatientInvoices(existing.patientId);
+    revalidatePath('/doctor/prescriptions');
+    revalidatePath('/patient/prescriptions');
+    revalidatePath('/patient/payments/invoices/pending');
     return { success: true, message: 'Đã hủy đơn thuốc' };
   } catch (error) {
     return { success: false, message: 'Lỗi khi hủy đơn' };

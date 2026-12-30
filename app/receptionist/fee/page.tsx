@@ -240,6 +240,11 @@ function FeeListContent() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-gray-600">
                       <div>{inv.date}</div>
+                      {inv.dueDate && (
+                        <div className={`text-xs font-medium ${inv.isOverdue ? 'text-red-600' : 'text-gray-400'}`}>
+                          Hạn TT: {inv.dueDate}
+                        </div>
+                      )}
                       <div className="text-xs text-gray-400">{inv.specialty}</div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-center">

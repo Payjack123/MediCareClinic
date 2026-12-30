@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import {
    ChevronLeft, Calendar, User, Phone, MapPin, Droplets, Activity,
-   Clock, FileText, Pill, FlaskConical, Stethoscope, Eye
+   Clock, FileText, Pill, FlaskConical, Stethoscope, Eye, AlertTriangle
 } from 'lucide-react';
 import DoctorSidebar from "@/app/doctor/Sidebar";
 import DoctorAccount from "@/components/DoctorAccount";
@@ -105,10 +105,31 @@ export default function PatientDetailPage() {
                                     <div className="flex items-center gap-1.5"><User size={14} className="text-gray-400" /> Giới tính: {patientData.gender}</div>
                                  </div>
                               </div>
-                              <Link href={`/doctor/records/create?patientId=${patientData.id}`} className="px-5 py-2.5 bg-[#2563EB] text-white rounded-xl font-semibold text-sm hover:bg-blue-700 transition-colors shadow-sm flex items-center gap-2">
-                                 <Stethoscope size={16} /> Tạo bệnh án mới
-                              </Link>
+                              {patientData.canCreateRecord ? (
+                                 <Link
+                                    href={`/doctor/records/create?patientId=${patientData.id}${patientData.activeAppointmentId ? `&appointmentId=${patientData.activeAppointmentId}` : ''}`}
+                                    className="px-5 py-2.5 bg-[#2563EB] text-white rounded-xl font-semibold text-sm hover:bg-blue-700 transition-colors shadow-sm flex items-center gap-2"
+                                 >
+                                    <Stethoscope size={16} /> Tạo bệnh án mới
+                                 </Link>
+                              ) : (
+                                 <button
+                                    type="button"
+                                    disabled
+                                    title={patientData.createRecordBlockedReason || 'Bệnh nhân hiện không có lượt khám hợp lệ với bạn'}
+                                    className="px-5 py-2.5 bg-gray-100 text-gray-400 border border-gray-200 rounded-xl font-semibold text-sm cursor-not-allowed flex items-center gap-2"
+                                 >
+                                    <Stethoscope size={16} /> Tạo bệnh án mới
+                                 </button>
+                              )}
                            </div>
+
+                           {!patientData.canCreateRecord && patientData.createRecordBlockedReason && (
+                              <div className="mt-4 flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs font-medium text-amber-800">
+                                 <AlertTriangle size={15} className="shrink-0 mt-0.5 text-amber-600" />
+                                 <span>{patientData.createRecordBlockedReason}</span>
+                              </div>
+                           )}
 
                            <div className="grid grid-cols-3 gap-6 mt-6 pt-6 border-t border-gray-100">
                               <div className="flex items-center gap-3">
@@ -247,6 +268,8 @@ export default function PatientDetailPage() {
                                                 ? 'bg-green-50 text-green-600'
                                                 : apt.status === 'ĐÃ HỦY' || apt.status === 'Đã hủy'
                                                 ? 'bg-red-50 text-red-600'
+                                                : apt.status === 'QUÁ HẠN' || apt.status === 'Quá hạn'
+                                                ? 'bg-orange-50 text-orange-700'
                                                 : 'bg-blue-50 text-blue-600'
                                           }`}>
                                              {apt.status}
@@ -326,6 +349,8 @@ export default function PatientDetailPage() {
                                              ? 'bg-green-50 text-green-700'
                                              : apt.status === 'Đã hủy' || apt.status === 'ĐÃ HỦY'
                                              ? 'bg-red-50 text-red-700'
+                                             : apt.status === 'QUÁ HẠN' || apt.status === 'Quá hạn'
+                                             ? 'bg-orange-50 text-orange-700'
                                              : 'bg-blue-50 text-blue-700'
                                        }`}>
                                           {apt.status}

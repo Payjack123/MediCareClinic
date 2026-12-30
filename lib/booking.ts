@@ -6,6 +6,7 @@ import {
   parseBookingTime, parseScheduleTimes, RELEASED_APPOINTMENT_STATUSES,
   storedBookingDate, vietnamDateTime, type BookableSchedule,
 } from '@/lib/booking-utils';
+import { evaluateAppointmentOverdue } from '@/lib/appointment-due';
 
 export class BookingError extends Error {
   constructor(message: string, public code = 'INVALID_BOOKING') { super(message); }
@@ -148,12 +149,51 @@ export async function bookAppointment(input: BookAppointmentInput, transaction?:
             OR: [{ doctorId: doctor.id }, { patientId: input.patientId }],
             bookingDate: { in: bookingDateAliases(date) }, status: { notIn: RELEASED_APPOINTMENT_STATUSES },
           },
-          select: { doctorId: true, patientId: true, bookingTime: true },
+          select: {
+            doctorId: true,
+            patientId: true,
+            bookingDate: true,
+            bookingTime: true,
+            status: true,
+            specialty: true,
+            doctor: { select: { fullName: true } },
+          },
         });
-        if (appointments.some(a => bookingTimesOverlap(a.bookingTime, input.time))) {
+        // Bỏ qua các lịch chưa check-in đã thực sự quá giờ ân hạn (phòng trường hợp job đồng bộ quá hạn chưa chạy kịp)
+        const activeAppointments = appointments.filter(
+          a => !evaluateAppointmentOverdue(a.bookingDate || date, a.bookingTime, a.status).isOverdue
+        );
+        const sameDoctorAppointment = activeAppointments.find(
+          a => a.doctorId === doctor.id && a.patientId === input.patientId
+        );
+        if (sameDoctorAppointment) {
+          const cleanDoctorName = doctor.fullName.replace(/^BS\.?\s*/i, '').trim() || doctor.fullName;
+          throw new BookingError(
+            `Người khám đã có lịch hẹn với BS. ${cleanDoctorName} vào ngày ${storedBookingDate(date)} (khung giờ ${sameDoctorAppointment.bookingTime}). Mỗi bệnh nhân chỉ được đặt 1 khung giờ với cùng một bác sĩ trong cùng ngày.`,
+            'DUPLICATE_DOCTOR_DAY'
+          );
+        }
+        const unfinishedSameDayAppointment = activeAppointments.find(
+          a =>
+            a.patientId === input.patientId &&
+            !['HOÀN THÀNH', 'Đã khám'].includes((a.status || '').trim())
+        );
+        if (unfinishedSameDayAppointment) {
+          const existingDoctorName = (unfinishedSameDayAppointment.doctor?.fullName || 'bác sĩ khác')
+            .replace(/^BS\.?\s*/i, '')
+            .trim();
+          const specialtySuffix = unfinishedSameDayAppointment.specialty
+            ? ` (${unfinishedSameDayAppointment.specialty})`
+            : '';
+          throw new BookingError(
+            `Người khám hiện đang có lịch hẹn chưa hoàn thành vào ngày ${storedBookingDate(date)} lúc ${unfinishedSameDayAppointment.bookingTime} với BS. ${existingDoctorName}${specialtySuffix}. Vui lòng hoàn tất lượt khám hiện tại hoặc hủy lịch cũ trước khi đặt thêm lịch trong cùng ngày.`,
+            'UNFINISHED_APPOINTMENT_SAME_DAY'
+          );
+        }
+        if (activeAppointments.some(a => bookingTimesOverlap(a.bookingTime, input.time))) {
           throw new BookingError('Giờ khám này vừa được đặt hoặc người khám đã có lịch trùng giờ. Vui lòng chọn giờ khác.', 'SLOT_UNAVAILABLE');
         }
-        if (appointments.filter(a => a.doctorId === doctor.id).length >= profile.maxPatientsPerDay && !(input.admin && input.overrideLimit)) {
+        if (activeAppointments.filter(a => a.doctorId === doctor.id).length >= profile.maxPatientsPerDay && !(input.admin && input.overrideLimit)) {
           throw new BookingError('Bác sĩ đã đủ số bệnh nhân trong ngày. Vui lòng chọn ngày hoặc bác sĩ khác.', 'DAILY_LIMIT');
         }
         // A missing phone may be completed here; existing patient identity is

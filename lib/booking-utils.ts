@@ -82,7 +82,7 @@ export function parseScheduleTimes(value: string | null): string[] {
   }
 }
 
-export const RELEASED_APPOINTMENT_STATUSES = ['ĐÃ HỦY', 'Đã hủy', 'BỎ LƯỢT'];
+export const RELEASED_APPOINTMENT_STATUSES = ['ĐÃ HỦY', 'Đã hủy', 'BỎ LƯỢT', 'QUÁ HẠN', 'Quá hạn', 'Không đến', 'KHÔNG ĐẾN'];
 
 export function generateRequestId(): string {
   if (typeof globalThis.crypto?.randomUUID === 'function') {

@@ -4,12 +4,14 @@ import React, { useState, useEffect, Suspense } from 'react';
 import { 
   Search, Calendar, Phone, Fingerprint, Activity, Users,
   Stethoscope, MapPin, Check, Info, CheckCircle2, Ticket,
-  Printer, ArrowRight, RotateCw, Clock, User, Loader2
+  Printer, ArrowRight, RotateCw, Clock, User, Loader2, ShieldCheck
 } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import toast from 'react-hot-toast';
 import PatientAvatar from '@/components/PatientAvatar';
 import { searchAppointment, confirmCheckIn, getQueueAndHistory, cancelNoShow } from './actions';
+import { verifyPatientInsuranceByReceptionist } from '@/app/receptionist/insurance/actions';
 
 function CheckInContent() {
   const searchParams = useSearchParams();
@@ -30,6 +32,7 @@ function CheckInContent() {
   
   const [isCheckingIn, setIsCheckingIn] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
+  const [isVerifyingBhyt, setIsVerifyingBhyt] = useState(false);
   const [queueNumber, setQueueNumber] = useState<string | null>(null);
   
   const [queue, setQueue] = useState<any[]>([]);
@@ -132,6 +135,33 @@ function CheckInContent() {
     }
     
     setIsCheckingIn(false);
+  };
+
+  const handleVerifyBhytQuick = async () => {
+    if (!appointment || !appointment.patientId || !appointment.bhyt || appointment.bhyt === 'Chưa cập nhật') return;
+    setIsVerifyingBhyt(true);
+    try {
+      const res = await verifyPatientInsuranceByReceptionist({
+        patientId: appointment.patientId,
+        bhytCode: appointment.bhyt,
+        registrationPlace: appointment.bhytRegistrationPlace || '',
+        groupCode: appointment.bhytGroupCode || '',
+      });
+      if (res.success) {
+        toast.success(res.message || 'Đã xác minh thẻ BHYT!');
+        setAppointments((prev) =>
+          prev.map((a) =>
+            a.patientId === appointment.patientId
+              ? { ...a, bhytVerificationStatus: 'VERIFIED' }
+              : a
+          )
+        );
+      } else {
+        toast.error(res.message || 'Không thể xác minh thẻ BHYT.');
+      }
+    } finally {
+      setIsVerifyingBhyt(false);
+    }
   };
 
   const handleNoShow = async () => {
@@ -260,6 +290,33 @@ function CheckInContent() {
                         <span>{appointment.phone}</span>
                       </div>
                       <div className="text-sm text-gray-500 mt-1">SĐT: {appointment.phone}</div>
+                      {appointment.bhyt && appointment.bhyt !== 'Chưa cập nhật' && (
+                        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-mono font-semibold text-gray-700 bg-gray-100 px-2 py-0.5 rounded">
+                            BHYT: {appointment.bhyt}
+                          </span>
+                          {appointment.bhytVerificationStatus === 'VERIFIED' ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              <CheckCircle2 size={12} /> Đã xác minh ({appointment.bhytCoveragePercent}%)
+                            </span>
+                          ) : (
+                            <>
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                                <Clock size={12} /> Chờ xác minh
+                              </span>
+                              <button
+                                type="button"
+                                disabled={isVerifyingBhyt}
+                                onClick={handleVerifyBhytQuick}
+                                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer disabled:opacity-50"
+                              >
+                                <ShieldCheck size={12} />
+                                {isVerifyingBhyt ? 'Đang xác minh...' : 'Xác minh BHYT'}
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
 

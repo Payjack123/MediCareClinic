@@ -4,7 +4,9 @@ import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { bookAppointments, BookingError, getBookableSchedules } from '@/lib/booking';
-import { bookingDateAliases, RELEASED_APPOINTMENT_STATUSES } from '@/lib/booking-utils';
+import { bookingDateAliases, normalizeBookingDate, RELEASED_APPOINTMENT_STATUSES } from '@/lib/booking-utils';
+import { evaluateAppointmentOverdue } from '@/lib/appointment-due';
+import { syncOverdueAppointmentsAndNotify } from '@/lib/appointment-overdue';
 import { createNotification } from '@/app/actions/notifications';
 import { notifyDoctorOfNewBooking } from '@/lib/notification-helpers';
 import { generateUniquePatientCode, withUniqueCodeRetry } from '@/lib/code-generator';
@@ -112,7 +114,64 @@ export async function getAvailableSchedules(bookingData: { facility?: string; do
       && (!bookingData.doctorId || schedule.doctorId === bookingData.doctorId)
       && (bookingData.clinicName || !bookingData.specialty || schedule.specialty === bookingData.specialty)
       && (!bookingData.clinicName || schedule.clinicName === bookingData.clinicName));
-    return { success: true, schedules: schedules.map(schedule => ({
+
+    // Lấy các lịch hẹn còn hiệu lực của bệnh nhân hiện tại và người thân đã liên kết để giao diện khóa đặt trùng bác sĩ / chưa hoàn thành trong ngày
+    let patientActiveBookings: Array<{
+      patientId: number;
+      doctorId: number;
+      doctorName: string;
+      specialty: string;
+      date: string;
+      time: string;
+      appointmentCode: string | null;
+      status: string;
+    }> = [];
+
+    try {
+      const cookieStore = await cookies();
+      const userIdStr = cookieStore.get('user_id')?.value;
+      const userId = userIdStr ? parseInt(userIdStr, 10) : NaN;
+      if (Number.isSafeInteger(userId) && userId > 0 && prisma.familyMember?.findMany && prisma.appointment?.findMany) {
+        const linked = await prisma.familyMember.findMany({
+          where: { userId },
+          select: { patientId: true },
+        });
+        const allowedPatientIds = Array.from(new Set([userId, ...linked.map((l) => l.patientId)]));
+        await syncOverdueAppointmentsAndNotify({ patientIds: allowedPatientIds });
+        const existing = await prisma.appointment.findMany({
+          where: {
+            patientId: { in: allowedPatientIds },
+            status: { notIn: RELEASED_APPOINTMENT_STATUSES },
+          },
+          select: {
+            patientId: true,
+            doctorId: true,
+            specialty: true,
+            bookingDate: true,
+            bookingTime: true,
+            appointmentCode: true,
+            status: true,
+            doctor: { select: { fullName: true } },
+          },
+        });
+        patientActiveBookings = existing
+          .filter((a) => !evaluateAppointmentOverdue(a.bookingDate, a.bookingTime, a.status).isOverdue)
+          .map((a) => ({
+            patientId: a.patientId,
+            doctorId: a.doctorId,
+            doctorName: a.doctor?.fullName || 'Bác sĩ',
+            specialty: a.specialty || '',
+            date: normalizeBookingDate(a.bookingDate) || a.bookingDate,
+            time: a.bookingTime,
+            appointmentCode: a.appointmentCode || null,
+            status: a.status,
+          }));
+      }
+    } catch {
+      // Không làm gián đoạn tải lịch nếu không đọc được danh sách lịch đang có
+    }
+
+    return { success: true, patientActiveBookings, schedules: schedules.map(schedule => ({
       id: schedule.id, date: schedule.date, doctorId: schedule.doctorId, clinicId: schedule.clinicId,
       timeSlots: JSON.stringify(schedule.times),
       bookedTimes: schedule.times.filter(time => !schedule.availableTimes.includes(time)),
@@ -121,7 +180,7 @@ export async function getAvailableSchedules(bookingData: { facility?: string; do
     })) };
   } catch (error) {
     console.error('Không thể tải lịch khám:', error);
-    return { success: false, schedules: [] };
+    return { success: false, schedules: [], patientActiveBookings: [] };
   }
 }
 

@@ -9,17 +9,36 @@ import {
   generateUniqueRecordCode,
   withUniqueCodeRetry,
 } from '@/lib/code-generator';
+import { bookingDateAliases, vietnamDateTime } from '@/lib/booking-utils';
+import { buildDoctorTodayTimeline } from '@/lib/doctor-schedule-timeline';
+import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/session';
+import { syncOverdueAppointmentsAndNotify } from '@/lib/appointment-overdue';
+import { validateDoctorClinicalAccess } from '@/lib/clinical-guard';
+import { completeExaminationByAppointmentOrPatient } from '@/lib/examination-completion';
+
+async function resolveDoctorId(): Promise<number | null> {
+  const cookieStore = await cookies();
+  const signedToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  const session = await verifySessionToken(signedToken);
+  if (session?.uid) return session.uid;
+
+  const userIdStr = cookieStore.get('user_id')?.value;
+  if (!userIdStr) return null;
+  const parsed = parseInt(userIdStr, 10);
+  return Number.isNaN(parsed) ? null : parsed;
+}
 
 // 1. LẤY DỮ LIỆU DASHBOARD
 export async function getDoctorDashboardData() {
   try {
-    const cookieStore = await cookies();
-    const userIdStr = cookieStore.get('user_id')?.value;
-    if (!userIdStr) return { success: false, message: 'Chưa đăng nhập' };
-    const doctorId = parseInt(userIdStr);
+    const doctorId = await resolveDoctorId();
+    if (!doctorId) return { success: false, message: 'Chưa đăng nhập' };
 
-    // Lấy ngày hôm nay (VD: 23/07/2026)
-    const todayStr = new Date().toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    // Lấy ngày & giờ hiện tại theo múi giờ Việt Nam (UTC+7), hỗ trợ cả YYYY-MM-DD và DD/MM/YYYY
+    const nowVN = vietnamDateTime();
+    const todayIso = nowVN.date;
+    const todayAliases = bookingDateAliases(todayIso);
+    const todayDisplayDate = todayAliases[1] || todayIso;
 
     // Lấy thông tin bác sĩ
     const doctor = await prisma.user.findUnique({
@@ -27,12 +46,21 @@ export async function getDoctorDashboardData() {
       include: { doctorProfile: { include: { specialty: true, department: true } } }
     });
 
-    // Thống kê KPIs song song để tối ưu tốc độ
-    const [todayAppts, totalPatients, prescriptions, pendingLabs] = await Promise.all([
+    if (!doctor) return { success: false, message: 'Không tìm thấy bác sĩ' };
+
+    await syncOverdueAppointmentsAndNotify({ doctorId });
+
+    // Thống kê KPIs và lịch trực hôm nay song song để tối ưu tốc độ
+    const [todayAppts, todaySchedules, totalPatients, prescriptions, pendingLabs] = await Promise.all([
       prisma.appointment.findMany({
-        where: { doctorId, bookingDate: todayStr },
+        where: { doctorId, bookingDate: { in: todayAliases } },
         include: { patient: { select: { id: true, fullName: true, patientProfile: true, gender: true, dob: true } } },
         orderBy: { bookingTime: 'asc' }
+      }),
+      prisma.doctorSchedule.findMany({
+        where: { doctorId, date: todayIso },
+        include: { clinic: { include: { facility: true } } },
+        orderBy: { id: 'asc' }
       }),
       prisma.appointment.groupBy({
         by: ['patientId'],
@@ -42,9 +70,11 @@ export async function getDoctorDashboardData() {
         where: { patient: { appointmentsAsPatient: { some: { doctorId } } } } 
       }),
       prisma.labTest.count({ 
-        where: { doctorName: doctor?.fullName, statusType: 'PENDING' } 
+        where: { doctorName: doctor.fullName, statusType: 'PENDING' } 
       })
     ]);
+
+    const todayWorkTimeline = buildDoctorTodayTimeline(todaySchedules, todayAppts, nowVN.minutes);
 
     return {
       success: true,
@@ -56,7 +86,10 @@ export async function getDoctorDashboardData() {
           prescriptionsCount: prescriptions,
           pendingLabsCount: pendingLabs
         },
-        appointments: todayAppts
+        appointments: todayAppts,
+        todayWorkTimeline,
+        todayDateLabel: todayDisplayDate,
+        currentTimeMinutes: nowVN.minutes,
       }
     };
   } catch (error) {
@@ -68,33 +101,44 @@ export async function getDoctorDashboardData() {
 // 2. LƯU KẾT QUẢ KHÁM BỆNH
 export async function saveExamination(data: { appointmentId: number, patientId: number, symptoms: string, diagnosis: string, notes: string }) {
   try {
-    const cookieStore = await cookies();
-    const doctorId = parseInt(cookieStore.get('user_id')?.value || '0');
+    const doctorId = await resolveDoctorId();
+    if (!doctorId) return { success: false, message: 'Chưa đăng nhập' };
+
+    const access = await validateDoctorClinicalAccess({
+      patientId: data.patientId,
+      doctorId,
+      appointmentId: data.appointmentId,
+      action: 'medical_record',
+      allowTodayUnpaidCompleted: false,
+    });
+    if (!access.allowed || !access.appointment) {
+      return { success: false, message: access.message || 'Không có lượt khám hợp lệ để lưu bệnh án.' };
+    }
 
     await withUniqueCodeRetry(
       (attempt) => generateUniqueRecordCode(prisma, new Date(), attempt),
       async (recordCode) => {
-        await prisma.$transaction([
-          prisma.examination.create({
-            data: {
-              recordCode,
-              appointmentId: data.appointmentId,
-              patientId: data.patientId,
-              doctorId: doctorId,
-              symptoms: data.symptoms,
-              diagnosis: data.diagnosis,
-              notes: data.notes
-            }
-          }),
-          prisma.appointment.update({
-            where: { id: data.appointmentId },
-            data: { status: 'HOÀN THÀNH' }
-          })
-        ]);
+        await prisma.examination.create({
+          data: {
+            recordCode,
+            appointmentId: access.appointment!.id,
+            patientId: data.patientId,
+            doctorId: doctorId,
+            symptoms: data.symptoms,
+            diagnosis: data.diagnosis,
+            notes: data.notes
+          }
+        });
         return recordCode;
       },
       'recordCode'
     );
+
+    await completeExaminationByAppointmentOrPatient({
+      appointmentId: access.appointment.id,
+      patientId: data.patientId,
+      doctorId,
+    });
 
     return { success: true, message: 'Đã lưu bệnh án thành công!' };
   } catch (error) {
@@ -105,12 +149,25 @@ export async function saveExamination(data: { appointmentId: number, patientId: 
 // 3. LƯU ĐƠN THUỐC
 export async function savePrescription(patientId: number, items: any[]) {
   try {
+    const doctorId = await resolveDoctorId();
+    if (!doctorId) return { success: false, message: 'Chưa đăng nhập' };
+
+    const access = await validateDoctorClinicalAccess({
+      patientId,
+      doctorId,
+      action: 'prescription',
+    });
+    if (!access.allowed) {
+      return { success: false, message: access.message || 'Không có lượt khám hợp lệ để lưu đơn thuốc.' };
+    }
+
     await withUniqueCodeRetry(
       (attempt) => generateUniquePrescriptionCode(prisma, new Date(), attempt),
       async (code) => {
         await prisma.prescription.create({
           data: {
             patientId,
+            doctorId,
             code,
             items: {
               create: items.map(item => ({
@@ -137,9 +194,18 @@ export async function savePrescription(patientId: number, items: any[]) {
 // 4. GỬI YÊU CẦU XÉT NGHIỆM
 export async function saveLabRequests(patientId: number, tests: string[], notes: string) {
   try {
-    const cookieStore = await cookies();
-    const doctorId = parseInt(cookieStore.get('user_id')?.value || '0');
-    
+    const doctorId = await resolveDoctorId();
+    if (!doctorId) return { success: false, message: 'Chưa đăng nhập' };
+
+    const access = await validateDoctorClinicalAccess({
+      patientId,
+      doctorId,
+      action: 'lab_order',
+    });
+    if (!access.allowed || !access.appointment) {
+      return { success: false, message: access.message || 'Không có lượt khám hợp lệ để chỉ định xét nghiệm.' };
+    }
+
     const doctor = await prisma.user.findUnique({ where: { id: doctorId } });
 
     for (const testName of tests) {
@@ -155,7 +221,11 @@ export async function saveLabRequests(patientId: number, tests: string[], notes:
               doctorName: doctor?.fullName || 'Bác sĩ',
               result: 'Đang chờ kết quả',
               statusType: 'PENDING',
-              notes: notes
+              notes: JSON.stringify({
+                doctorId,
+                appointmentId: access.appointment!.id,
+                reason: notes,
+              }),
             }
           });
           return testCode;

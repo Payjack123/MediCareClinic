@@ -1,3 +1,15 @@
+/**
+ * ============================================================================
+ * TẦNG TRI THỨC PHÒNG KHÁM CHO AI (DATABASE-GROUNDED RAG)
+ * ============================================================================
+ * File này là nơi "dạy" (nạp kiến thức thực tế) cho Chatbot AI MediCare mà
+ * KHÔNG cần fine-tune mô hình tốn kém. Có 5 cơ chế chính giúp AI khôn hơn:
+ *  1. Chuẩn hóa tiếng Việt không dấu để tìm đúng dữ liệu bất kể cách gõ.
+ *  2. Truy vấn dữ liệu thật từ 5 bảng DB (cơ sở, chuyên khoa, phòng khám, bác sĩ, dịch vụ) -> chống bịa (Anti-Hallucination).
+ *  3. Cache 5 phút + gộp truy vấn trùng -> Admin sửa DB là AI tự cập nhật kiến thức mới.
+ *  4. Nạp quy định BHYT chuẩn luật & chỉ bung chi tiết khi khách hỏi liên quan (tránh nhiễu prompt).
+ *  5. Chấm điểm liên quan (Relevance Scoring) đẩy đúng bác sĩ/phòng khám khớp câu hỏi lên đầu + rào chắn cấm bịa dịch vụ/link sai.
+ */
 import prisma from '@/lib/prisma';
 import { INSURANCE_PARTICIPANT_GROUPS } from '@/lib/insurance-benefits';
 
@@ -63,6 +75,9 @@ function formatVnd(amount: number): string {
   return `${new Intl.NumberFormat('vi-VN').format(amount)}đ`;
 }
 
+// [CƠ CHẾ 1 - HIỂU NGÔN NGỮ TIẾNG VIỆT]
+// Chuẩn hóa chữ thường + bỏ dấu tiếng Việt (VD: "Tim mạch" -> "tim mach")
+// giúp bộ lọc phía dưới nhận diện chính xác dù bệnh nhân gõ có dấu hay không dấu.
 function normalizeText(value: string): string {
   return value
     .toLowerCase()
@@ -83,6 +98,12 @@ function createEmptySnapshot(): ClinicKnowledgeSnapshot {
   };
 }
 
+// ============================================================================
+// [CƠ CHẾ 2 - NẠP TRI THỨC THẬT TỪ DATABASE (GROUNDING / CHỐNG ẢO GIÁC)]
+// Đọc song song 5 bảng nghiệp vụ đang hoạt động (Facility, Specialty, Clinic,
+// DoctorProfile, Service) để AI trả lời đúng địa chỉ, chuyên khoa, bác sĩ,
+// phí khám và dịch vụ thật thay vì tự bịa thông tin.
+// ============================================================================
 async function fetchSnapshotFromDb(): Promise<ClinicKnowledgeSnapshot> {
   const queryPromise = Promise.all([
     prisma.facility.findMany({
@@ -143,6 +164,8 @@ async function fetchSnapshotFromDb(): Promise<ClinicKnowledgeSnapshot> {
     }),
   ]);
 
+  // Giới hạn thời gian chờ DB tối đa 3.5 giây (Fail-open):
+  // nếu DB mạng chậm, không để chatbot bị treo mà vẫn trả về ngữ cảnh chuẩn.
   let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
   const timeoutPromise = new Promise<never>((_, reject) => {
     timeoutHandle = setTimeout(() => reject(new Error('DB knowledge timeout')), DB_TIMEOUT_MS);
@@ -210,6 +233,14 @@ async function fetchSnapshotFromDb(): Promise<ClinicKnowledgeSnapshot> {
   }
 }
 
+// ============================================================================
+// [CƠ CHẾ 3 - TỰ ĐỘNG "HỌC" DỮ LIỆU MỚI & TỐI ƯU TỐC ĐỘ (CACHE + DEDUPE)]
+// - Lưu cache trong RAM 5 phút: hàng trăm lượt chat chỉ tốn 1 lần đọc DB.
+// - Khi Admin thêm bác sĩ / đổi phí khám / thêm dịch vụ, tối đa 5 phút sau
+//   AI tự biết dữ liệu mới mà không cần train lại hay sửa code.
+// - Dùng inFlightPromise để nếu nhiều khách hỏi cùng lúc khi cache hết hạn
+//   thì chỉ gửi 1 truy vấn duy nhất xuống DB.
+// ============================================================================
 export async function getClinicKnowledgeSnapshot(): Promise<ClinicKnowledgeSnapshot> {
   if (cachedSnapshot && Date.now() - cachedSnapshot.fetchedAt < CACHE_TTL_MS) {
     return cachedSnapshot;
@@ -231,6 +262,11 @@ export async function getClinicKnowledgeSnapshot(): Promise<ClinicKnowledgeSnaps
   return inFlightPromise;
 }
 
+// ============================================================================
+// [CƠ CHẾ 4 - NẠP TRI THỨC NGHIỆP VỤ BHYT CHUẨN LUẬT]
+// Tổng hợp đúng 3 mức hưởng (100% / 95% / 80%) từ dữ liệu pháp lý chuẩn của hệ thống
+// (Điều 22 Luật BHYT & NQ 261/2025/QH15) để AI tư vấn chính xác về quyền lợi BHYT.
+// ============================================================================
 export function buildInsuranceSummary(): string {
   const full100 = INSURANCE_PARTICIPANT_GROUPS.filter((g) => g.coveragePercent === 100)
     .slice(0, 6)
@@ -252,10 +288,17 @@ export function buildInsuranceSummary(): string {
   ].join('\n');
 }
 
+// ============================================================================
+// [CƠ CHẾ 5 - ĐÓNG GÓI TRI THỨC, RÀO CHẮN & CHỌN LỌC THÔNG MINH THEO CÂU HỎI]
+// Biến dữ liệu DB thành khối ngữ cảnh gắn vào System Prompt của Gemini trong route.ts.
+// ============================================================================
 export function formatClinicKnowledgeForPrompt(
   snapshot: ClinicKnowledgeSnapshot,
   userQuery: string
 ): string {
+  // 5.1. RÀO CHẮN CHỐNG BỊA (GUARDRAILS) & WHITELIST ĐƯỜNG DẪN
+  // Ép AI chỉ dùng dữ liệu thật, cấm gợi ý "gói khám" đã gỡ bỏ,
+  // và chỉ được tạo link bấm tới các trang thực sự tồn tại trên website.
   const sections: string[] = [
     '=== DỮ LIỆU THỰC TẾ HỆ THỐNG Y TẾ MEDICARE (CHỈ ĐƯỢC DÙNG THÔNG TIN NÀY, KHÔNG TỰ BỊA) ===',
     '- QUAN TRỌNG VỀ MÔ HÌNH DỊCH VỤ: MediCare KHÔNG triển khai hay bán bất kỳ "gói khám sức khỏe" / "gói tầm soát" / "combo khám" nào. MediCare chỉ cung cấp khám chuyên khoa trực tiếp theo lượt với bác sĩ và các dịch vụ cận lâm sàng/xét nghiệm theo chỉ định. TUYỆT ĐỐI KHÔNG nhắc tên hay gợi ý bất kỳ gói khám nào.',
@@ -287,6 +330,9 @@ export function formatClinicKnowledgeForPrompt(
     );
   }
 
+  // 5.2. TÁCH TỪ KHÓA TỪ CÂU HỎI NGƯỜI DÙNG
+  // Dùng để chấm điểm liên quan (Relevance Scoring) bên dưới, giúp lọc đúng
+  // phòng khám và bác sĩ khớp với triệu chứng/yêu cầu khách đang hỏi.
   const normalizedQuery = normalizeText(userQuery || '');
   const queryTokens = normalizedQuery
     .replace(/[^a-z0-9\s]/g, ' ')
@@ -294,6 +340,9 @@ export function formatClinicKnowledgeForPrompt(
     .filter((w) => w.length >= 2);
 
   if (snapshot.clinics.length > 0) {
+    // 5.3. CHẤM ĐIỂM LIÊN QUAN CHO PHÒNG KHÁM (RELEVANCE SCORING - TOP 12)
+    // Đẩy các phòng khám khớp chuyên khoa/cơ sở người dùng hỏi lên đầu prompt
+    // để AI gợi ý trúng phòng & tiết kiệm token đầu vào.
     const scoredClinics = snapshot.clinics
       .map((c) => {
         const hay = normalizeText(`${c.name} ${c.type} ${c.specialtyName ?? ''} ${c.facilityName ?? ''}`);
@@ -315,6 +364,9 @@ export function formatClinicKnowledgeForPrompt(
   }
 
   if (snapshot.doctors.length > 0) {
+    // 5.4. CHẤM ĐIỂM LIÊN QUAN CHO BÁC SĨ (RELEVANCE SCORING - TOP 20)
+    // Ưu tiên các bác sĩ khớp từ khóa (tên, học vị, chuyên khoa, cơ sở);
+    // nếu bằng điểm thì ưu tiên bác sĩ có rating cao hơn, kèm link hồ sơ thật /landing/bac-si/{id}.
     const scoredDoctors = snapshot.doctors
       .map((doc) => {
         const hay = normalizeText(
@@ -338,6 +390,7 @@ export function formatClinicKnowledgeForPrompt(
   }
 
   if (snapshot.services.length > 0) {
+    // 5.5. NẠP DANH MỤC DỊCH VỤ KHÁM & CẬN LÂM SÀNG THẬT (TỐI ĐA 12 DỊCH VỤ)
     sections.push(
       'DỊCH VỤ KHÁM & CẬN LÂM SÀNG HIỆN CÓ:',
       ...snapshot.services.slice(0, 12).map((s) => {
@@ -348,6 +401,9 @@ export function formatClinicKnowledgeForPrompt(
     );
   }
 
+  // 5.6. NẠP NGỮ CẢNH BHYT CÓ ĐIỀU KIỆN (CONDITIONAL CONTEXT INJECTION)
+  // Chỉ bung bảng quy định BHYT chi tiết khi câu hỏi có liên quan đến bảo hiểm/chi phí;
+  // câu hỏi bình thường chỉ đính kèm 1 dòng tóm tắt để prompt gọn, AI tập trung đúng trọng tâm.
   const asksInsurance = /bhyt|bao hiem|mien phi|thanh toan|chi phi|gia kham|vien phi/.test(normalizedQuery);
   if (asksInsurance) {
     sections.push(buildInsuranceSummary());
