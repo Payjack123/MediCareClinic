@@ -4,6 +4,7 @@ import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { createNotification } from '@/app/actions/notifications';
+import { notifyFollowUpScheduled } from '@/lib/follow-up-notifications';
 import { getPatientClinicalWorkflowStatus, syncPatientInvoices } from '@/lib/billing';
 import { completeExaminationByAppointmentOrPatient } from '@/lib/examination-completion';
 import { validateDoctorClinicalAccess } from '@/lib/clinical-guard';
@@ -257,6 +258,18 @@ export async function createFullPrescription(data: { patientId: number, diagnosi
         );
       }
 
+      if (typeof data.followUpDate === 'string' && data.followUpDate.trim()) {
+        await notifyFollowUpScheduled({
+          patientId: data.patientId,
+          doctorId,
+          doctorName,
+          patientName,
+          followUpDate: data.followUpDate,
+          patientLink: `/patient/prescriptions/${newPre.id}`,
+          doctorLink: `/doctor/prescriptions/${newPre.id}`,
+        });
+      }
+
       if (syncedInvoice) {
         const bhytText = syncedInvoice.insuranceAmount > 0
           ? ` BHYT chi trả (${syncedInvoice.coveragePercent}%): -${syncedInvoice.insuranceAmount.toLocaleString('vi-VN')} ₫.`
@@ -454,6 +467,18 @@ export async function publishPrescription(id: number, options?: { completeExam?:
         'PRESCRIPTION',
         `/doctor/prescriptions/${published.id}`
       );
+    }
+
+    if (typeof published.followUpDate === 'string' && published.followUpDate.trim()) {
+      await notifyFollowUpScheduled({
+        patientId: published.patientId,
+        doctorId: published.doctorId,
+        doctorName,
+        patientName,
+        followUpDate: published.followUpDate,
+        patientLink: `/patient/prescriptions/${published.id}`,
+        doctorLink: `/doctor/prescriptions/${published.id}`,
+      });
     }
 
     if (syncedInvoice) {

@@ -179,6 +179,7 @@ export default function PaymentHistoryPage() {
                   <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-full pl-4 pr-10 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm outline-none focus:ring-1 focus:ring-[#2563EB] appearance-none font-medium text-gray-700">
                     <option>Tất cả trạng thái</option>
                     <option>Đã thanh toán</option>
+                    <option>Chờ lễ tân xác nhận</option>
                     <option>Chờ thanh toán</option>
                     <option>Quá hạn</option>
                   </select>
@@ -248,7 +249,8 @@ export default function PaymentHistoryPage() {
                       </tr>
                     )}
                     {filteredHistory.map((inv: any, idx: number) => {
-                      const isPending = inv.status === 'Chờ thanh toán' || inv.status === 'Chưa thanh toán' || inv.status === 'Quá hạn';
+                      const isAwaiting = Boolean(inv.isAwaitingConfirmation || inv.status === 'Chờ lễ tân xác nhận');
+                      const isPending = isAwaiting || inv.status === 'Chờ thanh toán' || inv.status === 'Chưa thanh toán' || inv.status === 'Quá hạn';
                       return (
                         <tr key={idx} className="hover:bg-gray-50/50 transition">
                           <td className="px-6 py-5">
@@ -297,7 +299,7 @@ export default function PaymentHistoryPage() {
                                     <Eye size={14} /> Xem chi tiết
                                   </Link>
                                   <Link href={`/patient/payments/invoices/checkout?id=${inv.id}`} className="flex items-center gap-1.5 px-3 py-1.5 text-white bg-[#2563EB] rounded-lg hover:bg-blue-600 transition text-xs font-bold shadow-sm">
-                                    <CreditCard size={14} /> Thanh toán
+                                    <CreditCard size={14} /> {isAwaiting ? 'Chờ lễ tân XN' : 'Thanh toán'}
                                   </Link>
                                 </>
                               ) : (

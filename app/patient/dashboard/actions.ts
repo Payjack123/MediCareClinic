@@ -6,6 +6,7 @@ import { cookies } from 'next/headers';
 import { BILLABLE_APPOINTMENT_STATUSES, syncPatientInvoices } from '@/lib/billing';
 import { generateUniquePatientCode, withUniqueCodeRetry } from '@/lib/code-generator';
 import { syncOverdueAppointmentsAndNotify } from '@/lib/appointment-overdue';
+import { syncUpcomingFollowUpNotifications } from '@/lib/follow-up-notifications';
 
 export async function getPatientDashboardData() {
   try {
@@ -36,8 +37,11 @@ export async function getPatientDashboardData() {
       if (user.patientProfile) user.patientProfile.patientCode = generatedCode;
     }
 
-    // Tự động rà soát lịch hẹn quá hạn và đồng bộ hóa đơn trước khi tải Dashboard
-    const overdueSync = await syncOverdueAppointmentsAndNotify({ patientIds: [userId] });
+    // Tự động rà soát lịch hẹn quá hạn, thông báo tái khám và đồng bộ hóa đơn trước khi tải Dashboard
+    const [overdueSync] = await Promise.all([
+      syncOverdueAppointmentsAndNotify({ patientIds: [userId] }),
+      syncUpcomingFollowUpNotifications({ patientIds: [userId] }),
+    ]);
     await syncPatientInvoices(userId);
 
     const [metric, appointments, prescriptions, labTests, notifications, medicalRecords, invoices] = await Promise.all([

@@ -31,6 +31,8 @@ function loadModule(relativePath, dependencies = {}) {
 }
 
 const bloodTypeMod = loadModule('lib/blood-type.ts');
+const bookingUtilsMod = loadModule('lib/booking-utils.ts');
+const queueRulesMod = loadModule('lib/queue-rules.ts');
 
 test('lib/blood-type normalizes standard blood types and computes Rh factor accurately', () => {
   assert.equal(bloodTypeMod.normalizeBloodTypeInput(' o+ '), 'O+');
@@ -119,10 +121,14 @@ test('doctor createDoctorMedicalRecord syncs bloodType directly to patient Healt
     '@/app/actions/notifications': {
       createNotification: async () => {},
     },
+    '@/lib/follow-up-notifications': {
+      notifyFollowUpScheduled: async () => ({ notifiedPatient: false, notifiedDoctor: false }),
+    },
     '@/lib/examination-completion': {
       completeExaminationByAppointmentOrPatient: async () => {},
     },
     '@/lib/clinical-guard': {
+      ACTIVE_CLINICAL_APPOINTMENT_STATUSES: ['ĐANG KHÁM', 'Đang khám', 'ĐÃ CẤP SỐ', 'ĐÃ XÁC NHẬN'],
       validateDoctorClinicalAccess: async ({ patientId, doctorId }) => ({
         allowed: true,
         appointment: {
@@ -137,6 +143,11 @@ test('doctor createDoctorMedicalRecord syncs bloodType directly to patient Healt
         },
       }),
     },
+    '@/lib/booking-utils': bookingUtilsMod,
+    '@/lib/appointment-overdue': {
+      syncOverdueAppointmentsAndNotify: async () => ({ markedOverdue: 0 }),
+    },
+    '@/lib/queue-rules': queueRulesMod,
     '@/lib/code-generator': {
       generateUniqueRecordCode: async () => 'BA-2612-0001',
       withUniqueCodeRetry: async (gen, op) => op(await gen(0), 0),
@@ -255,6 +266,13 @@ test('doctor record detail does not fake O+ when patient bloodType is unset and 
       cookies: async () => ({ get: (key) => (key === 'user_id' ? { value: '10' } : undefined) }),
     },
     '@/lib/blood-type': bloodTypeMod,
+    '@/lib/clinical-guard': {
+      validateDoctorClinicalAccess: async () => ({
+        allowed: false,
+        appointment: null,
+        message: 'Bệnh nhân chưa có lượt khám mới hợp lệ với bạn.',
+      }),
+    },
   });
 
   const before = await detailActions.getDoctorMedicalRecordById(701);

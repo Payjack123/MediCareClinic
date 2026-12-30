@@ -560,7 +560,7 @@ export default function DoctorDashboard() {
                 </div>
               </div>
               <div className="p-4 border-t border-gray-100 shrink-0">
-                <Link href="/doctor/records" className="w-full py-2.5 bg-white border border-blue-200 text-[#2563EB] rounded-xl font-bold text-sm hover:bg-blue-50 transition flex items-center justify-center gap-2">
+                <Link href="/doctor/records/create" className="w-full py-2.5 bg-white border border-blue-200 text-[#2563EB] rounded-xl font-bold text-sm hover:bg-blue-50 transition flex items-center justify-center gap-2">
                   Tạo hồ sơ mới <ArrowRight size={14} />
                 </Link>
               </div>

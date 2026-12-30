@@ -6,6 +6,7 @@ import prisma from '@/lib/prisma';
 import { normalizeBookingDate, vietnamDateTime } from '@/lib/booking-utils';
 import { getInsuranceBenefit } from '@/lib/insurance-benefits';
 import { createNotification } from '@/app/actions/notifications';
+import { notifyReceptionistsOfBhytVerificationNeeded } from '@/lib/bhyt-notifications';
 import {
   getPatientBhytVerification,
   isBhytVerifiedForProfile,
@@ -177,6 +178,16 @@ export async function updatePatientInsurance(input: unknown) {
         groupCode: saved.insuranceGroup,
         registrationPlace: saved.insurance,
       });
+
+      await notifyReceptionistsOfBhytVerificationNeeded({
+        patientId: session.patient.id,
+        patientName: session.patient.fullName,
+        patientCode: session.patient.patientProfile?.patientCode,
+        cardNumber: saved.bhyt || cardNumber,
+        groupCode: saved.insuranceGroup,
+        coveragePercent: benefit?.coveragePercent ?? 80,
+        groupLabel: benefit?.label || 'Mức hưởng BHYT tiêu chuẩn (80%)',
+      });
     }
 
     const verificationInfo = stillVerified
@@ -203,6 +214,8 @@ export async function updatePatientInsurance(input: unknown) {
     );
     revalidatePath('/patient/payments/insurance');
     revalidatePath('/patient/records');
+    revalidatePath('/receptionist/insurance');
+    revalidatePath('/receptionist/notifications');
     return {
       success: true as const,
       message: stillVerified

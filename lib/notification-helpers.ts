@@ -80,6 +80,119 @@ export async function notifyDoctorOfNewBooking(params: {
   );
 }
 
+export async function notifyReceptionistsOfPaymentRequest(params: {
+  patientName: string;
+  patientCode?: string | null;
+  invoiceCode: string;
+  finalAmount: number;
+  paymentMethod: string;
+  db?: typeof prisma;
+}) {
+  const db = params.db ?? prisma;
+  const receptionists = await db.user.findMany({
+    where: {
+      role: 'RECEPTIONIST',
+      status: 'Hoạt động',
+    },
+    select: { id: true },
+  });
+
+  if (receptionists.length === 0) return { notifiedCount: 0 };
+
+  const isBankTransfer = params.paymentMethod.toLowerCase().includes('chuyển khoản');
+  const title = isBankTransfer
+    ? 'Bệnh nhân muốn chuyển tiền — Vui lòng xác nhận'
+    : 'Bệnh nhân đăng ký thanh toán tại quầy — Vui lòng xác nhận';
+  const codeText = params.patientCode ? ` (${params.patientCode})` : '';
+  const amountText = params.finalAmount.toLocaleString('vi-VN');
+  const message = isBankTransfer
+    ? `Bệnh nhân ${params.patientName}${codeText} muốn chuyển tiền thanh toán ${amountText} ₫ cho hóa đơn ${params.invoiceCode}. Vui lòng kiểm tra tài khoản / đối chiếu tại quầy lễ tân rồi mới bấm xác nhận thanh toán.`
+    : `Bệnh nhân ${params.patientName}${codeText} muốn thanh toán tại quầy (${amountText} ₫) cho hóa đơn ${params.invoiceCode}. Vui lòng đợi bệnh nhân đến quầy và chỉ xác nhận sau khi đã nhận đủ tiền.`;
+  const link = `/receptionist/fee/${encodeURIComponent(params.invoiceCode)}`;
+
+  const recIds = receptionists.map((rec) => rec.id);
+  const existingUnread = await db.notification.findMany({
+    where: {
+      userId: { in: recIds },
+      type: 'PAYMENT',
+      isRead: false,
+      link,
+    },
+    select: { id: true, userId: true },
+  });
+  const unreadByUserId = new Map(existingUnread.map((n) => [n.userId, n.id]));
+
+  const toUpdateIds: number[] = [];
+  const toCreateData: Array<{
+    userId: number;
+    title: string;
+    message: string;
+    type: string;
+    link: string;
+  }> = [];
+
+  for (const rec of receptionists) {
+    const existingId = unreadByUserId.get(rec.id);
+    if (existingId) {
+      toUpdateIds.push(existingId);
+    } else {
+      toCreateData.push({
+        userId: rec.id,
+        title,
+        message,
+        type: 'PAYMENT',
+        link,
+      });
+    }
+  }
+
+  if (toUpdateIds.length > 0 && db.notification.updateMany) {
+    await db.notification.updateMany({
+      where: { id: { in: toUpdateIds } },
+      data: { title, message, createdAt: new Date() },
+    });
+  }
+
+  if (toCreateData.length > 0) {
+    if (db.notification.createMany) {
+      await db.notification.createMany({ data: toCreateData });
+    } else {
+      for (const row of toCreateData) {
+        await db.notification.create({ data: row });
+      }
+    }
+  }
+
+  return { notifiedCount: receptionists.length, title, message, link };
+}
+
+export async function markReceptionistPaymentNotificationsRead(
+  invoiceCode: string,
+  db: typeof prisma = prisma
+) {
+  if (!invoiceCode || !db.notification?.updateMany) return;
+  const link = `/receptionist/fee/${encodeURIComponent(invoiceCode)}`;
+  try {
+    const receptionists = await db.user.findMany({
+      where: { role: 'RECEPTIONIST' },
+      select: { id: true },
+    });
+    if (receptionists.length === 0) return;
+
+    await db.notification.updateMany({
+      where: {
+        userId: { in: receptionists.map((r) => r.id) },
+        type: 'PAYMENT',
+        isRead: false,
+        OR: [{ link }, { message: { contains: invoiceCode } }],
+      },
+      data: { isRead: true },
+    });
+  } catch (error) {
+    console.error('Lỗi cập nhật trạng thái thông báo thanh toán lễ tân:', error);
+  }
+}
+
 export async function notifyReceptionistsOfPatientPayment(params: {
   patientName: string;
   patientCode?: string | null;

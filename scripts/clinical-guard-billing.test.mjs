@@ -629,8 +629,12 @@ test('server actions end-to-end: BS. Bác sĩ 1 cannot save Examination, LabTest
     'next/headers': doctor1Cookies,
     'next/cache': { revalidatePath: () => {} },
     '@/app/actions/notifications': { createNotification: async () => {} },
+    '@/lib/follow-up-notifications': { notifyFollowUpScheduled: async () => ({ notifiedPatient: false, notifiedDoctor: false }) },
     '@/lib/examination-completion': { completeExaminationByAppointmentOrPatient: async () => ({ completed: false, alreadyCompleted: false }) },
     '@/lib/clinical-guard': guardWithMockPrisma,
+    '@/lib/booking-utils': bookingUtils,
+    '@/lib/appointment-overdue': { syncOverdueAppointmentsAndNotify: async () => ({ markedOverdue: 0 }) },
+    '@/lib/queue-rules': queueRules,
     '@/lib/blood-type': loadModule('lib/blood-type.ts'),
     '@/lib/code-generator': {
       generateUniqueRecordCode: async () => 'BA-TEST',
@@ -644,6 +648,9 @@ test('server actions end-to-end: BS. Bác sĩ 1 cannot save Examination, LabTest
     'next/cache': { revalidatePath: () => {} },
     '@/app/actions/notifications': { createNotification: async () => {} },
     '@/lib/clinical-guard': guardWithMockPrisma,
+    '@/lib/booking-utils': bookingUtils,
+    '@/lib/appointment-overdue': { syncOverdueAppointmentsAndNotify: async () => ({ markedOverdue: 0 }) },
+    '@/lib/queue-rules': queueRules,
     '@/lib/code-generator': {
       generateUniqueLabTestCode: async () => 'XN-TEST',
       withUniqueCodeRetry: async (g, op) => op(await g(0)),
@@ -656,6 +663,7 @@ test('server actions end-to-end: BS. Bác sĩ 1 cannot save Examination, LabTest
     'next/cache': { revalidatePath: () => {} },
     '@/app/actions/notifications': { createNotification: async () => {} },
     '@/lib/billing': { syncPatientInvoices: async () => null },
+    '@/lib/appointment-overdue': { syncOverdueAppointmentsAndNotify: async () => ({ markedOverdue: 0 }) },
     '@/lib/clinical-guard': guardWithMockPrisma,
   });
 
@@ -664,6 +672,7 @@ test('server actions end-to-end: BS. Bác sĩ 1 cannot save Examination, LabTest
     'next/headers': doctor1Cookies,
     'next/cache': { revalidatePath: () => {} },
     '@/app/actions/notifications': { createNotification: async () => {} },
+    '@/lib/follow-up-notifications': { notifyFollowUpScheduled: async () => ({ notifiedPatient: false, notifiedDoctor: false }) },
     '@/lib/billing': {
       getPatientClinicalWorkflowStatus: async () => ({ hasCheckedIn: false, canPrescribe: false }),
       syncPatientInvoices: async () => null,
@@ -723,5 +732,523 @@ test('server actions end-to-end: BS. Bác sĩ 1 cannot save Examination, LabTest
   assert.equal(labCreated, 0);
   assert.equal(labUpdated, 0);
   assert.equal(prescriptionCreated, 0);
+});
+
+test('getEligiblePatientsForMedicalRecord returns only active unexamined appointments of current doctor and flags patients in exam with another doctor', async () => {
+  const todayIso = bookingUtils.vietnamDateTime().date;
+  const [yyyy, mm, dd] = todayIso.split('-');
+  const todayVn = `${dd}/${mm}/${yyyy}`;
+
+  const appointments = [
+    {
+      id: 101,
+      appointmentCode: 'LH-101',
+      patientId: 22,
+      doctorId: 4,
+      bookingDate: todayVn,
+      bookingTime: '09:30',
+      status: 'ĐÃ CẤP SỐ',
+      reason: 'Lý do: Đau đầu',
+      examination: null,
+      patient: {
+        id: 22,
+        fullName: 'Bệnh nhân 1',
+        gender: 'Nam',
+        dob: '2002-06-05',
+        phone: '0920000001',
+        patientProfile: { patientCode: 'BN001' },
+      },
+      doctor: { fullName: 'Bác sĩ 1' },
+    },
+    {
+      id: 102,
+      appointmentCode: 'LH-102',
+      patientId: 23,
+      doctorId: 4,
+      bookingDate: todayVn,
+      bookingTime: '10:00',
+      status: 'ĐANG KHÁM',
+      reason: 'Khám định kỳ',
+      examination: null,
+      patient: {
+        id: 23,
+        fullName: 'Bệnh nhân 2',
+        gender: 'Nữ',
+        dob: '1999-01-10',
+        phone: '0920000002',
+        patientProfile: { patientCode: 'BN002' },
+      },
+      doctor: { fullName: 'Bác sĩ 1' },
+    },
+    {
+      id: 103,
+      appointmentCode: 'LH-103',
+      patientId: 24,
+      doctorId: 4,
+      bookingDate: todayVn,
+      bookingTime: '08:30',
+      status: 'ĐANG KHÁM',
+      reason: 'Đã tạo bệnh án rồi',
+      examination: { id: 888 },
+      patient: {
+        id: 24,
+        fullName: 'Bệnh nhân 3',
+        gender: 'Nam',
+        dob: '1990-05-05',
+        phone: '0920000003',
+        patientProfile: { patientCode: 'BN003' },
+      },
+      doctor: { fullName: 'Bác sĩ 1' },
+    },
+    {
+      id: 104,
+      appointmentCode: 'LH-104',
+      patientId: 22,
+      doctorId: 240001,
+      bookingDate: todayVn,
+      bookingTime: '09:00',
+      status: 'ĐANG KHÁM',
+      reason: 'Đang khám BS Khởi',
+      examination: null,
+      patient: {
+        id: 22,
+        fullName: 'Bệnh nhân 1',
+        gender: 'Nam',
+        dob: '2002-06-05',
+        phone: '0920000001',
+        patientProfile: { patientCode: 'BN001' },
+      },
+      doctor: { fullName: 'Nguyễn Văn Khởi' },
+    },
+  ];
+
+  const mockPrisma = {
+    user: {
+      findUnique: async ({ where }) =>
+        where.id === 4
+          ? {
+              id: 4,
+              fullName: 'Bác sĩ 1',
+              doctorProfile: { specialty: { name: 'Tim mạch' }, department: null },
+            }
+          : null,
+    },
+    appointment: {
+      findMany: async ({ where = {} } = {}) =>
+        appointments.filter((a) => {
+          if (typeof where.doctorId === 'number' && a.doctorId !== where.doctorId) return false;
+          if (where.doctorId?.not !== undefined && a.doctorId === where.doctorId.not) return false;
+          if (where.patientId?.in && !where.patientId.in.includes(a.patientId)) return false;
+          if (where.status?.in && !where.status.in.includes(a.status)) return false;
+          return true;
+        }),
+    },
+  };
+
+  const recordCreateActions = loadModule('app/doctor/records/create/actions.ts', {
+    '@/lib/prisma': { __esModule: true, default: mockPrisma },
+    'next/headers': {
+      cookies: async () => ({ get: (k) => (k === 'user_id' ? { value: '4' } : undefined) }),
+    },
+    'next/cache': { revalidatePath: () => {} },
+    '@/app/actions/notifications': { createNotification: async () => {} },
+    '@/lib/follow-up-notifications': { notifyFollowUpScheduled: async () => ({ notifiedPatient: false, notifiedDoctor: false }) },
+    '@/lib/examination-completion': { completeExaminationByAppointmentOrPatient: async () => ({ completed: false, alreadyCompleted: false }) },
+    '@/lib/clinical-guard': clinicalGuard,
+    '@/lib/booking-utils': bookingUtils,
+    '@/lib/appointment-overdue': { syncOverdueAppointmentsAndNotify: async () => ({ markedOverdue: 0 }) },
+    '@/lib/queue-rules': queueRules,
+    '@/lib/blood-type': loadModule('lib/blood-type.ts'),
+    '@/lib/code-generator': {
+      generateUniqueRecordCode: async () => 'BA-TEST',
+      withUniqueCodeRetry: async (g, op) => op(await g(0)),
+    },
+  });
+
+  const res = await recordCreateActions.getEligiblePatientsForMedicalRecord();
+  assert.equal(res.success, true);
+  assert.equal(res.data.candidates.length, 2);
+
+  // Bệnh nhân 2 (Đang khám) đứng trước Bệnh nhân 1 (Đã cấp số), và Bệnh nhân 3 (đã có examination) bị loại
+  assert.equal(res.data.candidates[0].patientId, 23);
+  assert.equal(res.data.candidates[0].status, 'Đang khám');
+  assert.equal(res.data.candidates[0].canSelect, true);
+
+  assert.equal(res.data.candidates[1].patientId, 22);
+  assert.equal(res.data.candidates[1].status, 'Đã check-in');
+  assert.equal(res.data.candidates[1].reason, 'Đau đầu');
+  assert.equal(res.data.candidates[1].canSelect, false);
+  assert.match(res.data.candidates[1].blockReason, /Nguyễn Văn Khởi/);
+});
+
+test('getEligiblePatientsForTestOrder includes active visits & today unpaid completed visits, excludes paid visits, and flags patients in exam with another doctor', async () => {
+  const todayIso = bookingUtils.vietnamDateTime().date;
+  const [yyyy, mm, dd] = todayIso.split('-');
+  const todayVn = `${dd}/${mm}/${yyyy}`;
+
+  const appointments = [
+    {
+      id: 201,
+      appointmentCode: 'LH-201',
+      patientId: 22,
+      doctorId: 4,
+      bookingDate: todayVn,
+      bookingTime: '09:30',
+      status: 'ĐÃ CẤP SỐ',
+      reason: 'Lý do: Đau đầu',
+      invoice: null,
+      patient: {
+        id: 22,
+        fullName: 'Bệnh nhân 1',
+        gender: 'Nam',
+        dob: '2002-06-05',
+        phone: '0920000001',
+        address: 'Hà Nội',
+        avatar: null,
+        patientProfile: { patientCode: 'BN001', cccd: '001202000001' },
+      },
+      doctor: { fullName: 'Bác sĩ 1' },
+    },
+    {
+      id: 202,
+      appointmentCode: 'LH-202',
+      patientId: 23,
+      doctorId: 4,
+      bookingDate: todayVn,
+      bookingTime: '10:00',
+      status: 'ĐANG KHÁM',
+      reason: 'Sốt cao',
+      invoice: null,
+      patient: {
+        id: 23,
+        fullName: 'Bệnh nhân 2',
+        gender: 'Nữ',
+        dob: '1999-01-10',
+        phone: '0920000002',
+        address: 'Hà Nội',
+        avatar: null,
+        patientProfile: { patientCode: 'BN002', cccd: '001199000002' },
+      },
+      doctor: { fullName: 'Bác sĩ 1' },
+    },
+    {
+      id: 203,
+      appointmentCode: 'LH-203',
+      patientId: 24,
+      doctorId: 4,
+      bookingDate: todayVn,
+      bookingTime: '08:30',
+      status: 'HOÀN THÀNH',
+      reason: 'Khám tổng quát',
+      invoice: { id: 901, status: 'Chờ thanh toán' },
+      patient: {
+        id: 24,
+        fullName: 'Bệnh nhân 3',
+        gender: 'Nam',
+        dob: '1990-05-05',
+        phone: '0920000003',
+        address: 'Hà Nội',
+        avatar: null,
+        patientProfile: { patientCode: 'BN003', cccd: '001190000003' },
+      },
+      doctor: { fullName: 'Bác sĩ 1' },
+    },
+    {
+      id: 204,
+      appointmentCode: 'LH-204',
+      patientId: 25,
+      doctorId: 4,
+      bookingDate: todayVn,
+      bookingTime: '08:00',
+      status: 'HOÀN THÀNH',
+      reason: 'Đã đóng tiền rồi',
+      invoice: { id: 902, status: 'Đã thanh toán' },
+      patient: {
+        id: 25,
+        fullName: 'Bệnh nhân 4',
+        gender: 'Nữ',
+        dob: '1995-03-03',
+        phone: '0920000004',
+        address: 'Hà Nội',
+        avatar: null,
+        patientProfile: { patientCode: 'BN004', cccd: '001195000004' },
+      },
+      doctor: { fullName: 'Bác sĩ 1' },
+    },
+    {
+      id: 205,
+      appointmentCode: 'LH-205',
+      patientId: 22,
+      doctorId: 240001,
+      bookingDate: todayVn,
+      bookingTime: '09:00',
+      status: 'ĐANG KHÁM',
+      reason: 'Đang khám BS Khởi',
+      invoice: null,
+      patient: {
+        id: 22,
+        fullName: 'Bệnh nhân 1',
+        gender: 'Nam',
+        dob: '2002-06-05',
+        phone: '0920000001',
+        address: 'Hà Nội',
+        avatar: null,
+        patientProfile: { patientCode: 'BN001', cccd: '001202000001' },
+      },
+      doctor: { fullName: 'Nguyễn Văn Khởi' },
+    },
+  ];
+
+  const mockPrisma = {
+    user: {
+      findUnique: async ({ where }) =>
+        where.id === 4
+          ? {
+              id: 4,
+              fullName: 'Bác sĩ 1',
+              doctorProfile: { specialty: { name: 'Tim mạch' }, department: null },
+            }
+          : null,
+    },
+    appointment: {
+      findMany: async ({ where = {} } = {}) =>
+        appointments.filter((a) => {
+          if (typeof where.doctorId === 'number' && a.doctorId !== where.doctorId) return false;
+          if (where.doctorId?.not !== undefined && a.doctorId === where.doctorId.not) return false;
+          if (where.patientId?.in && !where.patientId.in.includes(a.patientId)) return false;
+          if (where.status?.in && !where.status.in.includes(a.status)) return false;
+          return true;
+        }),
+    },
+  };
+
+  const testOrderActions = loadModule('app/doctor/test-orders/actions.ts', {
+    '@/lib/prisma': { __esModule: true, default: mockPrisma },
+    'next/headers': {
+      cookies: async () => ({ get: (k) => (k === 'user_id' ? { value: '4' } : undefined) }),
+    },
+    'next/cache': { revalidatePath: () => {} },
+    '@/app/actions/notifications': { createNotification: async () => {} },
+    '@/lib/clinical-guard': clinicalGuard,
+    '@/lib/booking-utils': bookingUtils,
+    '@/lib/appointment-overdue': { syncOverdueAppointmentsAndNotify: async () => ({ markedOverdue: 0 }) },
+    '@/lib/queue-rules': queueRules,
+    '@/lib/code-generator': {
+      generateUniqueLabTestCode: async () => 'XN-TEST',
+      withUniqueCodeRetry: async (g, op) => op(await g(0)),
+    },
+  });
+
+  const res = await testOrderActions.getEligiblePatientsForTestOrder();
+  assert.equal(res.success, true);
+  assert.equal(res.data.candidates.length, 3);
+
+  // Thứ tự ưu tiên: Đang khám (BN 2) -> Đã check-in (BN 1, bị khóa vì BS Khởi đang khám) -> Đã khám chờ thanh toán (BN 3); BN 4 (đã thanh toán) bị loại
+  assert.equal(res.data.candidates[0].patientId, 23);
+  assert.equal(res.data.candidates[0].status, 'Đang khám');
+  assert.equal(res.data.candidates[0].canSelect, true);
+
+  assert.equal(res.data.candidates[1].patientId, 22);
+  assert.equal(res.data.candidates[1].status, 'Đã check-in');
+  assert.equal(res.data.candidates[1].canSelect, false);
+  assert.match(res.data.candidates[1].blockReason, /Nguyễn Văn Khởi/);
+
+  assert.equal(res.data.candidates[2].patientId, 24);
+  assert.equal(res.data.candidates[2].status, 'Đã khám (chờ thanh toán)');
+  assert.equal(res.data.candidates[2].canSelect, true);
+});
+
+test('getLabResults hides draft/cancelled orders, precomputes canEvaluate per clinical guard, and evaluateLabResult blocks draft or already-evaluated orders', async () => {
+  const todayIso = bookingUtils.vietnamDateTime().date;
+  const [yyyy, mm, dd] = todayIso.split('-');
+  const todayVn = `${dd}/${mm}/${yyyy}`;
+
+  const appointments = [
+    {
+      id: 301,
+      appointmentCode: 'LH-301',
+      patientId: 22,
+      doctorId: 4,
+      bookingDate: todayVn,
+      bookingTime: '09:30',
+      status: 'ĐÃ CẤP SỐ',
+      createdAt: new Date(),
+      doctor: { id: 4, fullName: 'Bác sĩ 1' },
+      examination: null,
+      invoice: null,
+    },
+    {
+      id: 302,
+      appointmentCode: 'LH-302',
+      patientId: 22,
+      doctorId: 240001,
+      bookingDate: todayVn,
+      bookingTime: '09:00',
+      status: 'ĐANG KHÁM',
+      createdAt: new Date(),
+      doctor: { id: 240001, fullName: 'Nguyễn Văn Khởi' },
+      examination: null,
+      invoice: null,
+    },
+    {
+      id: 303,
+      appointmentCode: 'LH-303',
+      patientId: 23,
+      doctorId: 4,
+      bookingDate: todayVn,
+      bookingTime: '10:00',
+      status: 'ĐANG KHÁM',
+      createdAt: new Date(),
+      doctor: { id: 4, fullName: 'Bác sĩ 1' },
+      examination: null,
+      invoice: null,
+    },
+  ];
+
+  const labTests = [
+    {
+      id: 401,
+      testCode: 'XN-401',
+      patientId: 23,
+      testName: 'Công thức máu',
+      date: new Date(),
+      doctorName: 'Bác sĩ 1',
+      statusType: 'ordered',
+      notes: JSON.stringify({ doctorId: 4, appointmentId: 303, indices: [] }),
+      patient: {
+        fullName: 'Bệnh nhân 2',
+        dob: '1999-01-10',
+        gender: 'Nữ',
+        phone: '0920000002',
+        avatar: null,
+        address: 'Hà Nội',
+        patientProfile: { patientCode: 'BN002', cccd: '001199000002' },
+      },
+    },
+    {
+      id: 402,
+      testCode: 'XN-402',
+      patientId: 22,
+      testName: 'Đường huyết (Glucose)',
+      date: new Date(),
+      doctorName: 'Bác sĩ 1',
+      statusType: 'ordered',
+      notes: JSON.stringify({ doctorId: 4, appointmentId: 301, indices: [] }),
+      patient: {
+        fullName: 'Bệnh nhân 1',
+        dob: '2002-06-05',
+        gender: 'Nam',
+        phone: '0920000001',
+        avatar: null,
+        address: 'Hà Nội',
+        patientProfile: { patientCode: 'BN001', cccd: '001202000001' },
+      },
+    },
+    {
+      id: 403,
+      testCode: 'XN-403',
+      patientId: 23,
+      testName: 'Men gan',
+      date: new Date(),
+      doctorName: 'Bác sĩ 1',
+      statusType: 'draft',
+      notes: JSON.stringify({ doctorId: 4, appointmentId: 303, indices: [] }),
+      patient: {
+        fullName: 'Bệnh nhân 2',
+        dob: '1999-01-10',
+        gender: 'Nữ',
+        phone: '0920000002',
+        avatar: null,
+        address: 'Hà Nội',
+        patientProfile: { patientCode: 'BN002', cccd: '001199000002' },
+      },
+    },
+    {
+      id: 404,
+      testCode: 'XN-404',
+      patientId: 23,
+      testName: 'HbA1c',
+      date: new Date(),
+      doctorName: 'Bác sĩ 1',
+      statusType: 'evaluated',
+      notes: JSON.stringify({ doctorId: 4, appointmentId: 303, evaluation: 'normal', indices: [] }),
+      patient: {
+        fullName: 'Bệnh nhân 2',
+        dob: '1999-01-10',
+        gender: 'Nữ',
+        phone: '0920000002',
+        avatar: null,
+        address: 'Hà Nội',
+        patientProfile: { patientCode: 'BN002', cccd: '001199000002' },
+      },
+    },
+  ];
+
+  const mockPrisma = {
+    user: {
+      findUnique: async ({ where }) =>
+        where.id === 4
+          ? {
+              id: 4,
+              fullName: 'Bác sĩ 1',
+              doctorProfile: { specialty: { name: 'Tim mạch' }, department: null },
+            }
+          : null,
+    },
+    appointment: {
+      findMany: async ({ where = {} } = {}) =>
+        appointments.filter((a) => (!where.patientId || a.patientId === where.patientId)),
+    },
+    labTest: {
+      findMany: async () => labTests,
+      findUnique: async ({ where }) => labTests.find((t) => t.id === where.id) || null,
+      update: async () => {
+        throw new Error('should not update blocked/draft/evaluated test');
+      },
+    },
+  };
+
+  const guardWithDb = loadModule('lib/clinical-guard.ts', {
+    '@/lib/prisma': { __esModule: true, default: mockPrisma },
+    '@/lib/booking-utils': bookingUtils,
+    '@/lib/appointment-due': appointmentDue,
+    '@/lib/appointment-overdue': appointmentOverdue,
+    '@/lib/queue-rules': queueRules,
+  });
+
+  const testResultActions = loadModule('app/doctor/test-results/actions.ts', {
+    '@/lib/prisma': { __esModule: true, default: mockPrisma },
+    'next/headers': {
+      cookies: async () => ({ get: (k) => (k === 'user_id' ? { value: '4' } : undefined) }),
+    },
+    'next/cache': { revalidatePath: () => {} },
+    '@/app/actions/notifications': { createNotification: async () => {} },
+    '@/lib/billing': { syncPatientInvoices: async () => null },
+    '@/lib/appointment-overdue': { syncOverdueAppointmentsAndNotify: async () => ({ markedOverdue: 0 }) },
+    '@/lib/clinical-guard': guardWithDb,
+  });
+
+  const listRes = await testResultActions.getLabResults();
+  assert.equal(listRes.success, true);
+  // Draft XN-403 phải bị ẩn -> còn 3 phiếu (401, 402, 404)
+  assert.equal(listRes.data.length, 3);
+  assert.equal(listRes.data.find((r) => r.dbId === 403), undefined);
+
+  const r401 = listRes.data.find((r) => r.dbId === 401);
+  assert.equal(r401.canEvaluate, true);
+  assert.equal(r401.evaluateBlockedReason, null);
+
+  const r402 = listRes.data.find((r) => r.dbId === 402);
+  assert.equal(r402.canEvaluate, false);
+  assert.match(r402.evaluateBlockedReason, /Nguyễn Văn Khởi/);
+
+  // Không cho đánh giá phiếu nháp hoặc phiếu đã đánh giá
+  const draftEval = await testResultActions.evaluateLabResult(403, 'normal', '');
+  assert.equal(draftEval.success, false);
+  assert.match(draftEval.message, /nháp/i);
+
+  const dupEval = await testResultActions.evaluateLabResult(404, 'abnormal', 'Sửa lại');
+  assert.equal(dupEval.success, false);
+  assert.match(dupEval.message, /đã được đánh giá/i);
 });
 

@@ -160,9 +160,8 @@ export default function DoctorAccount({
       <Link
         href={href}
         aria-label={`Hồ sơ cá nhân của BS. ${rawName}`}
-        className={`flex shrink-0 items-center gap-3 rounded-xl py-1 transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600 ${
-          showDivider || showNotificationBell ? 'border-l border-gray-200 pl-4' : ''
-        }`}
+        className={`flex shrink-0 items-center gap-3 rounded-xl py-1 transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600 ${showDivider || showNotificationBell ? 'border-l border-gray-200 pl-4' : ''
+          }`}
       >
         <div className="hidden text-right sm:block">
           <p className="max-w-52 truncate text-sm font-bold leading-tight text-gray-900">

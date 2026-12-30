@@ -67,6 +67,9 @@ function InvoiceDetailContent() {
     );
   }
 
+  const isAwaitingConfirmation = Boolean(
+    activeInvoice.isAwaitingConfirmation || activeInvoice.status === 'Chờ lễ tân xác nhận'
+  );
   const isOverdue = Boolean(activeInvoice.isOverdue || activeInvoice.status === 'Quá hạn');
 
   return (
@@ -79,6 +82,22 @@ function InvoiceDetailContent() {
           <ChevronLeft size={16} /> Quay lại danh sách
         </Link>
       </div>
+
+      {isAwaitingConfirmation && (
+        <div className="bg-blue-50 border border-blue-200 rounded-2xl p-4 md:p-5 flex items-start gap-3 text-blue-900 shadow-sm animate-in fade-in duration-300">
+          <div className="p-2 bg-blue-100 text-[#2563EB] rounded-xl shrink-0">
+            <Building2 size={20} />
+          </div>
+          <div className="space-y-1">
+            <p className="font-bold text-sm md:text-base text-blue-800">
+              Đang chờ lễ tân xác nhận thanh toán tại quầy
+            </p>
+            <p className="text-xs md:text-sm text-blue-800/90 leading-relaxed">
+              Bạn đã gửi yêu cầu thanh toán cho hóa đơn <strong>{activeInvoice.id}</strong> ({activeInvoice.paymentMethod === 'Chuyển khoản' ? 'Chuyển khoản ngân hàng' : 'Thanh toán tại quầy'}). Vui lòng đến quầy lễ tân để nhân viên đối chiếu và bấm xác nhận hoàn tất hóa đơn.
+            </p>
+          </div>
+        </div>
+      )}
 
       {isOverdue && (
         <div className="bg-red-50 border border-red-200 rounded-2xl p-4 md:p-5 flex items-start gap-3 text-red-800 shadow-sm animate-in fade-in duration-300">
@@ -100,9 +119,25 @@ function InvoiceDetailContent() {
         
         <div className="flex items-center justify-between mb-8 pb-6 border-b border-gray-100">
           <h2 className="font-bold text-xl text-gray-900">Thông tin chi tiết</h2>
-          <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-bold ${isOverdue ? 'bg-red-100 text-red-700 border border-red-200' : activeInvoice.status === 'Hủy' || activeInvoice.status === 'Đã hủy' ? 'bg-gray-100 text-gray-600 border border-gray-200' : activeInvoice.status === 'Chờ thanh toán' || activeInvoice.status === 'Chưa thanh toán' ? 'bg-orange-100 text-orange-700' : 'bg-green-100 text-green-700'}`}>
-            {isOverdue && <AlertTriangle size={15} />}
-            {isOverdue ? 'Đã quá hạn' : activeInvoice.status}
+          <span
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-bold ${
+              isAwaitingConfirmation
+                ? 'bg-blue-100 text-blue-700 border border-blue-200'
+                : isOverdue
+                  ? 'bg-red-100 text-red-700 border border-red-200'
+                  : activeInvoice.status === 'Hủy' || activeInvoice.status === 'Đã hủy'
+                    ? 'bg-gray-100 text-gray-600 border border-gray-200'
+                    : activeInvoice.status === 'Chờ thanh toán' || activeInvoice.status === 'Chưa thanh toán'
+                      ? 'bg-orange-100 text-orange-700'
+                      : 'bg-green-100 text-green-700'
+            }`}
+          >
+            {!isAwaitingConfirmation && isOverdue && <AlertTriangle size={15} />}
+            {isAwaitingConfirmation
+              ? 'Chờ lễ tân xác nhận'
+              : isOverdue
+                ? 'Đã quá hạn'
+                : activeInvoice.status}
           </span>
         </div>
 
@@ -276,7 +311,12 @@ function InvoiceDetailContent() {
           </div>
         ) : (
           <div className="mt-8 pt-6 border-t border-gray-100 flex flex-col md:flex-row items-center justify-between gap-4">
-            {isOverdue ? (
+            {isAwaitingConfirmation ? (
+              <div className="flex items-center gap-2 text-sm text-blue-800 bg-blue-50 px-4 py-2.5 rounded-lg border border-blue-200 font-semibold w-full md:w-auto">
+                <Building2 size={18} className="shrink-0 text-[#2563EB]" />
+                Vui lòng đến quầy lễ tân cung cấp mã hóa đơn {activeInvoice.id} để hoàn tất xác nhận.
+              </div>
+            ) : isOverdue ? (
               <div className="flex items-center gap-2 text-sm text-red-700 bg-red-50 px-4 py-2.5 rounded-lg border border-red-200 font-semibold w-full md:w-auto">
                 <AlertTriangle size={18} className="shrink-0" />
                 Hóa đơn đã quá hạn thanh toán (hạn cuối: {activeInvoice.dueDateTime || activeInvoice.dueDate}). Vui lòng thanh toán ngay.
@@ -290,9 +330,19 @@ function InvoiceDetailContent() {
             
             <button 
               onClick={() => router.push(`/patient/payments/invoices/checkout?id=${activeInvoice.id}`)}
-              className={`w-full md:w-auto text-white px-8 py-3.5 rounded-xl font-bold shadow-lg transition-all ${isOverdue ? 'bg-red-600 hover:bg-red-700 shadow-red-200' : 'bg-[#2563EB] hover:bg-blue-700 shadow-blue-200'}`}
+              className={`w-full md:w-auto text-white px-8 py-3.5 rounded-xl font-bold shadow-lg transition-all cursor-pointer ${
+                isAwaitingConfirmation
+                  ? 'bg-[#2563EB] hover:bg-blue-700 shadow-blue-200'
+                  : isOverdue
+                    ? 'bg-red-600 hover:bg-red-700 shadow-red-200'
+                    : 'bg-[#2563EB] hover:bg-blue-700 shadow-blue-200'
+              }`}
             >
-              {isOverdue ? 'Thanh toán ngay' : 'Tiếp tục thanh toán'}
+              {isAwaitingConfirmation
+                ? 'Xem trạng thái chờ lễ tân xác nhận'
+                : isOverdue
+                  ? 'Thanh toán ngay'
+                  : 'Tiếp tục thanh toán'}
             </button>
           </div>
         )}

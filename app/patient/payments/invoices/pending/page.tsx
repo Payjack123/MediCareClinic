@@ -41,10 +41,18 @@ export default function PatientBillingPage() {
 
   const { invoices } = data;
   const pendingInvoices = invoices.filter(
-    (inv: any) => inv.status === 'Chờ thanh toán' || inv.status === 'Chưa thanh toán' || inv.status === 'Quá hạn'
+    (inv: any) =>
+      inv.status === 'Chờ thanh toán' ||
+      inv.status === 'Chưa thanh toán' ||
+      inv.status === 'Quá hạn' ||
+      inv.status === 'Chờ lễ tân xác nhận' ||
+      inv.isAwaitingConfirmation
   );
   const overdueInvoices = pendingInvoices.filter(
     (inv: any) => inv.isOverdue || inv.status === 'Quá hạn'
+  );
+  const awaitingConfirmationInvoices = pendingInvoices.filter(
+    (inv: any) => inv.isAwaitingConfirmation || inv.status === 'Chờ lễ tân xác nhận'
   );
 
   return (
@@ -59,6 +67,22 @@ export default function PatientBillingPage() {
           <ChevronLeft size={16} /> Xem lịch sử thanh toán
         </Link>
       </div>
+
+      {awaitingConfirmationInvoices.length > 0 && (
+        <div className="bg-blue-50 border border-blue-200 rounded-2xl p-4 md:p-5 flex items-start gap-3 text-blue-900 shadow-sm">
+          <div className="p-2 bg-blue-100 text-[#2563EB] rounded-xl shrink-0">
+            <Building2 size={20} />
+          </div>
+          <div className="space-y-1">
+            <p className="font-bold text-sm md:text-base text-blue-800">
+              Bạn có {awaitingConfirmationInvoices.length} hóa đơn đang chờ lễ tân xác nhận thanh toán!
+            </p>
+            <p className="text-xs md:text-sm text-blue-800/90">
+              Vui lòng đến quầy lễ tân cung cấp mã hóa đơn ({awaitingConfirmationInvoices.map((inv: any) => inv.id).join(', ')}) để lễ tân đối chiếu và xác nhận hoàn tất.
+            </p>
+          </div>
+        </div>
+      )}
 
       {overdueInvoices.length > 0 && (
         <div className="bg-red-50 border border-red-200 rounded-2xl p-4 md:p-5 flex items-start gap-3 text-red-800 shadow-sm">
@@ -84,22 +108,39 @@ export default function PatientBillingPage() {
           </h2>
           <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {pendingInvoices.map((inv: any) => {
+              const isAwaiting = Boolean(inv.isAwaitingConfirmation || inv.status === 'Chờ lễ tân xác nhận');
               const isOverdue = Boolean(inv.isOverdue || inv.status === 'Quá hạn');
               return (
                 <div 
                   key={inv.id} 
-                  onClick={() => router.push(`/patient/payments/invoices/details?id=${inv.id}`)}
+                  onClick={() =>
+                    router.push(
+                      isAwaiting
+                        ? `/patient/payments/invoices/checkout?id=${inv.id}`
+                        : `/patient/payments/invoices/details?id=${inv.id}`
+                    )
+                  }
                   className={`p-5 rounded-2xl border cursor-pointer transition-all duration-300 hover:shadow-md hover:scale-[1.02] ${
-                    isOverdue
-                      ? 'border-red-200 bg-red-50/20 hover:border-red-400'
-                      : 'border-gray-200 bg-white hover:border-[#2563EB] hover:bg-blue-50/30'
+                    isAwaiting
+                      ? 'border-blue-200 bg-blue-50/30 hover:border-[#2563EB]'
+                      : isOverdue
+                        ? 'border-red-200 bg-red-50/20 hover:border-red-400'
+                        : 'border-gray-200 bg-white hover:border-[#2563EB] hover:bg-blue-50/30'
                   }`}
                 >
-                  <div className="flex justify-between items-start mb-3">
+                  <div className="flex justify-between items-start gap-2 mb-3">
                     <span className="font-black text-gray-900">{inv.id}</span>
-                    <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-bold ${isOverdue ? 'bg-red-100 text-red-700 border border-red-200' : 'bg-orange-100 text-orange-700'}`}>
-                      {isOverdue && <AlertTriangle size={11} />}
-                      {isOverdue ? 'Đã quá hạn' : inv.status}
+                    <span
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-bold ${
+                        isAwaiting
+                          ? 'bg-blue-100 text-blue-700 border border-blue-200'
+                          : isOverdue
+                            ? 'bg-red-100 text-red-700 border border-red-200'
+                            : 'bg-orange-100 text-orange-700'
+                      }`}
+                    >
+                      {!isAwaiting && isOverdue && <AlertTriangle size={11} />}
+                      {isAwaiting ? 'Chờ lễ tân xác nhận' : isOverdue ? 'Đã quá hạn' : inv.status}
                     </span>
                   </div>
                   <div className="space-y-1.5 mb-4">

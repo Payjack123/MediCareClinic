@@ -1,14 +1,15 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import {
   Search, User, ShieldPlus, AlertCircle, CheckCircle2,
   FileText, Calendar, ArrowRight, ShieldCheck, Clock, Receipt, Loader2, RefreshCw
 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
 import PatientAvatar from '@/components/PatientAvatar';
 import { getInsuranceBenefit, INSURANCE_PARTICIPANT_GROUPS } from '@/lib/insurance-benefits';
+import { notifyNotificationsUpdated } from '@/lib/notifications-client';
 import {
   applyVerifiedInsuranceToInvoice,
   getInsuranceVerificationQueue,
@@ -16,9 +17,11 @@ import {
   verifyPatientInsuranceByReceptionist,
 } from './actions';
 
-export default function InsurancePage() {
+function InsurancePageContent() {
   const router = useRouter();
-  const [searchQuery, setSearchQuery] = useState('');
+  const searchParams = useSearchParams();
+  const initialQuery = (searchParams.get('q') || '').trim();
+  const [searchQuery, setSearchQuery] = useState(initialQuery);
   const [isSearching, setIsSearching] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -48,7 +51,7 @@ export default function InsurancePage() {
     loadQueue();
   }, [loadQueue]);
 
-  const loadPatientByQuery = async (query: string) => {
+  const loadPatientByQuery = useCallback(async (query: string) => {
     if (!query.trim()) return;
     setIsSearching(true);
     setErrorMessage('');
@@ -69,7 +72,13 @@ export default function InsurancePage() {
     } finally {
       setIsSearching(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!initialQuery) return;
+    setSearchQuery(initialQuery);
+    loadPatientByQuery(initialQuery);
+  }, [initialQuery, loadPatientByQuery]);
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -95,6 +104,7 @@ export default function InsurancePage() {
 
       if (res.success && res.data) {
         toast.success(res.message || 'Đã xác minh thẻ BHYT thành công!');
+        notifyNotificationsUpdated();
         await Promise.all([
           loadPatientByQuery(patientData.patient.patientCode || patientData.patient.phone || cardInput),
           loadQueue(),
@@ -552,5 +562,20 @@ export default function InsurancePage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function InsurancePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex items-center justify-center py-20 text-slate-500">
+          <Loader2 className="w-6 h-6 animate-spin text-blue-600 mr-2" />
+          Đang tải quản lý BHYT...
+        </div>
+      }
+    >
+      <InsurancePageContent />
+    </Suspense>
   );
 }

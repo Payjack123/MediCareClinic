@@ -269,7 +269,18 @@ export async function verifyPatientInsuranceByReceptionist(params: {
       '/patient/payments/insurance'
     );
 
+    // Đánh dấu đã xử lý (đã đọc) các thông báo chờ xác minh BHYT của chính mã thẻ này phía lễ tân
+    await prisma.notification.updateMany({
+      where: {
+        type: 'INSURANCE',
+        isRead: false,
+        message: { contains: cleanCard },
+      },
+      data: { isRead: true },
+    });
+
     revalidatePath('/receptionist/insurance');
+    revalidatePath('/receptionist/notifications');
     revalidatePath('/receptionist/check-in');
     revalidatePath('/patient/payments/insurance');
 

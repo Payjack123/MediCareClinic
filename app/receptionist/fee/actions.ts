@@ -7,17 +7,63 @@ import {
   syncOverdueInvoicesAndNotify,
   UNPAID_INVOICE_STATUSES,
 } from '@/lib/billing';
-import { evaluateInvoiceDueStatus } from '@/lib/invoice-due';
+import {
+  AWAITING_CONFIRMATION_INVOICE_STATUS,
+  evaluateInvoiceDueStatus,
+  formatVietnamDateTime,
+} from '@/lib/invoice-due';
 import { generateUniquePaymentRef, withUniqueCodeRetry } from '@/lib/code-generator';
+import { createNotification } from '@/app/actions/notifications';
+import { markReceptionistPaymentNotificationsRead } from '@/lib/notification-helpers';
 
-function formatFeeInvoice(invoice: any) {
+interface RawFeeInvoice {
+  id: number;
+  invoiceCode: string;
+  status: string;
+  createdAt: Date;
+  updatedAt: Date;
+  totalAmount: number;
+  insuranceAmount: number;
+  finalAmount: number;
+  paymentMethod: string | null;
+  patient?: {
+    id: number;
+    fullName: string;
+    phone?: string | null;
+    patientProfile?: {
+      patientCode?: string | null;
+      bhyt?: string | null;
+    } | null;
+  } | null;
+  appointment?: {
+    bookingDate?: string;
+    specialty?: string;
+  } | null;
+  items?: Array<{
+    id: number;
+    name: string;
+    price: number;
+    quantity: number;
+    total: number;
+  }>;
+}
+
+function formatFeeInvoice(invoice: RawFeeInvoice) {
   const hasInsurance = !!invoice.patient?.patientProfile?.bhyt;
   const dueEval = evaluateInvoiceDueStatus(invoice.createdAt, invoice.status);
+  const isAwaitingConfirmation = dueEval.isAwaitingConfirmation;
 
   return {
     id: invoice.id,
     invoiceCode: invoice.invoiceCode,
-    status: dueEval.isOverdue ? 'Quá hạn' : 'Chờ thanh toán',
+    status: isAwaitingConfirmation
+      ? AWAITING_CONFIRMATION_INVOICE_STATUS
+      : dueEval.isOverdue
+        ? 'Quá hạn'
+        : 'Chờ thanh toán',
+    isAwaitingConfirmation,
+    requestedPaymentMethod: isAwaitingConfirmation ? (invoice.paymentMethod || 'Tiền mặt') : null,
+    requestedAt: isAwaitingConfirmation ? formatVietnamDateTime(invoice.updatedAt || invoice.createdAt) : null,
     isOverdue: dueEval.isOverdue,
     overdueDays: dueEval.overdueDays,
     remainingDays: dueEval.remainingDays,
@@ -32,7 +78,7 @@ function formatFeeInvoice(invoice: any) {
       insurance: hasInsurance,
       bhytCode: invoice.patient?.patientProfile?.bhyt || null,
     },
-    items: (invoice.items || []).map((item: any) => ({
+    items: (invoice.items || []).map((item) => ({
       id: item.id,
       name: item.name,
       price: item.price,
@@ -77,8 +123,12 @@ export async function getUnpaidInvoices() {
     });
 
     const formatted = invoices.map(formatFeeInvoice);
-    // Ưu tiên hiển thị hóa đơn quá hạn lên đầu, sau đó theo thời gian mới nhất
-    formatted.sort((a, b) => Number(b.isOverdue) - Number(a.isOverdue));
+    // Ưu tiên cao nhất: hóa đơn bệnh nhân đang chờ lễ tân xác nhận -> hóa đơn quá hạn -> mới nhất
+    formatted.sort(
+      (a, b) =>
+        Number(b.isAwaitingConfirmation) - Number(a.isAwaitingConfirmation) ||
+        Number(b.isOverdue) - Number(a.isOverdue)
+    );
 
     return { success: true, data: formatted };
   } catch (error) {
@@ -254,10 +304,29 @@ export async function payInvoice(invoiceId: number, paymentMethod: string) {
       });
     }
 
+    // Gửi thông báo xác nhận thanh toán cho Bệnh nhân & đánh dấu đã đọc thông báo chờ xác nhận phía Lễ tân
+    await Promise.all([
+      createNotification(
+        updatedInvoice.patientId,
+        'Lễ tân đã xác nhận thanh toán viện phí',
+        `Hóa đơn ${updatedInvoice.invoiceCode} (Mã biên lai: ${updatedInvoice.paymentRef || paymentRef}) với số tiền ${updatedInvoice.finalAmount.toLocaleString('vi-VN')} ₫ đã được lễ tân xác nhận thanh toán (${method}).`,
+        'PAYMENT',
+        `/patient/payments/invoices/details?id=${updatedInvoice.invoiceCode}`
+      ),
+      markReceptionistPaymentNotificationsRead(updatedInvoice.invoiceCode),
+    ]);
+
+    revalidatePath('/receptionist/dashboard');
     revalidatePath('/receptionist/fee');
     revalidatePath('/receptionist/invoices');
+    revalidatePath('/receptionist/notifications');
     revalidatePath('/receptionist/reports');
     revalidatePath('/patient/payments/history');
+    revalidatePath('/patient/payments/invoices/pending');
+    revalidatePath('/patient/payments/invoices/checkout');
+    revalidatePath('/patient/payments/invoices/details');
+    revalidatePath('/patient/notifications');
+    revalidatePath('/patient/dashboard');
 
     return {
       success: true,
@@ -268,5 +337,80 @@ export async function payInvoice(invoiceId: number, paymentMethod: string) {
   } catch (error) {
     console.error('Error paying invoice:', error);
     return { success: false, message: 'Lỗi hệ thống khi xử lý thanh toán.' };
+  }
+}
+
+export async function rejectPaymentConfirmation(invoiceId: number, reason?: string) {
+  try {
+    const invoice = await prisma.invoice.findUnique({
+      where: { id: invoiceId },
+      select: {
+        id: true,
+        invoiceCode: true,
+        patientId: true,
+        finalAmount: true,
+        status: true,
+        createdAt: true,
+      },
+    });
+
+    if (!invoice) {
+      return { success: false, message: 'Không tìm thấy hóa đơn cần xử lý.' };
+    }
+
+    if (invoice.status === 'Đã thanh toán' || invoice.status === 'ĐÃ THANH TOÁN') {
+      return { success: false, message: 'Hóa đơn này đã được thanh toán hoàn tất.' };
+    }
+
+    if (invoice.status === 'Hủy' || invoice.status === 'Đã hủy') {
+      return { success: false, message: 'Hóa đơn này đã bị hủy.' };
+    }
+
+    const dueEval = evaluateInvoiceDueStatus(invoice.createdAt, 'Chờ thanh toán');
+    const revertedStatus = dueEval.isOverdue ? 'Quá hạn' : 'Chờ thanh toán';
+    const cleanReason = (reason || '').trim();
+
+    await prisma.invoice.update({
+      where: { id: invoice.id },
+      data: {
+        status: revertedStatus,
+        paymentMethod: null,
+      },
+    });
+
+    const reasonText = cleanReason
+      ? ` — Lý do: ${cleanReason}`
+      : ' do chưa ghi nhận được tiền thanh toán tại quầy / tài khoản phòng khám';
+
+    await Promise.all([
+      createNotification(
+        invoice.patientId,
+        'Lễ tân chưa xác nhận thanh toán hóa đơn',
+        `Yêu cầu thanh toán hóa đơn ${invoice.invoiceCode} (${invoice.finalAmount.toLocaleString('vi-VN')} ₫) chưa được lễ tân xác nhận${reasonText}. Vui lòng đến quầy lễ tân đối chiếu hoặc thanh toán lại.`,
+        'WARNING',
+        `/patient/payments/invoices/checkout?id=${invoice.invoiceCode}`
+      ),
+      markReceptionistPaymentNotificationsRead(invoice.invoiceCode),
+    ]);
+
+    revalidatePath('/receptionist/dashboard');
+    revalidatePath('/receptionist/fee');
+    revalidatePath('/receptionist/invoices');
+    revalidatePath('/receptionist/notifications');
+    revalidatePath('/patient/payments/history');
+    revalidatePath('/patient/payments/invoices/pending');
+    revalidatePath('/patient/payments/invoices/checkout');
+    revalidatePath('/patient/payments/invoices/details');
+    revalidatePath('/patient/notifications');
+    revalidatePath('/patient/dashboard');
+
+    return {
+      success: true,
+      status: revertedStatus,
+      message: `Đã hủy yêu cầu xác nhận và đưa hóa đơn #${invoice.invoiceCode} về trạng thái "${revertedStatus}".`,
+    };
+  } catch (error) {
+    console.error('Error rejecting payment confirmation:', error);
+    return { success: false, message: 'Lỗi hệ thống khi từ chối xác nhận thanh toán.' };
   }
 }

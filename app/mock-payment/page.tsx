@@ -2,7 +2,7 @@
 
 import { useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Landmark, CheckCircle2, Loader2, X } from 'lucide-react';
+import { Landmark, CheckCircle2, Loader2, X, Building2, Clock } from 'lucide-react';
 import { mockConfirmPayment } from '@/app/patient/payments/invoices/actions';
 
 function MockPaymentContent() {
@@ -12,6 +12,7 @@ function MockPaymentContent() {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [isAwaitingReceptionist, setIsAwaitingReceptionist] = useState(false);
   const [receiptCode, setReceiptCode] = useState<string | null>(null);
 
   if (!code) {
@@ -19,13 +20,48 @@ function MockPaymentContent() {
   }
 
   if (isSuccess) {
+    if (isAwaitingReceptionist) {
+      return (
+        <div className="min-h-screen bg-[#F4F6F8] flex flex-col items-center justify-center p-6 text-center">
+          <div className="w-20 h-20 bg-blue-100 text-[#2563EB] rounded-full flex items-center justify-center mb-6 shadow-sm">
+            <Building2 size={40} />
+          </div>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-[#2563EB] border border-blue-200 text-xs font-bold mb-3">
+            <Clock size={13} /> Chờ lễ tân xác nhận
+          </span>
+          <h2 className="text-2xl font-black text-gray-900 mb-2">
+            Đã gửi yêu cầu xác nhận chuyển khoản!
+          </h2>
+          <p className="text-gray-600 text-sm mb-6 max-w-sm leading-relaxed">
+            Hệ thống đã gửi thông báo cho lễ tân. Vui lòng <strong>đến quầy lễ tân</strong> để nhân viên đối chiếu giao dịch chuyển khoản và xác nhận hoàn tất hóa đơn.
+          </p>
+          <div className="w-full max-w-xs bg-white rounded-2xl border border-gray-200 p-4 mb-6 text-left space-y-2.5 shadow-xs text-sm">
+            <div className="flex justify-between items-center">
+              <span className="text-gray-500">Mã hóa đơn:</span>
+              <strong className="text-gray-900">{code}</strong>
+            </div>
+            <div className="flex justify-between items-center pt-2 border-t border-gray-100">
+              <span className="text-gray-500">Trạng thái:</span>
+              <strong className="text-[#2563EB]">Chờ lễ tân xác nhận</strong>
+            </div>
+          </div>
+          <button
+            onClick={() => window.close()}
+            className="bg-gray-200 text-gray-800 font-bold py-3 px-8 rounded-xl"
+          >
+            Đóng trang này
+          </button>
+        </div>
+      );
+    }
+
     return (
       <div className="min-h-screen bg-[#F4F6F8] flex flex-col items-center justify-center p-6 text-center">
         <div className="w-20 h-20 bg-green-100 text-green-600 rounded-full flex items-center justify-center mb-6 shadow-sm">
           <CheckCircle2 size={40} />
         </div>
-        <h2 className="text-2xl font-black text-gray-900 mb-2">Thanh toán thành công!</h2>
-        <p className="text-gray-500 mb-6">Giao dịch đã được ghi nhận. Vui lòng xem màn hình máy tính để tiếp tục.</p>
+        <h2 className="text-2xl font-black text-gray-900 mb-2">Hóa đơn đã được xác nhận!</h2>
+        <p className="text-gray-500 mb-6">Giao dịch đã được lễ tân xác nhận thanh toán.</p>
         <div className="w-full max-w-xs bg-white rounded-2xl border border-gray-200 p-4 mb-6 text-left space-y-2.5 shadow-xs text-sm">
           <div className="flex justify-between items-center">
             <span className="text-gray-500">Mã hóa đơn:</span>
@@ -103,7 +139,12 @@ function MockPaymentContent() {
             const res = await mockConfirmPayment(code);
             setIsSubmitting(false);
             if (res.success) {
-              setReceiptCode(res.data?.paymentRef || null);
+              setIsAwaitingReceptionist(Boolean(res.awaitingConfirmation));
+              const refVal =
+                res.data && 'paymentRef' in res.data && typeof res.data.paymentRef === 'string'
+                  ? res.data.paymentRef
+                  : null;
+              setReceiptCode(refVal);
               setIsSuccess(true);
             } else {
               alert("Có lỗi xảy ra: " + res.message);
@@ -111,7 +152,7 @@ function MockPaymentContent() {
           }}
           className="w-full bg-[#2563EB] text-white py-4 rounded-2xl font-bold text-lg hover:bg-blue-700 shadow-xl shadow-blue-200 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
         >
-          {isSubmitting ? <Loader2 size={24} className="animate-spin" /> : 'Xác nhận thanh toán'}
+          {isSubmitting ? <Loader2 size={24} className="animate-spin" /> : 'Gửi xác nhận chuyển khoản đến lễ tân'}
         </button>
         <p className="text-center text-xs text-gray-400 mt-4 flex items-center justify-center gap-1.5">
           Đây là môi trường giả lập (Mock)

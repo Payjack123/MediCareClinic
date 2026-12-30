@@ -375,7 +375,7 @@ export default function MyAppointmentsPage() {
                 <X size={20} />
               </button>
 
-              <div className="w-[340px] bg-white shadow-2xl relative text-left rounded-3xl overflow-hidden ring-1 ring-gray-200/50">
+              <div className="w-[360px] max-w-[calc(100vw-2rem)] bg-white shadow-2xl relative text-left rounded-3xl overflow-hidden ring-1 ring-gray-200/50">
                 {/* Header */}
                 <div className="text-center p-5 pt-6 border-b-2 border-dashed border-gray-300">
                   <p className="text-xs font-bold uppercase text-gray-500">Hệ thống Y tế</p>
@@ -395,7 +395,7 @@ export default function MyAppointmentsPage() {
                   <div className="flex justify-between"><span className="text-gray-500">Họ và tên:</span> <span className="font-bold text-right uppercase">{selectedAppointment.patientDetails?.name || userData?.fullName || 'Không có'}</span></div>
                   <div className="flex justify-between"><span className="text-gray-500">SĐT:</span> <span className="font-bold text-right">{selectedAppointment.patientDetails?.phone || userData?.phone || 'Không có'}</span></div>
                   <div className="flex justify-between"><span className="text-gray-500">CCCD:</span> <span className="font-bold text-right">{selectedAppointment.patientDetails?.cccd || 'Không có'}</span></div>
-                  <div className="flex justify-between items-start gap-4"><span className="text-gray-500 shrink-0">Địa chỉ:</span> <span className="font-bold text-right truncate">{selectedAppointment.patientDetails?.address || userData?.address || 'Không có'}</span></div>
+                  <div className="flex justify-between items-start gap-4"><span className="text-gray-500 shrink-0">Địa chỉ:</span> <span className="font-bold text-right break-words leading-snug">{selectedAppointment.patientDetails?.address || userData?.address || 'Không có'}</span></div>
                   <div className="h-px bg-gray-100 my-1"></div>
                   <div className="flex justify-between"><span className="text-gray-500">YC khám:</span> <span className="font-bold text-right">{selectedAppointment.specialty}</span></div>
                   <div className="flex justify-between"><span className="text-gray-500">Bác sĩ:</span> <span className="font-bold text-right">{selectedAppointment.doctor}</span></div>

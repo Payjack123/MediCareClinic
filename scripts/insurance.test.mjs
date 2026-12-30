@@ -45,6 +45,9 @@ function setup({ userId = '1', role = 'PATIENT', status = 'Hoạt động', prof
     '@/lib/insurance-benefits': benefits,
     '@/lib/insurance-verification': insuranceVerification,
     '@/app/actions/notifications': { createNotification: async () => ({ success: true }) },
+    '@/lib/bhyt-notifications': {
+      notifyReceptionistsOfBhytVerificationNeeded: async () => ({ notifiedCount: 0 }),
+    },
     '@/lib/prisma': {
       user: { findUnique: async query => {
         state.reads.push(query);

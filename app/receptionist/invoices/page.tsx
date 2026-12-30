@@ -66,6 +66,13 @@ export default function InvoicesPage() {
         </span>
       );
     }
+    if (status === 'Chờ lễ tân xác nhận') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-800 border border-blue-200">
+          <Clock className="w-3 h-3" /> Chờ lễ tân XN
+        </span>
+      );
+    }
     if (status === 'Quá hạn') {
       return (
         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-700 border border-red-200">
@@ -129,6 +136,7 @@ export default function InvoicesPage() {
             className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none text-gray-700 bg-gray-50"
           >
             <option value="ALL">Tất cả trạng thái</option>
+            <option value="Chờ lễ tân xác nhận">Chờ lễ tân xác nhận</option>
             <option value="Chờ thanh toán">Chưa thanh toán</option>
             <option value="Quá hạn">Đã quá hạn</option>
             <option value="Đã thanh toán">Đã thanh toán</option>
@@ -150,6 +158,7 @@ export default function InvoicesPage() {
                 <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Mã HĐ</th>
                 <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Bệnh Nhân</th>
                 <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Ngày Khám</th>
+                <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Ngày Thanh Toán</th>
                 <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider text-right">Tổng Tiền</th>
                 <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider text-center">Trạng Thái</th>
                 <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider text-center">Thao Tác</th>
@@ -158,14 +167,14 @@ export default function InvoicesPage() {
             <tbody className="divide-y divide-gray-100">
               {isLoading ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-12 text-center text-gray-500">
+                  <td colSpan={7} className="px-6 py-12 text-center text-gray-500">
                     <span className="inline-block w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mb-2"></span>
                     <p>Đang tải dữ liệu...</p>
                   </td>
                 </tr>
               ) : invoices.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-12 text-center text-gray-500">
+                  <td colSpan={7} className="px-6 py-12 text-center text-gray-500">
                     <Receipt className="w-12 h-12 text-gray-300 mx-auto mb-3" />
                     <p className="text-gray-500">Không tìm thấy hóa đơn nào</p>
                   </td>
@@ -189,10 +198,26 @@ export default function InvoicesPage() {
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-600">
                       <div>{inv.issuedDate || new Date(inv.createdAt).toLocaleDateString('vi-VN')}</div>
-                      {inv.dueDate && (
+                      {inv.dueDate && inv.status !== 'Đã thanh toán' && inv.status !== 'Hủy' && inv.status !== 'Đã hủy' && (
                         <div className={`text-xs mt-0.5 font-medium ${inv.isOverdue ? 'text-red-600' : 'text-gray-400'}`}>
                           Hạn TT: {inv.dueDate}
                         </div>
+                      )}
+                    </td>
+                    <td className="px-6 py-4 text-sm">
+                      {inv.paymentDateFormatted ? (
+                        <div>
+                          <div className="font-medium text-emerald-700">{inv.paymentDateFormatted}</div>
+                          <div className="text-xs text-gray-500 mt-0.5 flex items-center gap-1">
+                            <Clock className="w-3 h-3 text-emerald-600 shrink-0" />
+                            <span>{inv.paymentTimeFormatted}</span>
+                            {inv.paymentMethod && <span className="text-gray-400">• {inv.paymentMethod}</span>}
+                          </div>
+                        </div>
+                      ) : inv.status === 'Hủy' || inv.status === 'Đã hủy' ? (
+                        <span className="text-xs text-gray-400">—</span>
+                      ) : (
+                        <span className="text-xs text-gray-400 italic">Chưa thanh toán</span>
                       )}
                     </td>
                     <td className="px-6 py-4 text-right">
@@ -281,7 +306,15 @@ export default function InvoicesPage() {
                     {selectedInvoice.issuedDate || new Date(selectedInvoice.createdAt).toLocaleDateString('vi-VN')}
                   </div>
                 </div>
-                {selectedInvoice.dueDate && (
+                {selectedInvoice.paymentDateTime ? (
+                  <div>
+                    <p className="text-xs text-gray-500 mb-1 uppercase tracking-wider font-semibold">Ngày thanh toán</p>
+                    <div className="flex items-center gap-1.5 text-emerald-700 font-semibold">
+                      <CheckCircle2 className="w-4 h-4" />
+                      {selectedInvoice.paymentDateTime}
+                    </div>
+                  </div>
+                ) : selectedInvoice.dueDate && (
                   <div>
                     <p className="text-xs text-gray-500 mb-1 uppercase tracking-wider font-semibold">Hạn thanh toán</p>
                     <div className={`flex items-center gap-1.5 font-semibold ${selectedInvoice.isOverdue ? 'text-red-600' : 'text-orange-600'}`}>
@@ -358,6 +391,15 @@ export default function InvoicesPage() {
                   <span className="text-sm text-gray-500">Trạng thái hiện tại:</span>
                   {getStatusBadge(selectedInvoice.status)}
                 </div>
+                {selectedInvoice.paymentDateTime && (
+                  <div className="flex justify-between items-center text-sm">
+                    <span className="text-gray-500">Thời gian thanh toán:</span>
+                    <span className="font-semibold text-emerald-700">
+                      {selectedInvoice.paymentDateTime}
+                      {selectedInvoice.paymentMethod ? ` (${selectedInvoice.paymentMethod})` : ''}
+                    </span>
+                  </div>
+                )}
               </div>
 
             </div>

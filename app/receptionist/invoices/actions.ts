@@ -2,7 +2,7 @@
 
 import prisma from '@/lib/prisma';
 import { BILLABLE_APPOINTMENT_STATUSES, syncOverdueInvoicesAndNotify } from '@/lib/billing';
-import { evaluateInvoiceDueStatus } from '@/lib/invoice-due';
+import { evaluateInvoiceDueStatus, formatVietnamDate, formatVietnamDateTime } from '@/lib/invoice-due';
 
 export async function getInvoices(searchQuery: string, statusFilter: string) {
   try {
@@ -58,6 +58,16 @@ export async function getInvoices(searchQuery: string, statusFilter: string) {
 
     const formattedData = invoices.map((inv) => {
       const dueEval = evaluateInvoiceDueStatus(inv.createdAt, inv.status);
+      const isPaid = dueEval.effectiveStatus === 'Đã thanh toán' || dueEval.effectiveStatus === 'ĐÃ THANH TOÁN';
+      const paidAt = isPaid ? (inv.paymentDate || inv.updatedAt) : null;
+      const paymentTimeFormatted = paidAt
+        ? new Date(paidAt).toLocaleTimeString('vi-VN', {
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+            timeZone: 'Asia/Ho_Chi_Minh',
+          })
+        : null;
       return {
         id: inv.id,
         invoiceCode: inv.invoiceCode,
@@ -68,12 +78,18 @@ export async function getInvoices(searchQuery: string, statusFilter: string) {
         totalAmount: inv.totalAmount,
         insuranceAmount: inv.insuranceAmount,
         finalAmount: inv.finalAmount,
-        status: dueEval.effectiveStatus, // "Chờ thanh toán", "Quá hạn", "Đã thanh toán", "Hủy"
+        status: dueEval.effectiveStatus, // "Chờ thanh toán", "Chờ lễ tân xác nhận", "Quá hạn", "Đã thanh toán", "Hủy"
+        isAwaitingConfirmation: dueEval.isAwaitingConfirmation,
         isOverdue: dueEval.isOverdue,
         overdueDays: dueEval.overdueDays,
         issuedDate: dueEval.issuedDate,
         dueDate: dueEval.dueDate,
         dueDateTime: dueEval.dueDateTime,
+        paymentDate: paidAt ? paidAt.toISOString() : null,
+        paymentDateFormatted: paidAt ? formatVietnamDate(paidAt) : null,
+        paymentTimeFormatted,
+        paymentDateTime: paidAt ? formatVietnamDateTime(paidAt) : null,
+        paymentMethod: inv.paymentMethod || null,
         createdAt: inv.createdAt.toISOString(),
         items: inv.items.map(item => ({
           id: item.id,

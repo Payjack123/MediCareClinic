@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import {
   LayoutDashboard,
   CalendarDays,
+  CalendarClock,
   FileText,
   Pill,
   TestTube,
@@ -29,7 +30,7 @@ import PatientAccount from '@/components/PatientAccount';
 import PatientAvatar from '@/components/PatientAvatar';
 import NotificationBell from '@/components/NotificationBell';
 import { markNotificationAsRead } from '@/app/actions/notifications';
-import { notifyNotificationsUpdated, openNotificationBell } from '@/lib/notifications-client';
+import { notifyNotificationsUpdated } from '@/lib/notifications-client';
 
 export default function PatientDashboard() {
   const router = useRouter();
@@ -112,7 +113,7 @@ export default function PatientDashboard() {
             >
               <LogOut size={12} /> Đăng xuất
             </button>
-            <PatientAccount fullName={data.user.fullName} href="/patient/profile" />
+            <PatientAccount fullName={data.user.fullName} href="/landing" />
           </div>
         </header>
 
@@ -252,9 +253,11 @@ export default function PatientDashboard() {
                         ? 'bg-teal-50 text-teal-600'
                         : notif.type === 'APPOINTMENT'
                           ? 'bg-blue-50 text-blue-600'
-                          : notif.type === 'PAYMENT'
-                            ? 'bg-emerald-50 text-emerald-600'
-                            : 'bg-amber-50 text-amber-600';
+                          : notif.type === 'FOLLOW_UP'
+                            ? 'bg-orange-50 text-orange-600'
+                            : notif.type === 'PAYMENT'
+                              ? 'bg-emerald-50 text-emerald-600'
+                              : 'bg-amber-50 text-amber-600';
                   const NotifIcon =
                     notif.type === 'PRESCRIPTION'
                       ? Pill
@@ -262,9 +265,11 @@ export default function PatientDashboard() {
                         ? TestTube
                         : notif.type === 'APPOINTMENT'
                           ? CalendarDays
-                          : notif.type === 'PAYMENT'
-                            ? Wallet
-                            : Bell;
+                          : notif.type === 'FOLLOW_UP'
+                            ? CalendarClock
+                            : notif.type === 'PAYMENT'
+                              ? Wallet
+                              : Bell;
                   return (
                     <div
                       key={notif.id}
@@ -303,14 +308,13 @@ export default function PatientDashboard() {
                 }) : (
                   <p className="text-sm text-gray-500 text-center py-4">Không có thông báo mới</p>
                 )}
-                {/* Nút mở toàn bộ danh sách thông báo ở chuông trên thanh header */}
-                <button
-                  type="button"
-                  onClick={() => openNotificationBell()}
+                {/* Chuyển tới trang Thông báo riêng của bệnh nhân */}
+                <Link
+                  href="/patient/notifications"
                   className="mt-auto block text-center py-3 w-full border border-gray-200 text-gray-600 rounded-xl font-bold text-sm hover:bg-gray-50 transition"
                 >
                   Xem tất cả
-                </button>
+                </Link>
               </div>
             </div>
 
@@ -486,7 +490,21 @@ export default function PatientDashboard() {
                           </div>
                           <div className="text-right">
                             <p className="font-black text-gray-900">{inv.finalAmount.toLocaleString('vi-VN')} ₫</p>
-                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded mt-1 inline-block ${inv.status === 'Chờ thanh toán' ? 'bg-orange-50 text-orange-600' : 'bg-green-50 text-green-600'}`}>{inv.status}</span>
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded mt-1 inline-block ${
+                                inv.status === 'Chờ lễ tân xác nhận'
+                                  ? 'bg-blue-50 text-blue-700'
+                                  : inv.status === 'Quá hạn'
+                                    ? 'bg-red-50 text-red-600'
+                                    : inv.status === 'Chờ thanh toán' || inv.status === 'Chưa thanh toán'
+                                      ? 'bg-orange-50 text-orange-600'
+                                      : inv.status === 'Hủy' || inv.status === 'Đã hủy'
+                                        ? 'bg-gray-100 text-gray-500'
+                                        : 'bg-green-50 text-green-600'
+                              }`}
+                            >
+                              {inv.status}
+                            </span>
                           </div>
                         </div>
                       ))}
@@ -508,7 +526,7 @@ export default function PatientDashboard() {
                     </div>
                     <p className="text-sm font-bold text-gray-600 mb-1">Tổng nợ chưa thanh toán</p>
                     <p className="text-3xl font-black text-rose-600 mb-6 drop-shadow-sm">
-                      {data.invoices?.filter((i: any) => i.status === 'Chờ thanh toán').reduce((acc: number, cur: any) => acc + cur.finalAmount, 0).toLocaleString('vi-VN') || '0'} <span className="text-xl">₫</span>
+                      {data.invoices?.filter((i: any) => ['Chờ thanh toán', 'Chưa thanh toán', 'Quá hạn', 'Chờ lễ tân xác nhận'].includes(i.status)).reduce((acc: number, cur: any) => acc + cur.finalAmount, 0).toLocaleString('vi-VN') || '0'} <span className="text-xl">₫</span>
                     </p>
                     <Link href="/patient/billing" className="w-full py-3.5 bg-rose-500 text-white rounded-xl font-bold text-sm hover:bg-rose-600 hover:shadow-lg hover:shadow-rose-500/30 transition-all active:scale-95 flex items-center justify-center gap-2">
                       Thanh toán ngay <ArrowRight size={16} />

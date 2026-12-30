@@ -6,7 +6,7 @@ import PatientAvatar from './PatientAvatar';
 
 export default function PatientAccount({
   fullName,
-  href = '/patient/profile',
+  href = '/landing',
 }: {
   fullName?: string | null;
   href?: string;

@@ -5,53 +5,271 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { createNotification } from "@/app/actions/notifications";
 import { generateUniqueLabTestCode, withUniqueCodeRetry } from "@/lib/code-generator";
-import { doesLabTestBelongToDoctor, validateDoctorClinicalAccess } from "@/lib/clinical-guard";
+import {
+  ACTIVE_CLINICAL_APPOINTMENT_STATUSES,
+  CLOSED_INVOICE_STATUSES,
+  COMPLETED_APPOINTMENT_STATUSES,
+  doesLabTestBelongToDoctor,
+  isActiveClinicalStatus,
+  isCompletedAppointmentStatus,
+  validateDoctorClinicalAccess,
+} from "@/lib/clinical-guard";
+import { normalizeBookingDate, vietnamDateTime } from "@/lib/booking-utils";
+import { syncOverdueAppointmentsAndNotify } from "@/lib/appointment-overdue";
+import { isExaminingStatus } from "@/lib/queue-rules";
+
+function formatDobDisplay(dob: string | null | undefined): string {
+  if (!dob) return "Chưa cập nhật";
+  if (dob.includes("-")) {
+    const parts = dob.split("-");
+    if (parts.length === 3 && parts[0].length === 4) {
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+  }
+  return dob;
+}
+
+function extractCleanReason(rawReason: string | null | undefined): string {
+  let extracted = rawReason || "Khám bệnh";
+  if (extracted.includes("Lý do: ")) {
+    extracted = extracted.split("Lý do: ")[1].trim();
+  } else if (extracted.includes("Lý do khám: ")) {
+    extracted = extracted.split("Lý do khám: ")[1].trim();
+  }
+  return extracted || "Khám bệnh";
+}
+
+function isClosedInvoiceStatus(status: string | null | undefined): boolean {
+  if (!status) return false;
+  return (CLOSED_INVOICE_STATUSES as readonly string[]).includes(status.trim());
+}
+
+export async function getEligiblePatientsForTestOrder() {
+  try {
+    const cookieStore = await cookies();
+    const userIdStr = cookieStore.get("user_id")?.value;
+    if (!userIdStr) return { success: false, message: "Chưa đăng nhập" };
+    const doctorId = parseInt(userIdStr, 10);
+    if (!Number.isSafeInteger(doctorId) || doctorId <= 0) {
+      return { success: false, message: "Phiên đăng nhập không hợp lệ" };
+    }
+
+    await syncOverdueAppointmentsAndNotify({ doctorId });
+
+    const todayIso = vietnamDateTime().date;
+
+    const [doctor, appointments] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: doctorId },
+        include: {
+          doctorProfile: {
+            include: { specialty: true, department: true },
+          },
+        },
+      }),
+      prisma.appointment.findMany({
+        where: {
+          doctorId,
+          status: {
+            in: [
+              ...ACTIVE_CLINICAL_APPOINTMENT_STATUSES,
+              ...COMPLETED_APPOINTMENT_STATUSES,
+            ],
+          },
+        },
+        include: {
+          patient: {
+            include: { patientProfile: true },
+          },
+          invoice: { select: { id: true, status: true } },
+        },
+        orderBy: { createdAt: "desc" },
+      }),
+    ]);
+
+    if (!doctor) return { success: false, message: "Không tìm thấy bác sĩ" };
+
+    // Khớp 100% điều kiện action: "lab_order" trong clinical-guard:
+    // - Lượt ĐANG KHÁM / ĐÃ CẤP SỐ / ĐÃ XÁC NHẬN hôm nay (hoặc đang khám)
+    // - HOẶC lượt HOÀN THÀNH đúng hôm nay chưa đóng hóa đơn (bác sĩ vừa lưu bệnh án và tiếp tục chỉ định XN)
+    const eligibleAppointments = appointments.filter((apt) => {
+      const normalizedDate = normalizeBookingDate(apt.bookingDate);
+      if (isActiveClinicalStatus(apt.status)) {
+        if (isExaminingStatus(apt.status)) return true;
+        return !normalizedDate || normalizedDate === todayIso;
+      }
+      if (isCompletedAppointmentStatus(apt.status)) {
+        if (normalizedDate !== todayIso) return false;
+        if (isClosedInvoiceStatus(apt.invoice?.status)) return false;
+        return true;
+      }
+      return false;
+    });
+
+    const patientIds = [...new Set(eligibleAppointments.map((a) => a.patientId))];
+    const otherActiveExams =
+      patientIds.length > 0
+        ? await prisma.appointment.findMany({
+            where: {
+              patientId: { in: patientIds },
+              doctorId: { not: doctorId },
+              status: { in: ["ĐANG KHÁM", "Đang khám"] },
+            },
+            include: {
+              doctor: { select: { fullName: true } },
+            },
+          })
+        : [];
+
+    const blockedByOtherDoctorMap = new Map<number, string>();
+    for (const other of otherActiveExams) {
+      const otherName = (other.doctor?.fullName || "bác sĩ khác").replace(/^BS\.?\s*/i, "").trim();
+      blockedByOtherDoctorMap.set(
+        other.patientId,
+        `Bệnh nhân hiện đang được BS. ${otherName} khám${other.appointmentCode ? ` (${other.appointmentCode})` : ""}.`
+      );
+    }
+
+    const statusRank = (status: string) => {
+      if (isExaminingStatus(status)) return 0;
+      if (status === "ĐÃ CẤP SỐ") return 1;
+      if (status === "ĐÃ XÁC NHẬN") return 2;
+      return 3;
+    };
+
+    const sortedAppointments = [...eligibleAppointments].sort((a, b) => {
+      const diff = statusRank(a.status) - statusRank(b.status);
+      if (diff !== 0) return diff;
+      return a.bookingTime.localeCompare(b.bookingTime);
+    });
+
+    // Mỗi bệnh nhân chỉ hiển thị lượt khám ưu tiên cao nhất hiện tại của bác sĩ
+    const seenPatients = new Set<number>();
+    const candidates = [];
+
+    for (const apt of sortedAppointments) {
+      if (seenPatients.has(apt.patientId)) continue;
+      seenPatients.add(apt.patientId);
+
+      const otherBlockedReason = blockedByOtherDoctorMap.get(apt.patientId) || null;
+      const statusLabel = isExaminingStatus(apt.status)
+        ? "Đang khám"
+        : isCompletedAppointmentStatus(apt.status)
+          ? "Đã khám (chờ thanh toán)"
+          : "Đã check-in";
+
+      candidates.push({
+        appointmentId: apt.id,
+        appointmentCode: apt.appointmentCode || `LH-${apt.id}`,
+        bookingDate: apt.bookingDate,
+        bookingTime: apt.bookingTime,
+        status: statusLabel,
+        rawStatus: apt.status,
+        reason: extractCleanReason(apt.reason),
+        patientId: apt.patientId,
+        patientCode:
+          apt.patient.patientProfile?.patientCode ||
+          `BN${apt.patientId.toString().padStart(4, "0")}`,
+        patientName: apt.patient.fullName,
+        gender: apt.patient.gender || "Nam",
+        dob: formatDobDisplay(apt.patient.dob),
+        phone: apt.patient.phone || "Chưa cập nhật",
+        cccd: apt.patient.patientProfile?.cccd || "Chưa cập nhật",
+        address: apt.patient.address || "Chưa cập nhật",
+        avatar: apt.patient.avatar || null,
+        canSelect: !otherBlockedReason,
+        blockReason: otherBlockedReason,
+      });
+    }
+
+    return {
+      success: true,
+      data: {
+        doctor: {
+          name: doctor.fullName,
+          specialty:
+            doctor.doctorProfile?.specialty?.name ||
+            doctor.doctorProfile?.department?.name ||
+            null,
+        },
+        candidates,
+      },
+    };
+  } catch (error) {
+    console.error("Lỗi lấy danh sách bệnh nhân chỉ định xét nghiệm:", error);
+    return { success: false, message: "Lỗi máy chủ" };
+  }
+}
 
 export async function getTestOrders() {
   try {
     const cookieStore = await cookies();
     const userIdStr = cookieStore.get("user_id")?.value;
     const doctorId = userIdStr ? parseInt(userIdStr, 10) : null;
-    const doctorUser =
-      doctorId && Number.isSafeInteger(doctorId)
-        ? await prisma.user.findUnique({ where: { id: doctorId }, select: { id: true, fullName: true } })
-        : null;
 
-    const allLabTests = await prisma.labTest.findMany({
-      orderBy: { date: "desc" },
-      include: {
-        patient: {
-          select: { fullName: true, dob: true, gender: true, phone: true, avatar: true, patientProfile: true, address: true },
+    const [doctorUser, allLabTests] = await Promise.all([
+      doctorId && Number.isSafeInteger(doctorId)
+        ? prisma.user.findUnique({
+            where: { id: doctorId },
+            select: {
+              id: true,
+              fullName: true,
+              doctorProfile: {
+                select: {
+                  specialty: { select: { name: true } },
+                  department: { select: { name: true } },
+                },
+              },
+            },
+          })
+        : Promise.resolve(null),
+      prisma.labTest.findMany({
+        orderBy: { date: "desc" },
+        include: {
+          patient: {
+            select: {
+              fullName: true,
+              dob: true,
+              gender: true,
+              phone: true,
+              avatar: true,
+              patientProfile: true,
+              address: true,
+            },
+          },
         },
-      },
-    });
+      }),
+    ]);
 
     const labTests = doctorUser
       ? allLabTests.filter((order) => doesLabTestBelongToDoctor(order, doctorUser.id, doctorUser.fullName))
       : [];
 
     const formattedOrders = labTests.map((order) => {
-      let notesData: any = { priority: "normal", reason: "", instructions: "" };
+      let notesData: {
+        priority?: string;
+        reason?: string;
+        instructions?: string;
+        testsDetail?: { name: string; price?: number }[];
+      } = { priority: "normal", reason: "", instructions: "" };
       try {
         if (order.notes) {
           notesData = JSON.parse(order.notes);
         }
-      } catch (e) {
+      } catch {
         notesData.reason = order.notes || "";
       }
 
-      let formattedDob = order.patient?.dob || "";
-      if (formattedDob && formattedDob.includes("-")) {
-        const parts = formattedDob.split("-");
-        if (parts.length === 3) formattedDob = `${parts[2]}/${parts[1]}/${parts[0]}`;
-      }
+      const rawTestsDetail = Array.isArray(order.testsDetail)
+        ? (order.testsDetail as { name?: string }[])
+        : null;
 
       return {
         id: order.testCode || `XNCD-${order.id.toString().padStart(4, "0")}`,
         dbId: order.id,
         patientName: order.patient?.fullName || "Bệnh nhân ẩn",
         patientCode: order.patient?.patientProfile?.patientCode || "N/A",
-        dob: formattedDob,
+        dob: formatDobDisplay(order.patient?.dob),
         gender: order.patient?.gender || "Khác",
         phone: order.patient?.phone || "Không có",
         avatar: order.patient?.avatar || null,
@@ -59,14 +277,17 @@ export async function getTestOrders() {
         address: order.patient?.address || "Chưa cập nhật",
         date: order.date.toLocaleString("vi-VN"),
         dateOnly: order.date.toLocaleDateString("vi-VN"),
-        time: `${order.date.getHours().toString().padStart(2, '0')}:${order.date.getMinutes().toString().padStart(2, '0')}`,
-        dateFilterStr: order.date.toISOString().split('T')[0],
+        time: `${order.date.getHours().toString().padStart(2, "0")}:${order.date.getMinutes().toString().padStart(2, "0")}`,
+        dateFilterStr: order.date.toISOString().split("T")[0],
         doctor: order.doctorName,
-        tests: (order as any).testsDetail && Array.isArray((order as any).testsDetail) && (order as any).testsDetail.length > 0
-          ? (order as any).testsDetail.map((t: any) => t.name)
-          : (notesData.testsDetail && Array.isArray(notesData.testsDetail) && notesData.testsDetail.length > 0
-            ? notesData.testsDetail.map((t: any) => t.name)
-            : (order.testName ? order.testName.split(", ") : [])),
+        tests:
+          rawTestsDetail && rawTestsDetail.length > 0
+            ? rawTestsDetail.map((t) => t.name || "").filter(Boolean)
+            : notesData.testsDetail && Array.isArray(notesData.testsDetail) && notesData.testsDetail.length > 0
+              ? notesData.testsDetail.map((t) => t.name).filter(Boolean)
+              : order.testName
+                ? order.testName.split(", ")
+                : [],
         priority: notesData.priority || "normal",
         reason: notesData.reason || "",
         instructions: notesData.instructions || "",
@@ -74,21 +295,37 @@ export async function getTestOrders() {
       };
     });
 
-    return { success: true, data: formattedOrders };
-  } catch (error: any) {
+    return {
+      success: true,
+      data: formattedOrders,
+      doctor: doctorUser
+        ? {
+            name: doctorUser.fullName,
+            specialty:
+              doctorUser.doctorProfile?.specialty?.name ||
+              doctorUser.doctorProfile?.department?.name ||
+              null,
+          }
+        : null,
+    };
+  } catch (error) {
     console.error("Lỗi lấy danh sách phiếu chỉ định:", error);
-    return { success: false, message: error.message || "Lỗi máy chủ" };
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "Lỗi máy chủ",
+    };
   }
 }
 
 export async function searchPatients(query: string) {
   try {
-    if (!query) return { success: true, data: null };
+    const trimmed = query.trim();
+    if (!trimmed) return { success: true, data: null };
 
     const patient = await prisma.user.findFirst({
       where: {
         role: "PATIENT",
-        patientProfile: { patientCode: query },
+        patientProfile: { patientCode: trimmed },
       },
       select: {
         id: true,
@@ -103,17 +340,8 @@ export async function searchPatients(query: string) {
     });
 
     if (patient) {
-      // Force exact case-sensitive match since Prisma/DB might be case-insensitive
-      if (patient.patientProfile?.patientCode !== query) {
+      if ((patient.patientProfile?.patientCode || "").toLowerCase() !== trimmed.toLowerCase()) {
         return { success: true, data: null };
-      }
-
-      let formattedDob = patient.dob;
-      if (formattedDob && formattedDob.includes("-")) {
-        const parts = formattedDob.split("-");
-        if (parts.length === 3) {
-          formattedDob = `${parts[2]}/${parts[1]}/${parts[0]}`;
-        }
       }
 
       const cookieStore = await cookies();
@@ -132,10 +360,12 @@ export async function searchPatients(query: string) {
         success: true,
         data: {
           ...patient,
-          dob: formattedDob,
+          dob: formatDobDisplay(patient.dob),
           gender: patient.gender || "Khác",
           patientCode: patient.patientProfile?.patientCode || "",
           cccd: patient.patientProfile?.cccd || "N/A",
+          appointmentId: clinicalAccess.allowed ? clinicalAccess.appointment?.id ?? undefined : undefined,
+          appointmentCode: clinicalAccess.allowed ? clinicalAccess.appointment?.appointmentCode ?? null : null,
           canOrderLab: clinicalAccess.allowed,
           blockReason: clinicalAccess.allowed ? null : (clinicalAccess.message || "Không thể chỉ định xét nghiệm."),
         },
@@ -143,13 +373,17 @@ export async function searchPatients(query: string) {
     }
 
     return { success: true, data: null };
-  } catch (error: any) {
-    return { success: false, message: error.message };
+  } catch (error) {
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "Lỗi máy chủ",
+    };
   }
 }
 
 export async function createTestOrder(data: {
   patientId: number;
+  appointmentId?: number;
   testNames: string[];
   tests: { name: string; price: number }[];
   totalPrice: number;
@@ -171,6 +405,7 @@ export async function createTestOrder(data: {
     const access = await validateDoctorClinicalAccess({
       patientId: data.patientId,
       doctorId,
+      appointmentId: data.appointmentId,
       action: "lab_order",
     });
     if (!access.allowed || !access.appointment) {
@@ -183,7 +418,14 @@ export async function createTestOrder(data: {
     }
 
     const testNamesLower = data.testNames.join(", ").toLowerCase();
-    let indicesToCreate: any[] = [];
+    const indicesToCreate: {
+      name: string;
+      result: string;
+      min: string;
+      max: string;
+      unit: string;
+      status: string;
+    }[] = [];
 
     if (testNamesLower.includes("công thức máu")) {
       indicesToCreate.push(
@@ -272,7 +514,7 @@ export async function createTestOrder(data: {
             statusType: data.status,
             testsDetail: data.tests,
             notes: notesJson,
-          }
+          },
         }),
       "testCode"
     );
@@ -294,7 +536,7 @@ export async function createTestOrder(data: {
           "Chỉ định xét nghiệm mới đã có kết quả",
           `Phiếu chỉ định ${orderCode} (${testNamesJoined}) cho bệnh nhân ${patientName} đã sẵn sàng để kiểm tra và đánh giá kết quả.`,
           "LAB",
-          "/doctor/test-results"
+          `/doctor/test-results?id=${newLabTest.id}`
         );
       }
     }
@@ -304,8 +546,11 @@ export async function createTestOrder(data: {
     revalidatePath("/patient/dashboard");
     revalidatePath("/patient/test-results");
     return { success: true, data: newLabTest };
-  } catch (error: any) {
+  } catch (error) {
     console.error("Lỗi tạo phiếu chỉ định:", error);
-    return { success: false, message: error.message || "Lỗi máy chủ" };
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "Lỗi máy chủ",
+    };
   }
 }

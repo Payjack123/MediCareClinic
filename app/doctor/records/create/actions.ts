@@ -4,8 +4,15 @@ import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { createNotification } from '@/app/actions/notifications';
+import { notifyFollowUpScheduled } from '@/lib/follow-up-notifications';
 import { completeExaminationByAppointmentOrPatient } from '@/lib/examination-completion';
-import { validateDoctorClinicalAccess } from '@/lib/clinical-guard';
+import {
+  ACTIVE_CLINICAL_APPOINTMENT_STATUSES,
+  validateDoctorClinicalAccess,
+} from '@/lib/clinical-guard';
+import { normalizeBookingDate, vietnamDateTime } from '@/lib/booking-utils';
+import { syncOverdueAppointmentsAndNotify } from '@/lib/appointment-overdue';
+import { isExaminingStatus } from '@/lib/queue-rules';
 import {
   DEFAULT_UNKNOWN_BLOOD_TYPE,
   normalizeBloodTypeInput,
@@ -16,6 +23,128 @@ import {
   withUniqueCodeRetry,
 } from '@/lib/code-generator';
 
+export async function getEligiblePatientsForMedicalRecord() {
+  try {
+    const cookieStore = await cookies();
+    const userIdStr = cookieStore.get('user_id')?.value;
+    if (!userIdStr) return { success: false, message: 'Chưa đăng nhập' };
+    const doctorId = parseInt(userIdStr, 10);
+    if (!Number.isSafeInteger(doctorId) || doctorId <= 0) {
+      return { success: false, message: 'Phiên đăng nhập không hợp lệ' };
+    }
+
+    await syncOverdueAppointmentsAndNotify({ doctorId });
+
+    const todayIso = vietnamDateTime().date;
+
+    const [doctor, activeAppointments] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: doctorId },
+        include: {
+          doctorProfile: {
+            include: { specialty: true, department: true },
+          },
+        },
+      }),
+      prisma.appointment.findMany({
+        where: {
+          doctorId,
+          status: { in: [...ACTIVE_CLINICAL_APPOINTMENT_STATUSES] },
+        },
+        include: {
+          patient: {
+            include: { patientProfile: true },
+          },
+          examination: { select: { id: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
+    ]);
+
+    if (!doctor) return { success: false, message: 'Không tìm thấy bác sĩ' };
+
+    const eligibleAppointments = activeAppointments.filter((apt) => {
+      if (apt.examination) return false;
+      if (isExaminingStatus(apt.status)) return true;
+      const normalizedDate = normalizeBookingDate(apt.bookingDate);
+      return !normalizedDate || normalizedDate === todayIso;
+    });
+
+    const patientIds = [...new Set(eligibleAppointments.map((a) => a.patientId))];
+    const otherActiveExams =
+      patientIds.length > 0
+        ? await prisma.appointment.findMany({
+            where: {
+              patientId: { in: patientIds },
+              doctorId: { not: doctorId },
+              status: { in: ['ĐANG KHÁM', 'Đang khám'] },
+            },
+            include: {
+              doctor: { select: { fullName: true } },
+            },
+          })
+        : [];
+
+    const blockedByOtherDoctorMap = new Map<number, string>();
+    for (const other of otherActiveExams) {
+      const otherName = (other.doctor?.fullName || 'bác sĩ khác').replace(/^BS\.?\s*/i, '').trim();
+      blockedByOtherDoctorMap.set(
+        other.patientId,
+        `Bệnh nhân hiện đang được BS. ${otherName} khám${other.appointmentCode ? ` (${other.appointmentCode})` : ''}.`
+      );
+    }
+
+    const candidates = eligibleAppointments
+      .sort((a, b) => {
+        const rank = (s: string) => (isExaminingStatus(s) ? 0 : s === 'ĐÃ CẤP SỐ' ? 1 : 2);
+        const diff = rank(a.status) - rank(b.status);
+        if (diff !== 0) return diff;
+        return a.bookingTime.localeCompare(b.bookingTime);
+      })
+      .map((apt) => {
+        let extractedReason = apt.reason || 'Khám bệnh';
+        if (extractedReason.includes('Lý do: ')) {
+          extractedReason = extractedReason.split('Lý do: ')[1].trim();
+        } else if (extractedReason.includes('Lý do khám: ')) {
+          extractedReason = extractedReason.split('Lý do khám: ')[1].trim();
+        }
+
+        const otherBlockedReason = blockedByOtherDoctorMap.get(apt.patientId) || null;
+        return {
+          appointmentId: apt.id,
+          appointmentCode: apt.appointmentCode || `LH-${apt.id}`,
+          bookingDate: apt.bookingDate,
+          bookingTime: apt.bookingTime,
+          status: isExaminingStatus(apt.status) ? 'Đang khám' : 'Đã check-in',
+          rawStatus: apt.status,
+          reason: extractedReason,
+          patientId: apt.patientId,
+          patientCode: apt.patient.patientProfile?.patientCode || `BN${apt.patientId.toString().padStart(4, '0')}`,
+          patientName: apt.patient.fullName,
+          gender: apt.patient.gender || 'Nam',
+          dob: apt.patient.dob || 'Chưa cập nhật',
+          phone: apt.patient.phone || 'Chưa cập nhật',
+          canSelect: !otherBlockedReason,
+          blockReason: otherBlockedReason,
+        };
+      });
+
+    return {
+      success: true,
+      data: {
+        doctor: {
+          name: doctor.fullName,
+          specialty: doctor.doctorProfile?.specialty?.name || doctor.doctorProfile?.department?.name || null,
+        },
+        candidates,
+      },
+    };
+  } catch (error) {
+    console.error('Lỗi lấy danh sách bệnh nhân tạo bệnh án:', error);
+    return { success: false, message: 'Lỗi server' };
+  }
+}
+
 export async function getInitialCreateData(patientId: number, appointmentId?: number) {
   try {
     const cookieStore = await cookies();
@@ -23,36 +152,35 @@ export async function getInitialCreateData(patientId: number, appointmentId?: nu
     if (!userIdStr) return { success: false, message: 'Chưa đăng nhập' };
     const doctorId = parseInt(userIdStr);
 
-    const doctor = await prisma.user.findUnique({
-      where: { id: doctorId },
-      include: {
-        doctorProfile: {
-          include: { specialty: true, department: true }
+    const [doctor, patient, access, latestExamination] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: doctorId },
+        include: {
+          doctorProfile: {
+            include: { specialty: true, department: true }
+          }
         }
-      }
-    });
-
-    const patient = await prisma.user.findUnique({
-      where: { id: patientId },
-      include: { healthMetric: true, patientProfile: true }
-    });
+      }),
+      prisma.user.findUnique({
+        where: { id: patientId },
+        include: { healthMetric: true, patientProfile: true }
+      }),
+      validateDoctorClinicalAccess({
+        patientId,
+        doctorId,
+        appointmentId,
+        action: 'medical_record',
+        allowTodayUnpaidCompleted: false,
+      }),
+      prisma.examination.findFirst({
+        where: { patientId },
+        orderBy: { createdAt: 'desc' }
+      }),
+    ]);
 
     if (!doctor || !patient) return { success: false, message: 'Không tìm thấy dữ liệu' };
 
-    // Kiểm tra quyền khám lâm sàng & lấy đúng lịch hẹn hợp lệ (ĐANG KHÁM / ĐÃ CẤP SỐ / ĐÃ XÁC NHẬN) của chính bác sĩ
-    const access = await validateDoctorClinicalAccess({
-      patientId,
-      doctorId,
-      appointmentId,
-      action: 'medical_record',
-      allowTodayUnpaidCompleted: false,
-    });
     const appointment = access.allowed ? access.appointment : null;
-
-    const latestExamination = await prisma.examination.findFirst({
-      where: { patientId },
-      orderBy: { createdAt: 'desc' }
-    });
 
     let age = 'N/A';
     let dobStr = 'Chưa cập nhật';
@@ -258,6 +386,25 @@ export async function createDoctorMedicalRecord(data: any) {
       'SUCCESS',
       `/patient/medical-record/${examination.id}`
     );
+
+    // 5. Nếu bác sĩ có đặt lịch tái khám -> gửi thông báo lịch tái khám cho bệnh nhân & bác sĩ
+    if (typeof followUpDate === 'string' && followUpDate.trim()) {
+      const [doctorUser, patientUser] = await Promise.all([
+        prisma.user.findUnique({ where: { id: doctorId }, select: { fullName: true } }),
+        prisma.user.findUnique({ where: { id: patientId }, select: { fullName: true } }),
+      ]);
+      await notifyFollowUpScheduled({
+        patientId,
+        doctorId,
+        doctorName: doctorUser?.fullName,
+        patientName: patientUser?.fullName,
+        followUpDate,
+        followUpTime,
+        followUpReason,
+        patientLink: `/patient/medical-record/${examination.id}`,
+        doctorLink: `/doctor/records/detail?id=${examination.id}`,
+      });
+    }
 
     revalidatePath('/patient/records');
     revalidatePath('/patient/dashboard');

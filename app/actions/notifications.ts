@@ -3,6 +3,8 @@
 import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
 import { syncOverdueAppointmentsAndNotify } from '@/lib/appointment-overdue';
+import { syncUpcomingFollowUpNotifications } from '@/lib/follow-up-notifications';
+import { syncPendingBhytNotificationsForReceptionist } from '@/lib/bhyt-notifications';
 
 // Lấy tối đa 30 thông báo mới nhất của người dùng hiện tại
 export async function getMyNotifications() {
@@ -23,16 +25,26 @@ export async function getMyNotifications() {
           where: { userId },
           select: { patientId: true },
         });
-        await syncOverdueAppointmentsAndNotify({
-          patientIds: [userId, ...familyLinks.map((m) => m.patientId)],
-        });
+        const scopedPatientIds = [userId, ...familyLinks.map((m) => m.patientId)];
+        await Promise.all([
+          syncOverdueAppointmentsAndNotify({ patientIds: scopedPatientIds }),
+          syncUpcomingFollowUpNotifications({ patientIds: [userId] }),
+        ]);
       } else if (userRole === 'doctor') {
-        await syncOverdueAppointmentsAndNotify({ doctorId: userId });
-      } else if (userRole === 'receptionist' || userRole === 'admin') {
+        await Promise.all([
+          syncOverdueAppointmentsAndNotify({ doctorId: userId }),
+          syncUpcomingFollowUpNotifications({ doctorId: userId }),
+        ]);
+      } else if (userRole === 'receptionist') {
+        await Promise.all([
+          syncOverdueAppointmentsAndNotify(),
+          syncPendingBhytNotificationsForReceptionist({ receptionistId: userId }),
+        ]);
+      } else if (userRole === 'admin') {
         await syncOverdueAppointmentsAndNotify();
       }
     } catch (syncError) {
-      console.error('Error syncing overdue appointments during notification fetch:', syncError);
+      console.error('Error syncing overdue/follow-up notifications during fetch:', syncError);
     }
 
     const notifications = await prisma.notification.findMany({
@@ -45,6 +57,29 @@ export async function getMyNotifications() {
   } catch (error) {
     console.error('Error fetching notifications:', error);
     return { success: false, data: [] };
+  }
+}
+
+// Đếm nhanh số thông báo chưa đọc của người dùng hiện tại (dùng cho badge ở Sidebar)
+export async function getMyUnreadNotificationCount() {
+  try {
+    const cookieStore = await cookies();
+    const userIdStr = cookieStore.get('user_id')?.value;
+    if (!userIdStr) return { success: false, count: 0 };
+
+    const userId = parseInt(userIdStr, 10);
+    if (!Number.isSafeInteger(userId) || userId <= 0) {
+      return { success: false, count: 0 };
+    }
+
+    const count = await prisma.notification.count({
+      where: { userId, isRead: false },
+    });
+
+    return { success: true, count };
+  } catch (error) {
+    console.error('Error counting unread notifications:', error);
+    return { success: false, count: 0 };
   }
 }
 

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   LayoutDashboard,
   CalendarDays,
@@ -24,6 +25,8 @@ import {
 import { performLogout } from '@/lib/auth-client';
 import DoctorAvatar from '@/components/DoctorAvatar';
 import { useCurrentDoctor } from '@/components/DoctorAccount';
+import { getMyUnreadNotificationCount } from '@/app/actions/notifications';
+import { NOTIFICATIONS_REFRESH_EVENT } from '@/lib/notifications-client';
 
 type SubItem = {
   name: string;
@@ -49,6 +52,7 @@ type NavGroup = {
 
 export default function DoctorSidebar({ activePage }: { activePage: string }) {
   const currentDoctor = useCurrentDoctor();
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [isMenuOpen, setIsMenuOpen] = useState<string>(
     activePage.startsWith('prescriptions') ? 'prescriptions' : ''
   );
@@ -60,6 +64,41 @@ export default function DoctorSidebar({ activePage }: { activePage: string }) {
     if (savedScroll && sidebarRef.current) {
       sidebarRef.current.scrollTop = Number(savedScroll);
     }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadUnread = async () => {
+      try {
+        const res = await getMyUnreadNotificationCount();
+        if (active && res.success) {
+          setUnreadNotifications(res.count);
+        }
+      } catch {
+        // Bỏ qua lỗi mạng tạm thời
+      }
+    };
+
+    loadUnread();
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadUnread();
+      }
+    }, 15000);
+
+    const handleRefresh = () => {
+      loadUnread();
+    };
+
+    window.addEventListener(NOTIFICATIONS_REFRESH_EVENT, handleRefresh);
+    window.addEventListener('focus', handleRefresh);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      window.removeEventListener(NOTIFICATIONS_REFRESH_EVENT, handleRefresh);
+      window.removeEventListener('focus', handleRefresh);
+    };
   }, []);
 
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
@@ -75,6 +114,13 @@ export default function DoctorSidebar({ activePage }: { activePage: string }) {
       group: 'TỔNG QUAN',
       items: [
         { name: 'Dashboard', href: '/doctor/dashboard', icon: LayoutDashboard, id: 'dashboard' },
+        {
+          name: 'Thông báo',
+          href: '/doctor/notifications',
+          icon: Bell,
+          id: 'notifications',
+          badge: unreadNotifications > 0 ? unreadNotifications : undefined,
+        },
       ]
     },
     {
@@ -118,7 +164,7 @@ export default function DoctorSidebar({ activePage }: { activePage: string }) {
     {
       group: 'HỆ THỐNG',
       items: [
-        { name: 'Thông báo', href: '/doctor/settings/notifications', icon: Bell, id: 'settings/notifications' },
+        { name: 'Cài đặt thông báo', href: '/doctor/settings/notifications', icon: Bell, id: 'settings/notifications' },
         { name: 'Hồ sơ cá nhân', href: '/doctor/settings/profile', icon: User, id: 'profile' },
         { name: 'Lịch làm việc', href: '/doctor/settings/schedule', icon: Calendar, id: 'schedule' },
         { name: 'Bảo mật', href: '/doctor/settings/security', icon: Shield, id: 'settings/security' },
@@ -142,7 +188,7 @@ export default function DoctorSidebar({ activePage }: { activePage: string }) {
       </div>
 
       {/* Navigation */}
-      <div 
+      <div
         ref={sidebarRef}
         onScroll={handleScroll}
         className="flex-1 overflow-y-auto py-6 flex flex-col gap-6 custom-scrollbar px-3"
@@ -219,9 +265,9 @@ export default function DoctorSidebar({ activePage }: { activePage: string }) {
                     {item.badge && (
                       <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${isActive
                         ? 'bg-blue-200/50 text-blue-700'
-                        : 'bg-red-50 text-red-500'
+                        : 'bg-red-500 text-white'
                         }`}>
-                        {item.badge}
+                        {item.badge > 99 ? '99+' : item.badge}
                       </span>
                     )}
                   </Link>

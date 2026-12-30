@@ -23,6 +23,7 @@ import {
 import BacSiScheduleSection from './BacSiScheduleSection';
 import LandingNavbar from '@/app/landing/components/LandingNavbar';
 import { getLocationKey } from '@/lib/location-utils';
+import { vietnamDateTime } from '@/lib/booking-utils';
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -337,6 +338,7 @@ export default async function BacSiDetailPage({ params }: Props) {
                 facilityAddress={facility.address || ''}
                 price={price}
                 bookingLink={bookingLink}
+                initialTodayIso={vietnamDateTime().date}
               />
 
             </div>

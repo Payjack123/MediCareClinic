@@ -1,14 +1,18 @@
 'use client';
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   LayoutDashboard, CalendarDays, CalendarCheck, FileText, Pill, HeartPulse,
-  Settings, LogOut, Activity, Wallet, History, MessageSquare
+  Settings, LogOut, Activity, Wallet, History, MessageSquare, Bell
 } from 'lucide-react';
 import { performLogout } from '@/lib/auth-client';
+import { getMyUnreadNotificationCount } from '@/app/actions/notifications';
+import { NOTIFICATIONS_REFRESH_EVENT } from '@/lib/notifications-client';
 
 export default function PatientSidebar({ activePage }: { activePage: string }) {
   const [unreadMessages, setUnreadMessages] = useState(0);
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
 
   const sidebarRef = useRef<HTMLDivElement>(null);
 
@@ -59,6 +63,41 @@ export default function PatientSidebar({ activePage }: { activePage: string }) {
     };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+
+    const loadUnreadNotifications = async () => {
+      try {
+        const res = await getMyUnreadNotificationCount();
+        if (active && res.success) {
+          setUnreadNotifications(res.count);
+        }
+      } catch {
+        // Bỏ qua lỗi mạng tạm thời
+      }
+    };
+
+    loadUnreadNotifications();
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadUnreadNotifications();
+      }
+    }, 15000);
+
+    const handleRefresh = () => {
+      loadUnreadNotifications();
+    };
+
+    window.addEventListener(NOTIFICATIONS_REFRESH_EVENT, handleRefresh);
+    window.addEventListener('focus', handleRefresh);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      window.removeEventListener(NOTIFICATIONS_REFRESH_EVENT, handleRefresh);
+      window.removeEventListener('focus', handleRefresh);
+    };
+  }, []);
+
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
     sessionStorage.setItem('patientSidebarScroll', e.currentTarget.scrollTop.toString());
   };
@@ -88,7 +127,7 @@ export default function PatientSidebar({ activePage }: { activePage: string }) {
         </div>
       </div>
 
-      <div 
+      <div
         ref={sidebarRef}
         onScroll={handleScroll}
         className="flex-1 overflow-y-auto py-6 flex flex-col gap-2 px-4 custom-scrollbar"
@@ -102,13 +141,27 @@ export default function PatientSidebar({ activePage }: { activePage: string }) {
           <span className="flex-1">Tin nhắn hỗ trợ</span>
           {unreadMessages > 0 && (
             <span
+              className={`px-1.5 py-0.5 text-[10px] font-bold rounded-full ${activePage === 'messages'
+                ? 'bg-white text-[#2563EB]'
+                : 'bg-red-500 text-white'
+                }`}
+            >
+              {unreadMessages > 99 ? '99+' : unreadMessages}
+            </span>
+          )}
+        </Link>
+        <Link href="/patient/notifications" className={getMenuItemClass('notifications')}>
+          <Bell size={18} />
+          <span className="flex-1">Thông báo</span>
+          {unreadNotifications > 0 && (
+            <span
               className={`px-1.5 py-0.5 text-[10px] font-bold rounded-full ${
-                activePage === 'messages'
+                activePage === 'notifications'
                   ? 'bg-white text-[#2563EB]'
                   : 'bg-red-500 text-white'
               }`}
             >
-              {unreadMessages > 99 ? '99+' : unreadMessages}
+              {unreadNotifications > 99 ? '99+' : unreadNotifications}
             </span>
           )}
         </Link>

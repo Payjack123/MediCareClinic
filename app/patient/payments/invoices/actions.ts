@@ -4,15 +4,17 @@ import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { createNotification } from '@/app/actions/notifications';
-import { notifyReceptionistsOfPatientPayment } from '@/lib/notification-helpers';
+import { notifyReceptionistsOfPaymentRequest } from '@/lib/notification-helpers';
 import {
   BILLABLE_APPOINTMENT_STATUSES,
   syncPatientInvoices,
 } from '@/lib/billing';
 import { getInvoiceBhytSnapshotsMap } from '@/lib/insurance-verification';
-import { evaluateInvoiceDueStatus } from '@/lib/invoice-due';
+import {
+  AWAITING_CONFIRMATION_INVOICE_STATUS,
+  evaluateInvoiceDueStatus,
+} from '@/lib/invoice-due';
 import { vietnamDateTime } from '@/lib/booking-utils';
-import { generateUniquePaymentRef, withUniqueCodeRetry } from '@/lib/code-generator';
 
 function generatePaymentReceiptCode(invoiceId: number): string {
   const vn = vietnamDateTime();
@@ -83,7 +85,13 @@ export async function getPatientBillingData() {
     let unpaidCount = 0;
     let overdueCount = 0;
     let totalExpense = 0;
-    let overdueInvoice: any = null;
+    let overdueInvoice: {
+      id: string;
+      amount: string;
+      dueDate: string;
+      dueDateTime: string;
+      overdueDays: number;
+    } | null = null;
 
     const formattedInvoices = finalInvoices.map((inv) => {
       const dueEval = evaluateInvoiceDueStatus(inv.createdAt, inv.status, now);
@@ -98,8 +106,13 @@ export async function getPatientBillingData() {
         statusColor = 'text-gray-500 bg-gray-100 border-gray-200';
       } else {
         unpaidCount++;
+        if (dueEval.isAwaitingConfirmation) {
+          statusColor = 'text-blue-700 bg-blue-100 border-blue-200';
+        }
         if (dueEval.isOverdue) {
-          statusColor = 'text-red-700 bg-red-100 border-red-200';
+          if (!dueEval.isAwaitingConfirmation) {
+            statusColor = 'text-red-700 bg-red-100 border-red-200';
+          }
           overdueCount++;
           if (!overdueInvoice) {
             overdueInvoice = {
@@ -127,6 +140,7 @@ export async function getPatientBillingData() {
         date: dueEval.issuedDate,
         dueDate: dueEval.dueDate,
         dueDateTime: dueEval.dueDateTime,
+        isAwaitingConfirmation: dueEval.isAwaitingConfirmation,
         isOverdue: dueEval.isOverdue,
         overdueDays: dueEval.overdueDays,
         remainingDays: dueEval.remainingDays,
@@ -150,6 +164,7 @@ export async function getPatientBillingData() {
         paymentDate: inv.status === 'Đã thanh toán'
           ? (inv.paymentDate ? formatVietnamDateTime(inv.paymentDate) : dueEval.issuedDate)
           : 'Chưa có',
+        requestedAt: dueEval.isAwaitingConfirmation ? formatVietnamDateTime(inv.updatedAt) : null,
         paymentMethod: inv.paymentMethod || null,
         paymentRef: inv.paymentRef || null,
       };
@@ -183,14 +198,73 @@ export async function getPatientBillingData() {
   }
 }
 
-// 2. XÁC NHẬN THANH TOÁN HÓA ĐƠN
-export async function confirmInvoicePayment(rawId: number) {
+async function notifyPatientPendingConfirmation(params: {
+  patientId: number;
+  invoiceCode: string;
+  finalAmount: number;
+  isBankTransfer: boolean;
+}) {
+  const link = `/patient/payments/invoices/checkout?id=${encodeURIComponent(params.invoiceCode)}`;
+  const title = params.isBankTransfer
+    ? 'Vui lòng đến quầy lễ tân xác nhận chuyển khoản'
+    : 'Vui lòng đến quầy lễ tân xác nhận thanh toán';
+  const amountText = params.finalAmount.toLocaleString('vi-VN');
+  const message = params.isBankTransfer
+    ? `Bạn đã báo muốn chuyển khoản ${amountText} ₫ cho hóa đơn ${params.invoiceCode}. Vui lòng đến quầy lễ tân để đối chiếu giao dịch và hoàn tất thanh toán.`
+    : `Bạn đã đăng ký thanh toán tại quầy (${amountText} ₫) cho hóa đơn ${params.invoiceCode}. Vui lòng đến quầy lễ tân để thanh toán và nhận biên lai xác nhận.`;
+
+  const existingUnread = await prisma.notification.findFirst({
+    where: {
+      userId: params.patientId,
+      type: 'PAYMENT',
+      isRead: false,
+      link,
+    },
+    select: { id: true },
+  });
+
+  if (existingUnread) {
+    await prisma.notification.update({
+      where: { id: existingUnread.id },
+      data: { title, message, createdAt: new Date() },
+    });
+    return;
+  }
+
+  await createNotification(params.patientId, title, message, 'PAYMENT', link);
+}
+
+function revalidatePaymentConfirmationPaths() {
+  revalidatePath('/patient/payments/invoices/pending');
+  revalidatePath('/patient/payments/invoices/checkout');
+  revalidatePath('/patient/payments/invoices/details');
+  revalidatePath('/patient/payments/history');
+  revalidatePath('/patient/notifications');
+  revalidatePath('/patient/dashboard');
+  revalidatePath('/receptionist/dashboard');
+  revalidatePath('/receptionist/fee');
+  revalidatePath('/receptionist/invoices');
+  revalidatePath('/receptionist/notifications');
+  revalidatePath('/receptionist/reports');
+}
+
+// 2. BỆNH NHÂN GỬI YÊU CẦU XÁC NHẬN THANH TOÁN TẠI QUẦY LỄ TÂN
+// Tuyệt đối KHÔNG tự động chuyển 'Đã thanh toán' khi lễ tân chưa đối chiếu & xác nhận thực tế.
+export async function confirmInvoicePayment(
+  rawId: number,
+  method: 'BANK' | 'COUNTER' = 'COUNTER'
+) {
   try {
     const cookieStore = await cookies();
     const userIdStr = cookieStore.get('user_id')?.value;
 
     if (!userIdStr) {
       return { success: false, message: 'Chưa đăng nhập hệ thống' };
+    }
+
+    const patientId = parseInt(userIdStr, 10);
+    if (!Number.isSafeInteger(patientId) || patientId <= 0) {
+      return { success: false, message: 'Phiên đăng nhập không hợp lệ' };
     }
 
     const invoice = await prisma.invoice.findUnique({
@@ -206,90 +280,75 @@ export async function confirmInvoicePayment(rawId: number) {
     });
 
     if (!invoice) {
-      await prisma.appointment.update({
-        where: { id: rawId },
-        data: { paymentStatus: 'ĐÃ THANH TOÁN', status: 'HOÀN THÀNH' },
-      });
-      return { success: true, message: 'Thanh toán viện phí thành công!' };
+      return { success: false, message: 'Không tìm thấy hóa đơn phù hợp' };
     }
 
-    const paymentDate = new Date();
-    const paymentRef = invoice.paymentRef
-      ? (await prisma.invoice.update({
-          where: { id: rawId },
-          data: {
-            status: 'Đã thanh toán',
-            paymentDate,
-            paymentMethod: 'Tiền mặt',
-            paymentRef: invoice.paymentRef,
-          },
-        }), invoice.paymentRef)
-      : await withUniqueCodeRetry(
-          (attempt) => generateUniquePaymentRef(prisma, invoice.id, attempt),
-          async (ref) => {
-            await prisma.invoice.update({
-              where: { id: rawId },
-              data: {
-                status: 'Đã thanh toán',
-                paymentDate,
-                paymentMethod: 'Tiền mặt',
-                paymentRef: ref,
-              },
-            });
-            return ref;
-          },
-          'paymentRef'
-        );
-
-    if (invoice.appointmentId) {
-      await prisma.appointment.update({
-        where: { id: invoice.appointmentId },
-        data: { paymentStatus: 'ĐÃ THANH TOÁN', status: 'HOÀN THÀNH' },
-      });
+    if (invoice.patientId !== patientId) {
+      return { success: false, message: 'Bạn không có quyền thao tác trên hóa đơn này' };
     }
 
-    // Gửi thông báo thanh toán viện phí thành công cho Bệnh nhân & Lễ tân
+    if (invoice.status === 'Đã thanh toán' || invoice.status === 'ĐÃ THANH TOÁN') {
+      return { success: false, message: 'Hóa đơn này đã được thanh toán hoàn tất.' };
+    }
+
+    if (invoice.status === 'Hủy' || invoice.status === 'Đã hủy') {
+      return { success: false, message: 'Hóa đơn này đã bị hủy, không thể thanh toán.' };
+    }
+
+    const isBankTransfer = method === 'BANK';
+    const paymentMethodDb = isBankTransfer ? 'Chuyển khoản' : 'Tiền mặt';
+    const paymentMethodDisplay = isBankTransfer
+      ? 'Chuyển khoản ngân hàng'
+      : 'Thanh toán tại quầy (Tiền mặt)';
+    const requestedAt = new Date();
+
+    await prisma.invoice.update({
+      where: { id: invoice.id },
+      data: {
+        status: AWAITING_CONFIRMATION_INVOICE_STATUS,
+        paymentMethod: paymentMethodDb,
+      },
+    });
+
+    // Thông báo cho toàn bộ Lễ tân đang hoạt động + nhắc Bệnh nhân đến quầy lễ tân xác nhận
     await Promise.all([
-      createNotification(
-        invoice.patientId,
-        'Thanh toán viện phí thành công',
-        `Hóa đơn ${invoice.invoiceCode} (Mã biên lai: ${paymentRef}) với số tiền ${invoice.finalAmount.toLocaleString('vi-VN')} ₫ đã được thanh toán.`,
-        'PAYMENT',
-        `/patient/payments/invoices/details?id=${invoice.invoiceCode}`
-      ),
-      notifyReceptionistsOfPatientPayment({
+      notifyReceptionistsOfPaymentRequest({
         patientName: invoice.patient?.fullName || 'Bệnh nhân',
         patientCode: invoice.patient?.patientProfile?.patientCode,
         invoiceCode: invoice.invoiceCode,
-        paymentRef,
         finalAmount: invoice.finalAmount,
-        paymentMethod: 'Tiền mặt',
+        paymentMethod: paymentMethodDb,
+      }),
+      notifyPatientPendingConfirmation({
+        patientId: invoice.patientId,
+        invoiceCode: invoice.invoiceCode,
+        finalAmount: invoice.finalAmount,
+        isBankTransfer,
       }),
     ]);
 
-    revalidatePath('/receptionist/dashboard');
-    revalidatePath('/receptionist/fee');
-    revalidatePath('/receptionist/invoices');
-    revalidatePath('/receptionist/reports');
+    revalidatePaymentConfirmationPaths();
 
     return {
       success: true,
-      message: 'Thanh toán viện phí thành công!',
+      awaitingConfirmation: true,
+      message:
+        'Đã gửi yêu cầu xác nhận thanh toán đến lễ tân. Vui lòng đến quầy lễ tân để hoàn tất.',
       data: {
         invoiceCode: invoice.invoiceCode,
-        paymentRef,
-        paymentDate: formatVietnamDateTime(paymentDate),
-        paymentMethod: 'Thanh toán tại quầy (Tiền mặt)',
+        paymentMethod: paymentMethodDisplay,
+        requestedAt: formatVietnamDateTime(requestedAt),
         finalAmount: invoice.finalAmount,
+        status: AWAITING_CONFIRMATION_INVOICE_STATUS,
       },
     };
   } catch (error) {
-    console.error('Lỗi thanh toán hóa đơn:', error);
-    return { success: false, message: 'Không thể xác nhận giao dịch lúc này' };
+    console.error('Lỗi gửi yêu cầu xác nhận thanh toán hóa đơn:', error);
+    return { success: false, message: 'Không thể gửi yêu cầu xác nhận lúc này' };
   }
 }
 
-// 3. GIẢ LẬP THANH TOÁN HÓA ĐƠN THÀNH CÔNG (Dành cho mock payment)
+// 3. GIẢ LẬP BỆNH NHÂN BÁO ĐÃ CHUYỂN KHOẢN QUA QR (Chuyển sang Chờ lễ tân xác nhận)
 export async function mockConfirmPayment(paymentCode: string) {
   try {
     const invoice = await prisma.invoice.findUnique({
@@ -307,76 +366,69 @@ export async function mockConfirmPayment(paymentCode: string) {
       return { success: false, message: 'Không tìm thấy hóa đơn phù hợp' };
     }
 
-    const paymentDate = new Date();
-    const paymentRef = invoice.paymentRef
-      ? (await prisma.invoice.update({
-          where: { id: invoice.id },
-          data: {
-            status: 'Đã thanh toán',
-            paymentDate,
-            paymentMethod: 'Chuyển khoản',
-            paymentRef: invoice.paymentRef,
-          }
-        }), invoice.paymentRef)
-      : await withUniqueCodeRetry(
-          (attempt) => generateUniquePaymentRef(prisma, invoice.id, attempt),
-          async (ref) => {
-            await prisma.invoice.update({
-              where: { id: invoice.id },
-              data: {
-                status: 'Đã thanh toán',
-                paymentDate,
-                paymentMethod: 'Chuyển khoản',
-                paymentRef: ref,
-              }
-            });
-            return ref;
-          },
-          'paymentRef'
-        );
-    if (invoice.appointmentId) {
-      await prisma.appointment.update({
-        where: { id: invoice.appointmentId },
-        data: { paymentStatus: 'ĐÃ THANH TOÁN', status: 'HOÀN THÀNH' }
-      });
+    if (invoice.status === 'Hủy' || invoice.status === 'Đã hủy') {
+      return { success: false, message: 'Hóa đơn này đã bị hủy, không thể thanh toán.' };
     }
 
-    // Gửi thông báo thanh toán chuyển khoản thành công cho Bệnh nhân & Lễ tân
+    if (invoice.status === 'Đã thanh toán' || invoice.status === 'ĐÃ THANH TOÁN') {
+      return {
+        success: true,
+        alreadyPaid: true,
+        awaitingConfirmation: false,
+        message: 'Hóa đơn này đã được lễ tân xác nhận thanh toán.',
+        data: {
+          invoiceCode: invoice.invoiceCode,
+          paymentRef: invoice.paymentRef || generatePaymentReceiptCode(invoice.id),
+          paymentDate: formatVietnamDateTime(invoice.paymentDate || new Date()),
+          paymentMethod: 'Chuyển khoản ngân hàng',
+          finalAmount: invoice.finalAmount,
+          status: invoice.status,
+        },
+      };
+    }
+
+    const requestedAt = new Date();
+    await prisma.invoice.update({
+      where: { id: invoice.id },
+      data: {
+        status: AWAITING_CONFIRMATION_INVOICE_STATUS,
+        paymentMethod: 'Chuyển khoản',
+      },
+    });
+
     await Promise.all([
-      createNotification(
-        invoice.patientId,
-        'Thanh toán chuyển khoản thành công',
-        `Hóa đơn ${invoice.invoiceCode} (Mã biên lai: ${paymentRef}) với số tiền ${invoice.finalAmount.toLocaleString('vi-VN')} ₫ đã được xác nhận thanh toán.`,
-        'PAYMENT',
-        `/patient/payments/invoices/details?id=${invoice.invoiceCode}`
-      ),
-      notifyReceptionistsOfPatientPayment({
+      notifyReceptionistsOfPaymentRequest({
         patientName: invoice.patient?.fullName || 'Bệnh nhân',
         patientCode: invoice.patient?.patientProfile?.patientCode,
         invoiceCode: invoice.invoiceCode,
-        paymentRef,
         finalAmount: invoice.finalAmount,
         paymentMethod: 'Chuyển khoản',
       }),
+      notifyPatientPendingConfirmation({
+        patientId: invoice.patientId,
+        invoiceCode: invoice.invoiceCode,
+        finalAmount: invoice.finalAmount,
+        isBankTransfer: true,
+      }),
     ]);
 
-    revalidatePath('/receptionist/dashboard');
-    revalidatePath('/receptionist/fee');
-    revalidatePath('/receptionist/invoices');
-    revalidatePath('/receptionist/reports');
+    revalidatePaymentConfirmationPaths();
 
     return {
       success: true,
+      awaitingConfirmation: true,
+      message:
+        'Đã gửi thông báo chuyển khoản đến quầy lễ tân. Vui lòng đến quầy lễ tân để xác nhận hoàn tất thanh toán.',
       data: {
         invoiceCode: invoice.invoiceCode,
-        paymentRef,
-        paymentDate: formatVietnamDateTime(paymentDate),
         paymentMethod: 'Chuyển khoản ngân hàng',
+        requestedAt: formatVietnamDateTime(requestedAt),
         finalAmount: invoice.finalAmount,
+        status: AWAITING_CONFIRMATION_INVOICE_STATUS,
       },
     };
   } catch (error) {
-    console.error('Lỗi xác nhận thanh toán hóa đơn:', error);
+    console.error('Lỗi gửi yêu cầu xác nhận chuyển khoản:', error);
     return { success: false, message: 'Đã xảy ra lỗi' };
   }
 }
@@ -384,26 +436,53 @@ export async function mockConfirmPayment(paymentCode: string) {
 // 4. KIỂM TRA TRẠNG THÁI THANH TOÁN HÓA ĐƠN
 export async function checkPayment(code: string) {
   try {
-    if (!code) return { paid: false };
+    if (!code) return { paid: false, awaitingConfirmation: false, status: '' };
 
     const invoice = await prisma.invoice.findUnique({ where: { invoiceCode: code } });
-    if (invoice && invoice.status === 'Đã thanh toán') {
+    if (!invoice) {
+      return { paid: false, awaitingConfirmation: false, status: '' };
+    }
+
+    if (invoice.status === 'Đã thanh toán' || invoice.status === 'ĐÃ THANH TOÁN') {
       return {
         paid: true,
+        awaitingConfirmation: false,
+        status: invoice.status,
         data: {
           invoiceCode: invoice.invoiceCode,
           paymentRef: invoice.paymentRef || generatePaymentReceiptCode(invoice.id),
           paymentDate: formatVietnamDateTime(invoice.paymentDate || new Date()),
           paymentMethod: invoice.paymentMethod === 'Tiền mặt'
             ? 'Thanh toán tại quầy (Tiền mặt)'
-            : 'Chuyển khoản ngân hàng',
+            : invoice.paymentMethod || 'Chuyển khoản ngân hàng',
           finalAmount: invoice.finalAmount,
         },
       };
     }
-    return { paid: false };
+
+    if (invoice.status === AWAITING_CONFIRMATION_INVOICE_STATUS) {
+      return {
+        paid: false,
+        awaitingConfirmation: true,
+        status: invoice.status,
+        pendingData: {
+          invoiceCode: invoice.invoiceCode,
+          paymentMethod: invoice.paymentMethod === 'Chuyển khoản'
+            ? 'Chuyển khoản ngân hàng'
+            : 'Thanh toán tại quầy (Tiền mặt)',
+          requestedAt: formatVietnamDateTime(invoice.updatedAt),
+          finalAmount: invoice.finalAmount,
+        },
+      };
+    }
+
+    return {
+      paid: false,
+      awaitingConfirmation: false,
+      status: invoice.status,
+    };
   } catch (error) {
     console.error('Lỗi kiểm tra trạng thái thanh toán:', error);
-    return { paid: false };
+    return { paid: false, awaitingConfirmation: false, status: '' };
   }
 }

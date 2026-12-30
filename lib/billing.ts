@@ -3,6 +3,7 @@ import { normalizeBookingDate, vietnamDateTime } from '@/lib/booking-utils';
 import { getInsuranceBenefit } from '@/lib/insurance-benefits';
 import { generateUniqueInvoiceCode, withUniqueCodeRetry } from '@/lib/code-generator';
 import {
+  AWAITING_CONFIRMATION_INVOICE_STATUS,
   buildOverdueInvoiceNotificationMessage,
   evaluateInvoiceDueStatus,
   OVERDUE_INVOICE_NOTIFICATION_TITLE,
@@ -41,6 +42,7 @@ export const UNPAID_INVOICE_STATUSES = [
   'Chưa thanh toán',
   'CHƯA THANH TOÁN',
   'Quá hạn',
+  AWAITING_CONFIRMATION_INVOICE_STATUS,
 ] as const;
 
 const EVALUATED_LAB_STATUSES = ['evaluated', 'confirmed'];
@@ -543,7 +545,11 @@ export async function syncOverdueInvoicesAndNotify(options?: {
   }
 
   const idsToMarkOverdue = overdueItems
-    .filter((entry) => entry.invoice.status !== OVERDUE_INVOICE_STATUS)
+    .filter(
+      (entry) =>
+        entry.invoice.status !== OVERDUE_INVOICE_STATUS &&
+        entry.invoice.status !== AWAITING_CONFIRMATION_INVOICE_STATUS
+    )
     .map((entry) => entry.invoice.id);
 
   if (idsToMarkOverdue.length > 0) {

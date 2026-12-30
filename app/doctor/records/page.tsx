@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Search, Filter, Plus, Calendar, FileText, MoreVertical, Eye } from 'lucide-react';
 import DoctorSidebar from "@/app/doctor/Sidebar";
 import DoctorAccount from "@/components/DoctorAccount";
@@ -15,9 +16,11 @@ export default function DoctorMedicalRecordsPage() {
    const [statusFilter, setStatusFilter] = useState('Tất cả');
 
    useEffect(() => {
+      let cancelled = false;
       const fetchData = async () => {
          setIsLoading(true);
          const res = await getDoctorMedicalRecords();
+         if (cancelled) return;
          if (res.success && res.data) {
             setRecords(res.data.records);
             setDoctorInfo(res.data.doctor);
@@ -25,6 +28,9 @@ export default function DoctorMedicalRecordsPage() {
          setIsLoading(false);
       };
       fetchData();
+      return () => {
+         cancelled = true;
+      };
    }, []);
 
    const filteredRecords = records.filter(record => {
@@ -87,7 +93,7 @@ export default function DoctorMedicalRecordsPage() {
                         </div>
                      </div>
 
-                     <Link href="/doctor/patients" className="flex items-center gap-2 px-5 py-2.5 bg-[#2563EB] text-white rounded-xl text-sm font-bold shadow-sm hover:bg-blue-700 transition-all" title="Chọn bệnh nhân để tạo bệnh án">
+                     <Link href="/doctor/records/create" className="flex items-center gap-2 px-5 py-2.5 bg-[#2563EB] text-white rounded-xl text-sm font-bold shadow-sm hover:bg-blue-700 transition-all" title="Chọn bệnh nhân đang chờ khám để tạo bệnh án">
                         <Plus size={18} /> Tạo hồ sơ mới
                      </Link>
                   </div>

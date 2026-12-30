@@ -50,6 +50,7 @@ export default function AdminBillingPage() {
     switch (status) {
       case 'Nháp': return 'bg-slate-100 text-slate-700';
       case 'Chờ phát hành': return 'bg-blue-100 text-blue-700';
+      case 'Chờ lễ tân xác nhận': return 'bg-blue-100 text-blue-800';
       case 'Chờ thanh toán': 
       case 'Chưa thanh toán': return 'bg-amber-100 text-amber-700';
       case 'Đã thanh toán': return 'bg-emerald-100 text-emerald-700';
@@ -132,6 +133,7 @@ export default function AdminBillingPage() {
                 <option value="">Tất cả trạng thái</option>
                 <option value="Nháp">Nháp</option>
                 <option value="Chờ phát hành">Chờ phát hành</option>
+                <option value="Chờ lễ tân xác nhận">Chờ lễ tân xác nhận</option>
                 <option value="Chờ thanh toán">Chưa thanh toán</option>
                 <option value="Đã thanh toán">Đã thanh toán</option>
                 <option value="Điều chỉnh">Điều chỉnh</option>

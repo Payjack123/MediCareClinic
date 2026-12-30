@@ -67,7 +67,7 @@ export async function getPayments(filters?: { search?: string, fromDate?: string
       
       // Giả lập trạng thái của transaction dựa trên status của invoice
       let transStatus = inv.status;
-      if (transStatus === 'Chờ thanh toán' || transStatus === 'Chưa thanh toán') transStatus = 'Chờ xác nhận';
+      if (transStatus === 'Chờ thanh toán' || transStatus === 'Chưa thanh toán' || transStatus === 'Chờ lễ tân xác nhận') transStatus = 'Chờ xác nhận';
       else if (transStatus === 'Điều chỉnh') transStatus = 'Đang đối soát';
 
       return {
@@ -110,7 +110,7 @@ export async function getPaymentDetail(id: number) {
 
     const transCode = invoice.paymentRef || `GD${invoice.id.toString().padStart(5, '0')}`;
     let transStatus = invoice.status;
-    if (transStatus === 'Chờ thanh toán' || transStatus === 'Chưa thanh toán') transStatus = 'Chờ xác nhận';
+    if (transStatus === 'Chờ thanh toán' || transStatus === 'Chưa thanh toán' || transStatus === 'Chờ lễ tân xác nhận') transStatus = 'Chờ xác nhận';
     else if (transStatus === 'Điều chỉnh') transStatus = 'Đang đối soát';
 
     const transactionDetail = {

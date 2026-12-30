@@ -13,6 +13,7 @@ import {
   CalendarRange,
   Search,
   MessageSquare,
+  Bell,
   LogOut,
   HeartPulse,
   CreditCard,
@@ -25,6 +26,14 @@ import NotificationBell from '@/components/NotificationBell';
 import ReceptionistAccount, { useCurrentReceptionist } from '@/components/ReceptionistAccount';
 import { normalizeReceptionistName } from '@/components/ReceptionistAvatar';
 import { performLogout } from '@/lib/auth-client';
+import { getMyUnreadNotificationCount } from '@/app/actions/notifications';
+import { NOTIFICATIONS_REFRESH_EVENT } from '@/lib/notifications-client';
+
+function Subtitle({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mt-4 mb-2 px-4">{children}</p>
+  );
+}
 
 export default function ReceptionistLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -33,6 +42,7 @@ export default function ReceptionistLayout({ children }: { children: React.React
   const currentReceptionist = useCurrentReceptionist();
   const displayName = normalizeReceptionistName(currentReceptionist?.fullName) || 'Lễ tân';
   const [unreadMessages, setUnreadMessages] = useState(0);
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -74,6 +84,41 @@ export default function ReceptionistLayout({ children }: { children: React.React
     };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+
+    const loadUnreadNotifications = async () => {
+      try {
+        const res = await getMyUnreadNotificationCount();
+        if (active && res.success) {
+          setUnreadNotifications(res.count);
+        }
+      } catch {
+        // Ignore transient polling errors
+      }
+    };
+
+    loadUnreadNotifications();
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadUnreadNotifications();
+      }
+    }, 15000);
+
+    const handleRefresh = () => {
+      loadUnreadNotifications();
+    };
+
+    window.addEventListener(NOTIFICATIONS_REFRESH_EVENT, handleRefresh);
+    window.addEventListener('focus', handleRefresh);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      window.removeEventListener(NOTIFICATIONS_REFRESH_EVENT, handleRefresh);
+      window.removeEventListener('focus', handleRefresh);
+    };
+  }, []);
+
   const getLinkClass = (pageName: string) => {
     return activePage === pageName
       ? "flex items-center gap-3 px-4 py-2.5 bg-[#2563EB] text-white rounded-xl font-semibold shadow-md shadow-blue-200 transition-all duration-200 text-sm"
@@ -83,10 +128,6 @@ export default function ReceptionistLayout({ children }: { children: React.React
   const getIconClass = (pageName: string) => {
     return activePage === pageName ? "text-white" : "text-slate-400";
   };
-
-  const Subtitle = ({ children }: { children: React.ReactNode }) => (
-    <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mt-4 mb-2 px-4">{children}</p>
-  );
 
   return (
     <div className="flex min-h-screen bg-[#F8FAFC] text-slate-800 font-sans">
@@ -120,6 +161,21 @@ export default function ReceptionistLayout({ children }: { children: React.React
                 }`}
               >
                 {unreadMessages > 99 ? '99+' : unreadMessages}
+              </span>
+            )}
+          </Link>
+          <Link href="/receptionist/notifications" className={getLinkClass('notifications')}>
+            <Bell size={20} className={getIconClass('notifications')} />
+            <span className="flex-1">Thông báo</span>
+            {unreadNotifications > 0 && (
+              <span
+                className={`px-1.5 py-0.5 text-[10px] font-bold rounded-full ${
+                  activePage === 'notifications'
+                    ? 'bg-white text-[#2563EB]'
+                    : 'bg-red-500 text-white'
+                }`}
+              >
+                {unreadNotifications > 99 ? '99+' : unreadNotifications}
               </span>
             )}
           </Link>

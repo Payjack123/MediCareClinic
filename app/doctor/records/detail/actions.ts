@@ -3,6 +3,7 @@
 import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
 import { resolveBloodTypeForStorage } from '@/lib/blood-type';
+import { validateDoctorClinicalAccess } from '@/lib/clinical-guard';
 
 export async function getDoctorMedicalRecordById(recordId: number) {
   try {
@@ -36,6 +37,13 @@ export async function getDoctorMedicalRecordById(recordId: number) {
     if (!record) return { success: false, message: 'Không tìm thấy hồ sơ' };
     if ((record as any).doctorId !== doctorId) return { success: false, message: 'Không có quyền truy cập' };
 
+    const nextRecordAccess = await validateDoctorClinicalAccess({
+      patientId: (record as any).patientId,
+      doctorId,
+      action: 'medical_record',
+      allowTodayUnpaidCompleted: false,
+    });
+
     let treatmentStr = record.treatment || '';
     let notesStr = record.notes || '';
     if (!record.treatment && notesStr.startsWith('[Hướng điều trị: ')) {
@@ -55,16 +63,19 @@ export async function getDoctorMedicalRecordById(recordId: number) {
     const examDateStr = new Date(record.createdAt).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
     const examTimeStr = new Date(record.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 
-      let extractedReason = (record as any).appointment?.reason || 'Khám tổng quát';
-      if (extractedReason.includes('Lý do: ')) {
-        extractedReason = extractedReason.split('Lý do: ')[1].trim();
-      } else if (extractedReason.includes('Lý do khám: ')) {
-        extractedReason = extractedReason.split('Lý do khám: ')[1].trim();
-      }
+    let extractedReason = (record as any).appointment?.reason || 'Khám tổng quát';
+    if (extractedReason.includes('Lý do: ')) {
+      extractedReason = extractedReason.split('Lý do: ')[1].trim();
+    } else if (extractedReason.includes('Lý do khám: ')) {
+      extractedReason = extractedReason.split('Lý do khám: ')[1].trim();
+    }
 
     const formattedRecord = {
       id: record.id,
       baCode: record.recordCode || `BA-${new Date(record.createdAt).getFullYear().toString().slice(2)}${String(new Date(record.createdAt).getMonth() + 1).padStart(2, '0')}-${record.id.toString().padStart(3, '0')}`,
+      canCreateNewRecord: nextRecordAccess.allowed,
+      createNewRecordBlockedReason: nextRecordAccess.allowed ? null : (nextRecordAccess.message || null),
+      activeAppointmentId: nextRecordAccess.allowed ? nextRecordAccess.appointment?.id ?? null : null,
       patientId: (record as any).patientId,
       patientName: (record as any).patient.fullName,
       patientCode: (record as any).patient.patientProfile?.patientCode || `BN${(record as any).patientId}`,

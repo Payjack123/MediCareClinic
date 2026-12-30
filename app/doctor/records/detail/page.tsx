@@ -25,54 +25,99 @@ import { getRhFactorShortLabel, isKnownBloodType } from "@/lib/blood-type";
 function MedicalRecordDetailContent() {
    const router = useRouter();
    const searchParams = useSearchParams();
-   const id = parseInt(searchParams.get("id") || "0");
+   const rawId = searchParams.get("id");
+   const parsedId = rawId ? parseInt(rawId, 10) : 0;
+   const id = Number.isSafeInteger(parsedId) && parsedId > 0 ? parsedId : 0;
    const [activeTab, setActiveTab] = useState("Thông tin khám");
    const [record, setRecord] = useState<any>(null);
    const [isLoading, setIsLoading] = useState(true);
    const [errorMsg, setErrorMsg] = useState<string>("");
 
    useEffect(() => {
+      let cancelled = false;
       const fetchData = async () => {
+         setIsLoading(true);
+         setErrorMsg("");
+         setRecord(null);
          if (id) {
             try {
                const res = await getDoctorMedicalRecordById(id);
+               if (cancelled) return;
                if (res.success && res.data) {
                   setRecord(res.data);
                } else {
                   setErrorMsg(res.message || "Lỗi lấy dữ liệu");
                }
             } catch (err: any) {
-               setErrorMsg(err.message || "Lỗi ngoại lệ");
+               if (!cancelled) {
+                  setErrorMsg(err.message || "Lỗi ngoại lệ");
+               }
             }
          }
-         setIsLoading(false);
+         if (!cancelled) {
+            setIsLoading(false);
+         }
       };
       fetchData();
+      return () => {
+         cancelled = true;
+      };
    }, [id]);
 
    if (isLoading)
       return (
-         <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC]">
-            <div className="w-8 h-8 border-4 border-[#2563EB] border-t-transparent rounded-full animate-spin"></div>
+         <div className="min-h-screen flex bg-[#FAFAFA] font-sans text-gray-800">
+            <DoctorSidebar activePage="records" />
+            <main className="flex-1 flex flex-col h-screen overflow-hidden">
+               <header className="bg-white border-b border-gray-100 shrink-0 z-30 px-8 py-4 flex items-center justify-between sticky top-0">
+                  <div className="flex items-center gap-4">
+                     <button type="button" onClick={() => router.push("/doctor/records")} className="p-2 hover:bg-gray-50 rounded-full transition-colors text-gray-500">
+                        <ArrowLeft size={20} />
+                     </button>
+                     <div>
+                        <h1 className="text-xl font-bold text-gray-900 leading-none mb-1.5">Hồ sơ bệnh án</h1>
+                        <div className="text-[13px] text-gray-500">Đang tải chi tiết bệnh án...</div>
+                     </div>
+                  </div>
+                  <DoctorAccount />
+               </header>
+               <div className="flex-1 flex items-center justify-center bg-[#F8FAFC]">
+                  <div className="w-8 h-8 border-4 border-[#2563EB] border-t-transparent rounded-full animate-spin"></div>
+               </div>
+            </main>
          </div>
       );
 
    if (!id || !record) {
       return (
-         <div className="flex flex-col items-center justify-center h-screen bg-[#F8FAFC] font-sans">
-            <div className="bg-white p-8 rounded-2xl shadow-sm border border-gray-100 text-center max-w-md">
-               <div className="w-16 h-16 bg-blue-50 text-blue-500 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <FileText size={28} />
+         <div className="min-h-screen flex bg-[#F8FAFC] font-sans text-gray-800">
+            <DoctorSidebar activePage="records" />
+            <main className="flex-1 flex flex-col h-screen overflow-hidden">
+               <header className="bg-white border-b border-gray-100 shrink-0 z-30 px-8 py-4 flex items-center justify-between sticky top-0">
+                  <div className="flex items-center gap-4">
+                     <button type="button" onClick={() => router.push("/doctor/records")} className="p-2 hover:bg-gray-50 rounded-full transition-colors text-gray-500">
+                        <ArrowLeft size={20} />
+                     </button>
+                     <h1 className="text-xl font-bold text-gray-900 leading-none">Hồ sơ bệnh án</h1>
+                  </div>
+                  <DoctorAccount />
+               </header>
+               <div className="flex-1 flex flex-col items-center justify-center p-8">
+                  <div className="bg-white p-8 rounded-2xl shadow-sm border border-gray-100 text-center max-w-md">
+                     <div className="w-16 h-16 bg-blue-50 text-blue-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <FileText size={28} />
+                     </div>
+                     <h2 className="text-xl font-bold text-gray-900 mb-2">Không tìm thấy bệnh án</h2>
+                     {errorMsg && <p className="text-red-500 mb-4 font-bold text-sm bg-red-50 p-2 rounded border border-red-100">{errorMsg}</p>}
+                     <p className="text-sm text-gray-500 mb-6 leading-relaxed">
+                        Hồ sơ bệnh án không tồn tại hoặc bạn không có quyền truy cập.
+                     </p>
+                     <Link href="/doctor/records" className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#2563EB] text-white rounded-xl text-sm font-bold shadow-sm hover:bg-blue-700 transition-all">
+                        Quay lại danh sách
+                     </Link>
+                  </div>
                </div>
-               <h2 className="text-xl font-bold text-gray-900 mb-2">Không tìm thấy bệnh án</h2>
-               {errorMsg && <p className="text-red-500 mb-4 font-bold text-sm bg-red-50 p-2 rounded border border-red-100">{errorMsg}</p>}
-               <p className="text-sm text-gray-500 mb-6 leading-relaxed">
-                  Hồ sơ bệnh án không tồn tại hoặc bạn không có quyền truy cập.
-               </p>
-               <Link href="/doctor/records" className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#2563EB] text-white rounded-xl text-sm font-bold shadow-sm hover:bg-blue-700 transition-all">
-                  Quay lại danh sách
-               </Link>
-            </div>
+            </main>
          </div>
       );
    }
@@ -104,7 +149,7 @@ function MedicalRecordDetailContent() {
                         Hồ sơ bệnh án <span className="text-gray-300">|</span> <span className="text-[#2563EB]">{record.baCode}</span>
                      </h1>
                      <div className="text-[13px] text-gray-500 flex items-center gap-1.5">
-                        <Link href="/doctor/patients" className="hover:text-blue-600 transition-colors">Danh sách</Link>
+                        <Link href="/doctor/records" className="hover:text-blue-600 transition-colors">Danh sách bệnh án</Link>
                         <ChevronRight size={12} className="text-gray-400" />
                         <span className="text-gray-700">Chi tiết bệnh án</span>
                      </div>
@@ -147,12 +192,30 @@ function MedicalRecordDetailContent() {
                            <p className="text-[11px] font-bold text-gray-500 mb-0.5 uppercase tracking-wider">Ngày khám</p>
                            <p className="text-sm font-bold text-gray-900 flex items-center gap-1.5"><Calendar size={14} className="text-gray-400" /> {record.date}</p>
                         </div>
-                        <button className="px-5 py-2 text-[13px] font-bold text-[#2563EB] bg-blue-50 border border-blue-100 rounded-lg hover:bg-blue-100 transition-colors w-40">
+                        <button
+                           type="button"
+                           onClick={() => setActiveTab("Lịch sử khám")}
+                           className="px-5 py-2 text-[13px] font-bold text-[#2563EB] bg-blue-50 border border-blue-100 rounded-lg hover:bg-blue-100 transition-colors w-40"
+                        >
                            Xem lịch sử
                         </button>
-                        <Link href={`/doctor/records/create?patientId=${record.patientId}`} className="px-5 py-2 text-[13px] font-bold text-white bg-[#2563EB] rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center gap-1.5 w-40 shadow-sm">
-                           <Plus size={16} /> Bệnh án mới
-                        </Link>
+                        {record.canCreateNewRecord ? (
+                           <Link
+                              href={`/doctor/records/create?patientId=${record.patientId}${record.activeAppointmentId ? `&appointmentId=${record.activeAppointmentId}` : ''}`}
+                              className="px-5 py-2 text-[13px] font-bold text-white bg-[#2563EB] rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center gap-1.5 w-40 shadow-sm"
+                           >
+                              <Plus size={16} /> Bệnh án mới
+                           </Link>
+                        ) : (
+                           <button
+                              type="button"
+                              disabled
+                              title={record.createNewRecordBlockedReason || 'Bệnh nhân hiện không có lượt khám mới hợp lệ với bạn'}
+                              className="px-5 py-2 text-[13px] font-bold text-gray-400 bg-gray-100 border border-gray-200 rounded-lg cursor-not-allowed flex items-center justify-center gap-1.5 w-40"
+                           >
+                              <Plus size={16} /> Bệnh án mới
+                           </button>
+                        )}
                      </div>
                   </div>
 
@@ -377,7 +440,7 @@ function MedicalRecordDetailContent() {
                                                             test.statusType === 'completed' ? 'Hoàn thành' :
                                                                test.statusType || 'Hoàn thành'}
                                              </span>
-                                             <Link href="/doctor/test-results" className="px-3 py-1 bg-blue-50 text-[#2563EB] text-xs font-bold rounded-full hover:bg-blue-100 transition-colors">Xem chi tiết</Link>
+                                             <Link href={`/doctor/test-results?id=${test.id}`} className="px-3 py-1 bg-blue-50 text-[#2563EB] text-xs font-bold rounded-full hover:bg-blue-100 transition-colors">Xem chi tiết</Link>
                                           </div>
                                           <p className="text-sm font-medium text-gray-800">{(() => {
                                              let res = test.result || 'Chưa có kết quả';
@@ -446,7 +509,20 @@ function MedicalRecordDetailContent() {
 
 export default function MedicalRecordDetail() {
    return (
-      <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#F8FAFC]"><div className="w-8 h-8 border-4 border-[#2563EB] border-t-transparent rounded-full animate-spin"></div></div>}>
+      <Suspense fallback={
+         <div className="min-h-screen flex bg-[#FAFAFA] font-sans text-gray-800">
+            <DoctorSidebar activePage="records" />
+            <main className="flex-1 flex flex-col h-screen overflow-hidden">
+               <header className="bg-white border-b border-gray-100 shrink-0 z-30 px-8 py-4 flex items-center justify-between sticky top-0">
+                  <h1 className="text-xl font-bold text-gray-900 leading-none">Hồ sơ bệnh án</h1>
+                  <DoctorAccount />
+               </header>
+               <div className="flex-1 flex items-center justify-center bg-[#F8FAFC]">
+                  <div className="w-8 h-8 border-4 border-[#2563EB] border-t-transparent rounded-full animate-spin"></div>
+               </div>
+            </main>
+         </div>
+      }>
          <MedicalRecordDetailContent />
       </Suspense>
    );

@@ -1,7 +1,7 @@
 export const INVOICE_PAYMENT_DUE_DAYS = 3;
-export const INVOICE_PAYMENT_DUE_MS = INVOICE_PAYMENT_DUE_DAYS * 24 * 60 * 60 * 1000;
 
 export const OVERDUE_INVOICE_STATUS = 'Quá hạn';
+export const AWAITING_CONFIRMATION_INVOICE_STATUS = 'Chờ lễ tân xác nhận';
 export const OVERDUE_INVOICE_NOTIFICATION_TITLE = 'Hóa đơn đã quá hạn thanh toán';
 
 const PAID_OR_CLOSED_INVOICE_STATUSES = new Set([
@@ -20,6 +20,7 @@ export interface InvoiceDueEvaluation {
   dueDate: string;         // DD/MM/YYYY (Asia/Ho_Chi_Minh)
   dueDateTime: string;     // DD/MM/YYYY HH:mm (Asia/Ho_Chi_Minh)
   isPaidOrClosed: boolean;
+  isAwaitingConfirmation: boolean;
   isOverdue: boolean;
   overdueDays: number;     // >= 1 khi quá hạn, 0 khi còn hạn
   remainingDays: number;   // Số ngày còn lại làm tròn lên (>= 0)
@@ -52,6 +53,11 @@ export function isInvoicePaidOrClosed(status: string | null | undefined): boolea
   return PAID_OR_CLOSED_INVOICE_STATUSES.has(status.trim());
 }
 
+export function isAwaitingConfirmationStatus(status: string | null | undefined): boolean {
+  if (!status) return false;
+  return status.trim() === AWAITING_CONFIRMATION_INVOICE_STATUS;
+}
+
 /**
  * Hạn thanh toán tối đa 3 ngày (72 giờ) kể từ lúc tạo hóa đơn.
  */
@@ -79,6 +85,7 @@ export function evaluateInvoiceDueStatus(
 
   const normalizedStatus = (currentStatus || 'Chờ thanh toán').trim();
   const isPaidOrClosed = isInvoicePaidOrClosed(normalizedStatus);
+  const isAwaitingConfirmation = isAwaitingConfirmationStatus(normalizedStatus);
 
   if (isPaidOrClosed) {
     return {
@@ -88,6 +95,7 @@ export function evaluateInvoiceDueStatus(
       dueDate,
       dueDateTime,
       isPaidOrClosed: true,
+      isAwaitingConfirmation: false,
       isOverdue: false,
       overdueDays: 0,
       remainingDays: 0,
@@ -104,11 +112,13 @@ export function evaluateInvoiceDueStatus(
     ? 0
     : Math.max(0, Math.ceil((dueAt.getTime() - now.getTime()) / (24 * 60 * 60 * 1000)));
 
-  const effectiveStatus = isOverdue
-    ? OVERDUE_INVOICE_STATUS
-    : normalizedStatus === 'Chưa thanh toán' || normalizedStatus === 'CHƯA THANH TOÁN'
-      ? 'Chờ thanh toán'
-      : normalizedStatus;
+  const effectiveStatus = isAwaitingConfirmation
+    ? AWAITING_CONFIRMATION_INVOICE_STATUS
+    : isOverdue
+      ? OVERDUE_INVOICE_STATUS
+      : normalizedStatus === 'Chưa thanh toán' || normalizedStatus === 'CHƯA THANH TOÁN'
+        ? 'Chờ thanh toán'
+        : normalizedStatus;
 
   return {
     issuedAt,
@@ -117,6 +127,7 @@ export function evaluateInvoiceDueStatus(
     dueDate,
     dueDateTime,
     isPaidOrClosed: false,
+    isAwaitingConfirmation,
     isOverdue,
     overdueDays,
     remainingDays,

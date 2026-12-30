@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import Link from 'next/link';
+import { useRouter, usePathname } from 'next/navigation';
 import {
   Bell,
   Check,
@@ -10,7 +11,9 @@ import {
   AlertTriangle,
   AlertCircle,
   CalendarCheck,
+  CalendarClock,
   CreditCard,
+  ShieldPlus,
   TestTube,
   Pill,
   X,
@@ -23,6 +26,7 @@ import {
 import {
   NOTIFICATIONS_REFRESH_EVENT,
   NOTIFICATIONS_OPEN_EVENT,
+  notifyNotificationsUpdated,
 } from '@/lib/notifications-client';
 
 interface NotificationItem {
@@ -37,6 +41,14 @@ interface NotificationItem {
 
 export default function NotificationBell() {
   const router = useRouter();
+  const pathname = usePathname();
+  const notificationsPageHref = pathname?.startsWith('/patient')
+    ? '/patient/notifications'
+    : pathname?.startsWith('/doctor')
+      ? '/doctor/notifications'
+      : pathname?.startsWith('/receptionist')
+        ? '/receptionist/notifications'
+        : null;
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -111,6 +123,7 @@ export default function NotificationBell() {
         prev.map((n) => (n.id === notif.id ? { ...n, isRead: true } : n))
       );
       await markNotificationAsRead(notif.id);
+      notifyNotificationsUpdated();
     }
     if (notif.link) {
       setIsOpen(false);
@@ -125,6 +138,7 @@ export default function NotificationBell() {
     const res = await markAllNotificationsAsRead();
     if (res.success) {
       setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+      notifyNotificationsUpdated();
     }
     setIsMarkingAll(false);
   };
@@ -134,6 +148,8 @@ export default function NotificationBell() {
     switch (type) {
       case 'APPOINTMENT':
         return <CalendarCheck size={18} className="text-blue-600" />;
+      case 'FOLLOW_UP':
+        return <CalendarClock size={18} className="text-orange-500" />;
       case 'LAB':
       case 'TEST':
         return <TestTube size={18} className="text-teal-600" />;
@@ -141,6 +157,8 @@ export default function NotificationBell() {
         return <Pill size={18} className="text-purple-600" />;
       case 'PAYMENT':
         return <CreditCard size={18} className="text-emerald-600" />;
+      case 'INSURANCE':
+        return <ShieldPlus size={18} className="text-sky-600" />;
       case 'WARNING':
         return <AlertTriangle size={18} className="text-orange-500" />;
       case 'DANGER':
@@ -234,7 +252,7 @@ export default function NotificationBell() {
             )}
           </div>
 
-          <div className="border-t border-gray-100 p-2.5 bg-gray-50 text-center">
+          <div className="border-t border-gray-100 p-2.5 bg-gray-50 flex items-center justify-center gap-4">
             <button
               type="button"
               onClick={handleMarkAllAsRead}
@@ -244,6 +262,18 @@ export default function NotificationBell() {
               <CheckCheck size={14} />
               {isMarkingAll ? 'Đang xử lý...' : 'Đánh dấu đã đọc tất cả'}
             </button>
+            {notificationsPageHref && (
+              <>
+                <span className="text-gray-300">|</span>
+                <Link
+                  href={notificationsPageHref}
+                  onClick={() => setIsOpen(false)}
+                  className="text-xs font-bold text-gray-600 hover:text-[#2563EB] transition-colors"
+                >
+                  Xem tất cả
+                </Link>
+              </>
+            )}
           </div>
         </div>
       )}

@@ -70,6 +70,11 @@ export async function getPaymentHistoryData() {
         methodInfo = inv.paymentMethod ? { method: inv.paymentMethod, icon: 'None' } : randomMethods[inv.id % randomMethods.length];
       } else if (inv.status === 'Hủy' || inv.status === 'Đã hủy') {
         statusColor = 'text-gray-500 bg-gray-100 border-gray-200';
+      } else if (dueEval.isAwaitingConfirmation) {
+        statusColor = 'text-blue-700 bg-blue-100 border-blue-200';
+        methodInfo = inv.paymentMethod === 'Chuyển khoản'
+          ? { method: 'Chuyển khoản (Chờ XN)', icon: 'Bank' }
+          : { method: 'Tại quầy (Chờ XN)', icon: 'Cash' };
       } else if (dueEval.isOverdue) {
         statusColor = 'text-red-700 bg-red-100 border-red-200';
       }
@@ -80,6 +85,7 @@ export async function getPaymentHistoryData() {
         date: dueEval.issuedDate,
         dueDate: dueEval.dueDate,
         dueDateTime: dueEval.dueDateTime,
+        isAwaitingConfirmation: dueEval.isAwaitingConfirmation,
         isOverdue: dueEval.isOverdue,
         overdueDays: dueEval.overdueDays,
         content: `Khám bệnh - ${inv.appointment?.specialty || 'Nội tổng quát'}`,

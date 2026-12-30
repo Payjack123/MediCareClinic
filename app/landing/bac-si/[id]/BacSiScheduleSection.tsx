@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Calendar, Sun, Sunset, MapPin, CheckCircle2, ShieldCheck, ChevronRight, Sparkles, CreditCard } from 'lucide-react';
+import { vietnamDateTime } from '@/lib/booking-utils';
 
 interface Props {
   doctorId: number;
@@ -12,13 +13,59 @@ interface Props {
   facilityAddress: string;
   price: string;
   bookingLink?: string;
+  initialTodayIso?: string;
 }
 
 interface DayOption {
+  isoDate: string;
   dayName: string;
   dateStr: string;
   fullLabel: string;
   isToday?: boolean;
+}
+
+const SHORT_WEEKDAY_LABELS = [
+  'Chủ nhật',
+  'Thứ 2',
+  'Thứ 3',
+  'Thứ 4',
+  'Thứ 5',
+  'Thứ 6',
+  'Thứ 7',
+] as const;
+
+const FULL_WEEKDAY_LABELS = [
+  'Chủ Nhật',
+  'Thứ Hai',
+  'Thứ Ba',
+  'Thứ Tư',
+  'Thứ Năm',
+  'Thứ Sáu',
+  'Thứ Bảy',
+] as const;
+
+function buildUpcomingDays(baseIso: string, count = 6): DayOption[] {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(baseIso);
+  const resolvedIso = match ? baseIso : vietnamDateTime().date;
+  const [year, month, day] = resolvedIso.split('-').map(Number);
+
+  return Array.from({ length: count }, (_, offset) => {
+    const date = new Date(Date.UTC(year, month - 1, day + offset));
+    const y = date.getUTCFullYear();
+    const m = String(date.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(date.getUTCDate()).padStart(2, '0');
+    const weekday = date.getUTCDay();
+    const dateStr = `${d}/${m}`;
+    const fullDateStr = `${d}/${m}/${y}`;
+
+    return {
+      isoDate: `${y}-${m}-${d}`,
+      dayName: SHORT_WEEKDAY_LABELS[weekday],
+      dateStr,
+      fullLabel: `${FULL_WEEKDAY_LABELS[weekday]}, ${fullDateStr}`,
+      isToday: offset === 0,
+    };
+  });
 }
 
 interface TimeSlot {
@@ -50,29 +97,37 @@ const AFTERNOON_SLOTS: TimeSlot[] = [
 ];
 
 export default function BacSiScheduleSection({
-  doctorId,
   doctorName,
   clinicName,
   facilityName,
-  facilityAddress,
   price,
-  bookingLink = '/landing/dat-lich'
+  bookingLink = '/landing/dat-lich',
+  initialTodayIso,
 }: Props) {
-  // 6 ngày khám trong tuần
-  const days: DayOption[] = [
-    { dayName: 'Thứ 2', dateStr: '12/10', fullLabel: 'Thứ Hai, 12/10', isToday: true },
-    { dayName: 'Thứ 3', dateStr: '13/10', fullLabel: 'Thứ Ba, 13/10' },
-    { dayName: 'Thứ 4', dateStr: '14/10', fullLabel: 'Thứ Tư, 14/10' },
-    { dayName: 'Thứ 5', dateStr: '15/10', fullLabel: 'Thứ Năm, 15/10' },
-    { dayName: 'Thứ 6', dateStr: '16/10', fullLabel: 'Thứ Sáu, 16/10' },
-    { dayName: 'Thứ 7', dateStr: '17/10', fullLabel: 'Thứ Bảy, 17/10' },
-  ];
+  const [todayIso, setTodayIso] = useState<string>(() => initialTodayIso || vietnamDateTime().date);
+
+  useEffect(() => {
+    const syncRealTimeDate = () => {
+      const currentIso = vietnamDateTime().date;
+      setTodayIso((prev) => (prev === currentIso ? prev : currentIso));
+    };
+
+    const timer = setInterval(syncRealTimeDate, 60_000);
+    window.addEventListener('focus', syncRealTimeDate);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', syncRealTimeDate);
+    };
+  }, []);
+
+  // 6 ngày khám liên tiếp tính từ ngày hôm nay theo giờ Việt Nam (thời gian thực)
+  const days = useMemo(() => buildUpcomingDays(todayIso, 6), [todayIso]);
 
   const [selectedDayIdx, setSelectedDayIdx] = useState(0);
   // Mặc định chọn trước khung giờ 7h30
   const [selectedSlot, setSelectedSlot] = useState<TimeSlot | null>(MORNING_SLOTS[0]);
 
-  const currentDay = days[selectedDayIdx];
+  const currentDay = days[selectedDayIdx] ?? days[0];
 
   const formatVietnameseTime = (timeStr: string) => {
     const [hour, minute] = timeStr.split(':');
@@ -128,7 +183,7 @@ export default function BacSiScheduleSection({
             const isSelected = selectedDayIdx === idx;
             return (
               <button
-                key={idx}
+                key={day.isoDate}
                 type="button"
                 onClick={() => {
                   setSelectedDayIdx(idx);

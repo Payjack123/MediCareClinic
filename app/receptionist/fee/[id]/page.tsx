@@ -6,22 +6,64 @@ import { useParams, useRouter } from 'next/navigation';
 import {
   ArrowLeft, User, Phone, CreditCard, Banknote, QrCode, ShieldPlus,
   Receipt, CheckCircle2, Printer, AlertCircle, FileText, ArrowRight,
-  Wallet, Loader2, AlertTriangle, Clock
+  Wallet, Loader2, AlertTriangle, Clock, BellRing, XCircle
 } from 'lucide-react';
-import { getInvoiceForFeeByIdOrCode, payInvoice } from '../actions';
+import {
+  getInvoiceForFeeByIdOrCode,
+  payInvoice,
+  rejectPaymentConfirmation,
+} from '../actions';
 import PatientAvatar from '@/components/PatientAvatar';
+import { notifyNotificationsUpdated } from '@/lib/notifications-client';
+
+interface FeeDetailData {
+  id: number;
+  invoiceCode: string;
+  status: string;
+  isAwaitingConfirmation: boolean;
+  requestedPaymentMethod: string | null;
+  requestedAt: string | null;
+  isOverdue: boolean;
+  date: string;
+  dueDate: string;
+  dueDateTime: string;
+  isPaid: boolean;
+  paymentRef: string | null;
+  paymentMethod: string | null;
+  patient: {
+    id: string;
+    name: string;
+    phone: string;
+    insurance: boolean;
+    bhytCode: string | null;
+  };
+  items: Array<{
+    id: number;
+    name: string;
+    price: number;
+    quantity: number;
+    total: number;
+  }>;
+  totalAmount: number;
+  insuranceAmount: number;
+  finalAmount: number;
+}
 
 export default function FeeDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const idOrCode = params?.id || '';
 
-  const [invoiceData, setInvoiceData] = useState<any>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [invoiceData, setInvoiceData] = useState<FeeDetailData | null>(null);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
 
   const [paymentMethod, setPaymentMethod] = useState<string>('cash');
   const [isProcessing, setIsProcessing] = useState(false);
+  const [showRejectBox, setShowRejectBox] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
+  const [isRejecting, setIsRejecting] = useState(false);
+  const [rejectNotice, setRejectNotice] = useState('');
   const [paymentSuccess, setPaymentSuccess] = useState(false);
   const [successInvoiceCode, setSuccessInvoiceCode] = useState('');
   const [successReceiptCode, setSuccessReceiptCode] = useState('');
@@ -29,13 +71,24 @@ export default function FeeDetailPage() {
   useEffect(() => {
     let active = true;
     const loadDetail = async () => {
-      setIsLoading(true);
-      setErrorMessage('');
+      if (!idOrCode) {
+        if (active) {
+          setErrorMessage('Thiếu mã hóa đơn.');
+          setLoadedKey('');
+        }
+        return;
+      }
       try {
         const res = await getInvoiceForFeeByIdOrCode(idOrCode);
         if (!active) return;
         if (res.success && res.data) {
           setInvoiceData(res.data);
+          setErrorMessage('');
+          if (res.data.requestedPaymentMethod?.toLowerCase().includes('chuyển khoản')) {
+            setPaymentMethod('transfer');
+          } else {
+            setPaymentMethod('cash');
+          }
           if (res.data.isPaid) {
             setPaymentSuccess(true);
             setSuccessInvoiceCode(res.data.invoiceCode);
@@ -47,21 +100,18 @@ export default function FeeDetailPage() {
       } catch {
         if (active) setErrorMessage('Có lỗi xảy ra khi tải thông tin hóa đơn.');
       } finally {
-        if (active) setIsLoading(false);
+        if (active) setLoadedKey(idOrCode);
       }
     };
 
-    if (idOrCode) {
-      loadDetail();
-    } else {
-      setIsLoading(false);
-      setErrorMessage('Thiếu mã hóa đơn.');
-    }
+    loadDetail();
 
     return () => {
       active = false;
     };
   }, [idOrCode]);
+
+  const isLoading = loadedKey !== idOrCode;
 
   const handlePayment = async () => {
     if (!invoiceData) return;
@@ -72,6 +122,7 @@ export default function FeeDetailPage() {
     try {
       const res = await payInvoice(invoiceData.id, paymentMethod);
       if (res.success) {
+        notifyNotificationsUpdated();
         setPaymentSuccess(true);
         setSuccessInvoiceCode(res.invoiceCode || invoiceData.invoiceCode);
         setSuccessReceiptCode(res.paymentRef || '');
@@ -82,6 +133,41 @@ export default function FeeDetailPage() {
       setErrorMessage('Có lỗi xảy ra khi thanh toán.');
     } finally {
       setIsProcessing(false);
+    }
+  };
+
+  const handleRejectConfirmation = async () => {
+    if (!invoiceData || isRejecting) return;
+
+    setIsRejecting(true);
+    setErrorMessage('');
+    setRejectNotice('');
+
+    try {
+      const res = await rejectPaymentConfirmation(invoiceData.id, rejectReason);
+      if (res.success) {
+        notifyNotificationsUpdated();
+        setInvoiceData((prev) =>
+          prev
+            ? {
+                ...prev,
+                status: res.status || 'Chờ thanh toán',
+                isAwaitingConfirmation: false,
+                requestedPaymentMethod: null,
+                requestedAt: null,
+              }
+            : prev
+        );
+        setShowRejectBox(false);
+        setRejectReason('');
+        setRejectNotice(res.message || 'Đã hủy yêu cầu chờ xác nhận thanh toán.');
+      } else {
+        setErrorMessage(res.message || 'Không thể từ chối xác nhận lúc này.');
+      }
+    } catch {
+      setErrorMessage('Có lỗi xảy ra khi từ chối xác nhận.');
+    } finally {
+      setIsRejecting(false);
     }
   };
 
@@ -132,7 +218,11 @@ export default function FeeDetailPage() {
               Thu Phí Hóa Đơn #{invoiceData.invoiceCode}
             </h1>
             {!paymentSuccess && (
-              invoiceData.isOverdue ? (
+              invoiceData.isAwaitingConfirmation ? (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800 border border-blue-200">
+                  <BellRing className="h-3.5 w-3.5" /> Chờ lễ tân xác nhận
+                </span>
+              ) : invoiceData.isOverdue ? (
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-700 border border-red-200">
                   <AlertTriangle className="h-3.5 w-3.5" /> Quá hạn
                 </span>
@@ -148,6 +238,38 @@ export default function FeeDetailPage() {
           </p>
         </div>
       </div>
+
+      {!paymentSuccess && invoiceData.isAwaitingConfirmation && (
+        <div className="bg-blue-50 border-2 border-blue-200 text-blue-900 px-5 py-4 rounded-2xl text-sm flex items-start gap-3.5 shadow-xs">
+          <div className="p-2.5 bg-blue-600 text-white rounded-xl shrink-0">
+            <BellRing className="h-5 w-5" />
+          </div>
+          <div className="space-y-1">
+            <p className="font-bold text-blue-900 text-base">
+              {invoiceData.requestedPaymentMethod?.toLowerCase().includes('chuyển khoản')
+                ? 'Bệnh nhân báo muốn chuyển tiền — Vui lòng đối chiếu tài khoản trước khi xác nhận!'
+                : 'Bệnh nhân đăng ký thanh toán tại quầy — Vui lòng đối chiếu đã nhận đủ tiền!'}
+            </p>
+            <p className="text-xs md:text-sm text-blue-800/90 leading-relaxed">
+              Hình thức khách chọn:{' '}
+              <strong>
+                {invoiceData.requestedPaymentMethod?.toLowerCase().includes('chuyển khoản')
+                  ? 'Chuyển khoản ngân hàng'
+                  : 'Thanh toán tại quầy (Tiền mặt / Thẻ)'}
+              </strong>
+              {invoiceData.requestedAt ? ` • Gửi lúc: ${invoiceData.requestedAt}` : ''}. Không bấm{' '}
+              <strong>Xác Nhận Đã Thu Tiền</strong> nếu khách chưa đến quầy hoặc tiền chưa về tài khoản phòng khám.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {rejectNotice && (
+        <div className="bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded-xl text-sm flex items-center gap-2 font-medium">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+          <span>{rejectNotice}</span>
+        </div>
+      )}
 
       {!paymentSuccess && invoiceData.isOverdue && (
         <div className="bg-red-50 border border-red-200 text-red-800 px-5 py-4 rounded-2xl text-sm flex items-start gap-3">
@@ -235,7 +357,7 @@ export default function FeeDetailPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
-                    {invoiceData.items.map((item: any) => (
+                    {invoiceData.items.map((item) => (
                       <tr key={item.id} className="hover:bg-gray-50/50 transition-colors">
                         <td className="px-6 py-4 text-gray-800">{item.name}</td>
                         <td className="px-6 py-4 text-center text-gray-600">{item.quantity}</td>
@@ -341,11 +463,11 @@ export default function FeeDetailPage() {
                   </div>
                 </div>
 
-                <div className="pt-6">
+                <div className="pt-6 space-y-3">
                   <button
                     type="button"
                     onClick={handlePayment}
-                    disabled={isProcessing}
+                    disabled={isProcessing || isRejecting}
                     className="w-full py-4 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white rounded-xl font-bold text-lg shadow-lg shadow-blue-200 transition-all flex items-center justify-center gap-2 cursor-pointer"
                   >
                     {isProcessing ? (
@@ -357,8 +479,60 @@ export default function FeeDetailPage() {
                       'Xác Nhận Đã Thu Tiền'
                     )}
                   </button>
-                  <p className="text-center text-xs text-gray-400 mt-3">
-                    Lưu ý: Chỉ xác nhận sau khi đã nhận đủ tiền từ bệnh nhân.
+
+                  {invoiceData.isAwaitingConfirmation && !showRejectBox && (
+                    <button
+                      type="button"
+                      onClick={() => setShowRejectBox(true)}
+                      disabled={isProcessing || isRejecting}
+                      className="w-full py-3 bg-white hover:bg-red-50 text-red-600 border border-red-200 rounded-xl font-semibold text-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <XCircle className="h-4 w-4" />
+                      Chưa nhận được tiền (Từ chối xác nhận)
+                    </button>
+                  )}
+
+                  {invoiceData.isAwaitingConfirmation && showRejectBox && (
+                    <div className="p-4 rounded-xl bg-red-50/70 border border-red-200 space-y-3">
+                      <p className="text-xs font-bold text-red-800">
+                        Từ chối yêu cầu xác nhận thanh toán này?
+                      </p>
+                      <p className="text-xs text-red-700/90">
+                        Hóa đơn sẽ quay lại trạng thái chưa thanh toán và hệ thống sẽ gửi thông báo nhắc bệnh nhân.
+                      </p>
+                      <input
+                        type="text"
+                        value={rejectReason}
+                        onChange={(e) => setRejectReason(e.target.value)}
+                        placeholder="Lý do (vd: Chưa nhận được chuyển khoản / Khách chưa đến quầy)"
+                        className="w-full px-3 py-2 text-xs bg-white border border-red-200 rounded-lg outline-none focus:ring-2 focus:ring-red-300 text-gray-800"
+                      />
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleRejectConfirmation}
+                          disabled={isRejecting}
+                          className="flex-1 py-2 px-3 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-lg text-xs font-bold transition cursor-pointer"
+                        >
+                          {isRejecting ? 'Đang xử lý...' : 'Xác nhận từ chối'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowRejectBox(false);
+                            setRejectReason('');
+                          }}
+                          disabled={isRejecting}
+                          className="px-3 py-2 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 rounded-lg text-xs font-semibold transition cursor-pointer"
+                        >
+                          Hủy
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  <p className="text-center text-xs text-gray-400">
+                    Lưu ý: Chỉ xác nhận sau khi đã nhận đủ tiền mặt/thẻ hoặc thấy tiền về tài khoản phòng khám.
                   </p>
                 </div>
               </div>

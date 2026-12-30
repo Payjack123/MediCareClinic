@@ -4,10 +4,30 @@ import React, { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Search, CheckCircle2, AlertCircle, ArrowRight,
-  Wallet, Clock, AlertTriangle, RefreshCw, Loader2
+  Wallet, Clock, AlertTriangle, RefreshCw, Loader2, BellRing
 } from 'lucide-react';
 import { getUnpaidInvoices, searchInvoice } from './actions';
 import PatientAvatar from '@/components/PatientAvatar';
+
+interface UnpaidFeeInvoiceItem {
+  id: number;
+  invoiceCode: string;
+  status: string;
+  isAwaitingConfirmation: boolean;
+  requestedPaymentMethod: string | null;
+  requestedAt: string | null;
+  isOverdue: boolean;
+  date: string;
+  dueDate: string;
+  specialty: string;
+  patient: {
+    id: string;
+    name: string;
+    phone: string;
+  };
+  insuranceAmount: number;
+  finalAmount: number;
+}
 
 function FeeListContent() {
   const router = useRouter();
@@ -18,27 +38,35 @@ function FeeListContent() {
   const [isSearching, setIsSearching] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  const [unpaidInvoices, setUnpaidInvoices] = useState<any[]>([]);
-  const [isLoadingList, setIsLoadingList] = useState(true);
-  const [statusTab, setStatusTab] = useState<'ALL' | 'PENDING' | 'OVERDUE'>('ALL');
-
-  const loadUnpaidInvoices = async () => {
-    setIsLoadingList(true);
-    try {
-      const res = await getUnpaidInvoices();
-      if (res.success && res.data) {
-        setUnpaidInvoices(res.data);
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setIsLoadingList(false);
-    }
-  };
+  const [unpaidInvoices, setUnpaidInvoices] = useState<UnpaidFeeInvoiceItem[]>([]);
+  const [reloadTick, setReloadTick] = useState(0);
+  const [loadedTick, setLoadedTick] = useState(-1);
+  const [statusTab, setStatusTab] = useState<'ALL' | 'AWAITING_CONFIRM' | 'PENDING' | 'OVERDUE'>('ALL');
 
   useEffect(() => {
-    loadUnpaidInvoices();
-  }, []);
+    let cancelled = false;
+    const fetchList = async () => {
+      try {
+        const res = await getUnpaidInvoices();
+        if (!cancelled && res.success && res.data) {
+          setUnpaidInvoices(res.data);
+        }
+      } catch (err) {
+        console.error(err);
+      } finally {
+        if (!cancelled) {
+          setLoadedTick(reloadTick);
+        }
+      }
+    };
+    fetchList();
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadTick]);
+
+  const isLoadingList = loadedTick !== reloadTick;
+  const loadUnpaidInvoices = () => setReloadTick((tick) => tick + 1);
 
   const handleOpenFeeDetail = (invoiceCode: string) => {
     router.push(`/receptionist/fee/${encodeURIComponent(invoiceCode)}`);
@@ -68,14 +96,16 @@ function FeeListContent() {
     }
   };
 
+  const awaitingConfirmCount = unpaidInvoices.filter((inv) => inv.isAwaitingConfirmation).length;
   const overdueCount = unpaidInvoices.filter((inv) => inv.isOverdue).length;
-  const pendingCount = unpaidInvoices.length - overdueCount;
+  const pendingCount = unpaidInvoices.filter((inv) => !inv.isOverdue && !inv.isAwaitingConfirmation).length;
 
   const filteredUnpaidInvoices = unpaidInvoices.filter((inv) => {
     const matchesTab =
       statusTab === 'ALL' ||
+      (statusTab === 'AWAITING_CONFIRM' && inv.isAwaitingConfirmation) ||
       (statusTab === 'OVERDUE' && inv.isOverdue) ||
-      (statusTab === 'PENDING' && !inv.isOverdue);
+      (statusTab === 'PENDING' && !inv.isOverdue && !inv.isAwaitingConfirmation);
 
     const q = searchQuery.trim().toLowerCase();
     const matchesQuery =
@@ -163,6 +193,22 @@ function FeeListContent() {
               </button>
               <button
                 type="button"
+                onClick={() => setStatusTab('AWAITING_CONFIRM')}
+                className={`px-3 py-1.5 rounded-lg transition cursor-pointer inline-flex items-center gap-1.5 ${
+                  statusTab === 'AWAITING_CONFIRM'
+                    ? 'bg-white text-blue-700 shadow-xs'
+                    : awaitingConfirmCount > 0
+                      ? 'text-blue-700 hover:text-blue-900'
+                      : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                {awaitingConfirmCount > 0 && (
+                  <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" />
+                )}
+                Chờ xác nhận ({awaitingConfirmCount})
+              </button>
+              <button
+                type="button"
                 onClick={() => setStatusTab('PENDING')}
                 className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
                   statusTab === 'PENDING' ? 'bg-white text-amber-600 shadow-xs' : 'text-gray-600 hover:text-gray-900'
@@ -220,7 +266,11 @@ function FeeListContent() {
                   <tr
                     key={inv.id}
                     onClick={() => handleOpenFeeDetail(inv.invoiceCode)}
-                    className="hover:bg-blue-50/50 cursor-pointer transition-colors group"
+                    className={`cursor-pointer transition-colors group ${
+                      inv.isAwaitingConfirmation
+                        ? 'bg-blue-50/40 hover:bg-blue-50/80'
+                        : 'hover:bg-blue-50/50'
+                    }`}
                   >
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className="font-bold text-blue-600 group-hover:underline">
@@ -248,7 +298,23 @@ function FeeListContent() {
                       <div className="text-xs text-gray-400">{inv.specialty}</div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-center">
-                      {inv.isOverdue ? (
+                      {inv.isAwaitingConfirmation ? (
+                        <div className="inline-flex flex-col items-center gap-1">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800 border border-blue-200">
+                            <BellRing className="h-3 w-3" /> Chờ lễ tân xác nhận
+                          </span>
+                          <span className="text-[11px] font-semibold text-blue-700">
+                            {inv.requestedPaymentMethod?.toLowerCase().includes('chuyển khoản')
+                              ? 'Khách báo chuyển khoản'
+                              : 'Khách hẹn TT tại quầy'}
+                          </span>
+                          {inv.isOverdue && (
+                            <span className="text-[10px] font-bold text-red-600">
+                              (Quá hạn TT)
+                            </span>
+                          )}
+                        </div>
+                      ) : inv.isOverdue ? (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-700 border border-red-200">
                           <AlertTriangle className="h-3 w-3" /> Quá hạn
                         </span>
@@ -275,9 +341,14 @@ function FeeListContent() {
                           e.stopPropagation();
                           handleOpenFeeDetail(inv.invoiceCode);
                         }}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-600 hover:text-white transition cursor-pointer"
+                        className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                          inv.isAwaitingConfirmation
+                            ? 'bg-blue-600 text-white hover:bg-blue-700 shadow-xs'
+                            : 'bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-600 hover:text-white'
+                        }`}
                       >
-                        Thu phí <ArrowRight className="h-3.5 w-3.5" />
+                        {inv.isAwaitingConfirmation ? 'Xác nhận thu' : 'Thu phí'}{' '}
+                        <ArrowRight className="h-3.5 w-3.5" />
                       </button>
                     </td>
                   </tr>
